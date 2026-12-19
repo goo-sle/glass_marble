@@ -27,7 +27,7 @@
     const items = [];
     let prev = { t: '', c: 0 }, last = -1;   // last: 마지막 상품·할인 줄
     const add = (code, src, amounts) => {
-      items.push({ code, names: [[cleanName(src.t, items.length + 1), src.c]], amounts, discounts: [[0, 0.5]] });
+      items.push({ code, names: [[cleanName(src.t, items.length + 1), src.c]], amounts, discounts: [[0, 0.5]], seen: 1 });
       prev = { t: '', c: 0 };
     };
     for (let i = 0; i < lines.length; i++) {
@@ -36,7 +36,9 @@
       const d = l.match(MINUS) || (!/\d{8}/.test(l) && !m && l.match(PROMO));   // '-'가 안 읽혀도 행사·할인 줄이면 할인
       if (d && items.length && !/\d{4}-\d/.test(l)) {
         const ds = items[items.length - 1].discounts;
-        ds.splice(0, 1, [ds[0][0] + num(d[1]), 1]);
+        // 상품명만 있고 금액 줄이 없거나 할인이 겹치면, 사이에 빠진 상품의 할인일 수 있어 덜 믿는다
+        ds.splice(0, 1, [ds[0][0] + num(d[1]), prev.t || ds[0][0] ? 0.3 : 1]);
+        prev = { t: '', c: 0 };
         last = i;
       } else if (m && +m[3] > 0 && num(m[4]) >= 10) {
         const head = m[1].trim(), code = (head.match(/\d{8,14}/) || [''])[0], rest = head.replace(code, '');
@@ -71,6 +73,14 @@
   function merge(into, items) {
     let from = 0;
     const at = items.map(x => { const i = into.findIndex((y, k) => k >= from && same(y, x)); if (i >= 0) from = i + 1; return i >= 0 ? into[i] : null; });
+    // 바코드·이름이 모두 깨졌어도, 앞뒤로 맞춰진 상품 사이에 있고 금액이 같으면 같은 상품이다
+    items.forEach((x, j) => {
+      if (at[j]) return;
+      const before = at.slice(0, j).findLast(Boolean), after = at.slice(j + 1).find(Boolean);
+      if (!before && !after) return;
+      at[j] = into.slice(before ? into.indexOf(before) + 1 : 0, after ? into.indexOf(after) : into.length)
+        .find(y => !at.includes(y) && !(ean(y.code) && ean(x.code)) && y.amounts.some(p => x.amounts.some(q => p[0] === q[0]))) || null;
+    });
     items.forEach((x, j) => {
       const y = at[j];
       if (!y) {
@@ -79,26 +89,32 @@
         at[j] = x;
         return;
       }
-      if (!ean(y.code) && (ean(x.code) || !y.code)) y.code = x.code;
+      if (!ean(y.code) && (ean(x.code) || x.code.length > y.code.length)) y.code = x.code;
+      y.seen++;
       vote(y.names, x.names); vote(y.amounts, x.amounts); vote(y.discounts, x.discounts);
     });
   }
 
+  // 합계가 맞아도 억지로 맞춘 조합(여러 줄을 빼거나 할인을 여럿 무시)은 우연일 수 있다. 실측에서 정답은 모두 5점 이하였다.
+  const MAX_COST = 5;
+
   // 후보 조합 중 합이 결제금액과 맞는 것을, 점수가 높은 조합부터 찾는다.
   // ponytail: 합계별 최선 3000개만 유지. 품목이 아주 많고 후보도 많으면 놓칠 수 있고, 그땐 "차이 있음"으로 표시된다.
-  function solve(items, totals) {
+  function solve(items, totals, many) {
     let states = new Map([[0, { cost: 0, pick: null }]]);
     for (const x of items) {
       // 줄이 빠지면 할인이 엉뚱한 상품에 붙기도 하므로 '할인 없음'도 늘 후보에 둔다
-      const discounts = x.discounts.some(d => !d[0]) ? x.discounts : [...x.discounts, [0, 0]];
+      const discounts = x.discounts.some(d => !d[0]) ? x.discounts : [...x.discounts, [0, -3]];
       const best = l => Math.max(...l.map(o => o[1])), A = best(x.amounts), D = best(x.discounts), next = new Map();
       for (const [sum, s] of states) for (const a of x.amounts) for (const d of discounts) {
         const v = sum + a[0] - d[0], cost = s.cost + A - a[1] + D - d[1];
         if (a[0] >= d[0] && !(next.get(v)?.cost <= cost)) next.set(v, { cost, pick: [a, d, s.pick] });
       }
+      // 여러 번 읽었는데 한 번만 나온 줄은 깨진 글자일 수 있다 → 빼야 합계가 맞을 때만 뺀다
+      if (many && x.seen === 1 && !ean(x.code)) for (const [sum, s] of states) if (!(next.get(sum)?.cost <= s.cost + 4)) next.set(sum, { cost: s.cost + 4, pick: [null, null, s.pick] });
       states = next.size > 3000 ? new Map([...next].sort((p, q) => p[1].cost - q[1].cost).slice(0, 3000)) : next;
     }
-    const hits = totals.filter(t => states.has(t.v)).sort((p, q) => states.get(p.v).cost - states.get(q.v).cost);
+    const hits = totals.filter(t => states.get(t.v)?.cost <= MAX_COST).sort((p, q) => states.get(p.v).cost - states.get(q.v).cost);
     const won = hits[0] ? states.get(hits[0].v) : [...states.values()].reduce((p, q) => (q.cost < p.cost ? q : p), { cost: Infinity, pick: null });
     const picks = [];
     for (let p = won.pick; p; p = p[2]) picks.unshift(p);
@@ -131,15 +147,15 @@
         .filter(l => !PRIVATE.test(hangul(l)) && !/\d\S*\*/.test(l) && !(l.match(/\d{8,}/g) || []).some(n => n.length < 12 || n.length > 14)).join('\n'));
     }
     const top = l => l.reduce((p, q) => (q[1] > p[1] ? q : p), ['', 0])[0];
-    const r = solve(items, totals.map(([v]) => ({ v }))), matched = items.length > 0 && r.total > 0;
+    const r = solve(items, totals.map(([v]) => ({ v })), reads.length > 1), matched = items.length > 0 && r.total > 0;
     return {
       store, date: top(dates) || top(tails), total: matched ? r.total : top(totals) || 0, matched,
-      items: items.map((x, i) => ({
+      items: items.map((x, i) => r.picks[i][0] && ({
         code: x.code, qty: r.picks[i][0][2], amount: r.picks[i][0][0], discount: r.picks[i][1][0],
         // 같은 이름이 여러 번 나오면 점수가 쌓인다. 한글이 거의 없는 이름은 뒤로 미룬다.
         name: top(x.names.filter(n => n[0]).map(n => [n[0], n[1] + 1 - (hangul(n[0]).length < 2 ? 1000 : 0) + 1000])) || '',
         check: !matched && (x.amounts.length > 1 || x.amounts[0][1] < 3),
-      })),
+      })).filter(Boolean),
       text: text.join('\n---\n'),
     };
   }
