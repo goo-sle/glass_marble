@@ -18,6 +18,7 @@ let known = {};                               // 바코드 → { name, cat }
 function today() { return new Date().toLocaleDateString('sv'); }
 const won = s => Math.trunc(Number(String(s).replace(/[^\d-]/g, ''))) || 0;
 const fmt = n => n.toLocaleString() + '원';
+const TONE = { 식료품: 'food', 배달외식: 'food', 생활비: 'life', 꾸밈비: 'life', 의료비: 'life', 교통비: 'out', '여행/자기계발': 'out', 경조사비: 'out' };   // 나머지(고정지출)는 회색
 const label = uid => (uid === ME ? '나' : '배우자');
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const rows = () => [...$('items').children];
@@ -33,7 +34,13 @@ async function limit(job, ms = 10000, tries = 2) {
   }
 }
 
-window.show = id => { for (const s of ['boot', 'login', 'home', 'camera', 'busy', 'form', 'settings']) $(s).hidden = s !== id; scrollTo(0, 0); };
+window.show = id => {
+  for (const s of ['boot', 'login', 'home', 'camera', 'busy', 'form', 'settings']) $(s).hidden = s !== id;
+  $('appbar').hidden = $('nav').hidden = id !== 'home' && id !== 'settings';
+  $('start').hidden = id !== 'home';
+  $('goHome').toggleAttribute('aria-current', id === 'home'); $('openSettings').toggleAttribute('aria-current', id === 'settings');
+  scrollTo(0, 0);
+};
 window.say = (id, msg) => { $(id).textContent = msg; };
 
 // ---------- 로그인 ----------
@@ -80,13 +87,16 @@ function draw() {
   const out = [];
   let day = '';
   for (const e of all) {
-    if (e.date !== day) { day = e.date; out.push(el('h2', { textContent: new Date(day + 'T00:00').toLocaleDateString('ko', { month: 'long', day: 'numeric', weekday: 'short' }) })); }
+    if (e.date !== day) {
+      day = e.date;
+      out.push(el('section', { className: 'card' }, el('h2', { textContent: new Date(day + 'T00:00').toLocaleDateString('ko', { month: 'long', day: 'numeric', weekday: 'short' }) })));
+    }
     const cats = [...new Set(e.items.map(i => i.cat))];
-    const info = `${cats.length > 2 ? `${cats[0]} 외 ${cats.length - 1}` : cats.join('·')} · ${label(e.paidBy)} 결제`;
-    out.push(el('button', { className: 'entry', onclick: () => openEntry(e) },
-      el('strong', { textContent: e.store || e.memo || e.items[0].name || '이름 없음' }), el('span', { className: 'won', textContent: fmt(e.total) }), el('small', { textContent: info })));
+    out.at(-1).append(el('button', { className: 'entry', onclick: () => openEntry(e) },
+      el('strong', { textContent: e.store || e.memo || e.items[0].name || '이름 없음' }), el('span', { className: 'won', textContent: fmt(e.total) }),
+      el('small', {}, el('span', { className: `tag ${TONE[cats[0]] || ''}`, textContent: cats.length > 1 ? `${cats[0]} 외 ${cats.length - 1}` : cats[0] }), `${label(e.paidBy)} 결제`)));
   }
-  $('list').replaceChildren(...(out.length ? out : [el('p', { className: 'note empty', textContent: '이 달에 적은 지출이 없습니다.' })]));
+  $('list').replaceChildren(...(out.length ? out : [el('p', { className: 'card note empty', textContent: '이 달에 적은 지출이 없습니다.' })]));
 }
 
 function move(n) {
@@ -96,7 +106,7 @@ function move(n) {
 }
 $('prev').onclick = () => move(-1);
 $('next').onclick = () => move(1);
-$('reload').onclick = () => { say('saved', ''); loadMonth(); };
+$('reload').onclick = () => { say('saved', ''); show('home'); loadMonth(); };
 // 배우자가 적은 것은 앱으로 돌아올 때 새로 불러온다
 document.addEventListener('visibilitychange', () => { if (!document.hidden && !$('home').hidden) loadMonth(); });
 
@@ -227,7 +237,8 @@ $('remove').onclick = async () => {
 function done(date, msg) {
   Scan.reset(); editing = null;
   if (month !== date.slice(0, 7)) { month = date.slice(0, 7); expenses = null; }
-  say('saved', msg); show('home'); loadMonth();
+  say('saved', msg); setTimeout(() => say('saved', ''), 3000);
+  show('home'); loadMonth();
 }
 function trouble(err, what) {
   $('save').disabled = false;
@@ -246,7 +257,7 @@ $('openSettings').onclick = () => {
   const id = auth.currentUser.email.split('@')[0];
   say('whoami', `로그인한 아이디: ${id}`); say('settingsMsg', ''); $('pwUser').value = id; show('settings');
 };
-$('closeSettings').onclick = () => show('home');
+$('goHome').onclick = () => { show('home'); loadMonth(); };
 $('pwForm').onsubmit = async e => {
   e.preventDefault();
   const user = auth.currentUser;
