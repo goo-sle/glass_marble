@@ -14,7 +14,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=7">
+<link rel="stylesheet" href="style.css?v=8">
 </head>
 <body>
 <header id="appbar" hidden>
@@ -55,6 +55,7 @@
     <button id="manual"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>직접 입력</button>
     <label class="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 17l5-4 4 3 4-5 5 5"/></svg>사진에서 고르기<input id="file" type="file" accept="image/*"></label>
   </div>
+  <section class="card menu slim"><button id="goAssets" class="row"><span>우리 자산 보기</span></button></section>
   <section id="soonBox" class="card" hidden><h2>다가오는 기념일</h2><div id="soon"></div></section>
   <section id="dueBox" class="card" hidden><h2>이번 달에 적을 것</h2><div id="due"></div></section>
   <div class="bar"><h2>내역</h2><div class="seg small" role="group" aria-label="보기 방식"><button id="asList" aria-pressed="true">목록</button><button id="asCal" aria-pressed="false">캘린더</button></div></div>
@@ -115,6 +116,7 @@
     <h2 id="catLabel">분류</h2>
     <div id="cat" class="chips" role="radiogroup" aria-labelledby="catLabel"></div>
     <p id="catNote" class="note"></p>
+    <label id="assetRow" class="field"><span>계좌</span><select id="asset"></select></label>
     <label id="takeRow" class="checks"><input id="take" type="checkbox">저축에서 꺼낸 돈</label>
   </div>
   <div id="itemBox" class="card">
@@ -156,6 +158,13 @@
   <p id="settingsError" class="error" role="alert"></p>
 </main>
 
+<main id="assets" class="page" hidden>
+  <section class="card hero" aria-label="자산 합계"><p class="note">모두 합쳐</p><p id="assetSum" class="big"></p><p id="assetNote" class="note"></p></section>
+  <p id="assetError" class="error" role="alert"></p>
+  <div id="assetList"></div>
+  <button id="addAsset">자산 추가</button>
+</main>
+
 <nav id="nav" hidden>
   <button id="goHome"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
   <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>통계</button>
@@ -178,6 +187,25 @@
     <p class="note">두 사람에게 똑같이 적용됩니다. 비워 두면 예산을 쓰지 않습니다.</p>
     <p class="error sheetError" role="alert"></p>
     <div class="two"><button type="button" class="ghost closeSheet">취소</button><button class="primary">저장</button></div>
+  </form>
+</dialog>
+
+<dialog id="assetSheet" aria-labelledby="assetTitle">
+  <form id="assetForm">
+    <h2 id="assetTitle"></h2>
+    <div class="fields">
+      <label>이름<input id="assetName" maxlength="40" required pattern=".*\S.*" placeholder="예: 비상금 통장" autocomplete="off"></label>
+      <label>종류<select id="assetType"></select></label>
+      <label><span id="assetNowName"></span><input id="assetNow" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <label id="assetBuyRow">산 값<input id="assetBuy" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></label>
+      <label>시작한 날<input id="assetDate" type="date" max="2099-12-31"></label>
+      <label id="assetPlaceRow">주소<input id="assetPlace" maxlength="100" autocomplete="off"></label>
+      <label>메모<input id="assetMemo" maxlength="300" placeholder="예: 만기일, 금리" autocomplete="off"></label>
+    </div>
+    <p id="assetTip" class="note"></p>
+    <p class="error sheetError" role="alert"></p>
+    <div class="two"><button type="button" class="ghost closeSheet">취소</button><button class="primary">저장</button></div>
+    <button type="button" id="assetRemove" class="text">이 자산 삭제</button>
   </form>
 </dialog>
 
@@ -228,8 +256,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=7"></script>
-<script src="scan.js?v=7"></script>
-<script type="module" src="app.js?v=7"></script>
+<script src="parse.js?v=8"></script>
+<script src="scan.js?v=8"></script>
+<script type="module" src="app.js?v=8"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar } from './calc.js';
+import { addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar, worth } from './calc.js';
 
 assert.equal(addMonth('2026-01', -1), '2025-12');
 assert.equal(addMonth('2026-12', 1), '2027-01');
@@ -39,4 +39,7 @@ assert.equal(toSolar('2025-07-01'), '2025-08-23');
 assert.equal(toLunar('2025-07-25'), '2025-06-01');
 assert.deepEqual(next('1960-12-20', 'year', '2026-01-01', true), ['2026-02-07', 37, 65]);
 for (let m = 1; m <= 12; m++) { const k = `2026-${String(m).padStart(2, '0')}-`, gap = Date.parse(toSolar(k + '30')) - Date.parse(toSolar(k + '29')); assert.ok(gap === 0 || gap === 864e5); }
+assert.equal(worth({ type: '적금', value: 100, buy: 0 }, 50), 150);
+assert.equal(worth({ type: '부동산', value: 500, buy: 300 }), 500);
+assert.equal(worth({ type: '주식', value: 0, buy: 300 }, 50), 350);
 console.log('OK');

@@ -50,6 +50,10 @@ export function nextDay(a, from) {
   return hit ? { date: hit[0], left: Math.round((Date.parse(hit[0]) - Date.parse(from)) / DAY), n: hit[1] } : null;
 }
 
+// 자산의 지금 금액. 부동산·주식·코인은 적어 둔 가치, 나머지(계좌)는 value + 연결된 저축 기록 합계
+export const VALUED = ['부동산', '주식', '코인'];
+export const worth = (a, linked = 0) => (VALUED.includes(a.type) ? a.value || a.buy + linked : a.value + linked);
+
 // 분류별 합계, 큰 순서
 export function byCat(list) {
   const map = {};

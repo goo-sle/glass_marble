@@ -30,6 +30,7 @@ CASES = [("두 사람 공동 지출 읽기", u != OTHER and u is not None, u, m,
 CASES += [("공동 지출 쓰기", u in (ME, YOU), u, "create", "expenses/a", expense(u or ME)) for u in (ME, YOU, OTHER, None)]
 CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x": 1} if m == "create" else None)
           for u in (ME, YOU, OTHER, None) for m in ("get", "list", "create", "delete") for p in ("expenses/a", "settings/main", "products/8800000000017")]
+AST = {"name": "시험", "type": "적금", "value": -5, "buy": 0, "date": "", "place": "", "note": ""}
 DAY = {"name": "시험", "date": "2020-02-29", "repeat": "year", "lunar": True}
 FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
@@ -45,6 +46,16 @@ CASES += [
     ("외부인 합계 읽기", False, OTHER, "get", f"sums/{ME}_2026-01", None),
     ("상품 이름 기억", True, YOU, "create", "products/8800000000017", {"name": "빵", "cat": "식료품"}),
     ("상품 이름 외부인", False, OTHER, "get", "products/8800000000017", None),
+    ("계좌에 연결한 저축", True, ME, "create", "expenses/a", expense(ME, asset="a")),
+    ("계좌 이름이 글자가 아님", False, ME, "create", "expenses/a", expense(ME, asset=1)),
+    ("자산 저장", True, YOU, "create", "assets/a", AST),
+    ("자산 읽기", True, ME, "list", "assets/a", None),
+    ("자산 외부인 읽기", False, OTHER, "list", "assets/a", None),
+    ("자산 로그인 없이 읽기", False, None, "get", "assets/a", None),
+    ("자산 외부인", False, OTHER, "create", "assets/a", AST),
+    ("자산 정해지지 않은 종류", False, ME, "create", "assets/a", {**AST, "type": "차"}),
+    ("자산 정해지지 않은 항목", False, ME, "create", "assets/a", {**AST, "x": 1}),
+    ("봇이 쓰는 문서 읽기", False, ME, "get", "tg/1", None),
     ("기념일 저장", True, YOU, "create", "days/a", DAY),
     ("기념일 지우기", True, ME, "delete", "days/a", None),
     ("기념일 외부인", False, OTHER, "create", "days/a", DAY),

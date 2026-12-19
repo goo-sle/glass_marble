@@ -142,6 +142,7 @@ small { color: var(--sub); font-size: 13px; font-weight: 500; }
 #cal .save { color: #5a3fd6; }
 #cal .wait { color: var(--sub); }
 .entry.wrap small { white-space: normal; }
+.nowrap { white-space: nowrap; }
 #cal .day { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; max-width: 100%; padding: 1px 2px; overflow: hidden; font-size: 10px; line-height: 1.2; white-space: normal; word-break: break-all; border-radius: 5px; background: #ffe9f0; color: #a3134a; }
 #cal .key button { display: block; width: auto; min-height: 32px; padding: 0 4px; color: var(--on-soft); }
 #cal .key { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: 14px; margin: 6px 0 0; }
@@ -186,6 +187,10 @@ dd { margin: 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular
 .row + .row { border-top: 1px solid var(--line); }
 .row b { margin-left: auto; padding-right: 10px; color: var(--sub); font-weight: 500; }
 .row::after { content: ""; flex: none; width: 8px; height: 8px; margin-right: 3px; border: solid var(--edge); border-width: 2px 2px 0 0; transform: rotate(45deg); }
+#addAsset { width: 100%; }
+.slim { padding-top: 4px; padding-bottom: 4px; }
+#assetRow { margin-top: 14px; }
+#assetSheet [hidden], #assetRow[hidden] { display: none; }
 #addFixed, #addDay { margin: 10px 0 6px; }
 
 /* 내역 적기 */
