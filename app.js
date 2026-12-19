@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=12';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=13';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -32,7 +32,7 @@ let half = null;                              // 통계: 최근 6개월 내역
 let all = null;                               // 검색·내보내기용 전체 지출
 let picked = '';                              // 캘린더에서 고른 날짜
 let editing = null, clean = '';               // 적고 있는 지출(새 지출이면 isNew), 열었을 때의 내용
-let cur = 'boot', from = 'home';              // 지금 화면, 입력 화면을 닫으면 돌아갈 화면
+let cur = 'boot', from = 'home';              // 지금 화면, 입력·자산 화면을 닫으면 돌아갈 화면
 let known = {};                               // 바코드 → { name, cat }
 
 function today() { return new Date().toLocaleDateString('sv'); }
@@ -78,7 +78,7 @@ window.show = id => {
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'camera', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'assets'].includes(id);
+  $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'assets'].includes(id);
   if (TITLE[id]) say('title', TITLE[id]);
   for (const [page, tab] of Object.entries(TAB)) $(tab).ariaCurrent = page === (TAB[id] ? id : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
@@ -97,7 +97,8 @@ addEventListener('popstate', async () => {
   if (sheet) sheet.close();
   else if (cur === 'camera') return $('close').click();
   else if (cur === 'form') { if (await go(from)) return; }
-  else if ((TAB[cur] || cur === 'assets') && cur !== 'home') return go('home');
+  else if (cur === 'assets') return go(from);
+  else if (TAB[cur] && cur !== 'home') return go('home');
   if (cur !== 'home' && cur !== 'login') history.pushState({ inside: true }, '');
 });
 
@@ -330,7 +331,7 @@ function draw() {
 // ---------- 캘린더 ----------
 const CELL = 3;   // 한 칸에 이름을 보여 줄 개수. 나머지는 +몇으로 줄인다
 function drawCalendar() {
-  if (!expenses) { say('calSum', '…'); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
+  if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
   const first = new Date(month + '-01T00:00').getDay(), due = dueNow(), sums = Object.keys(KINDS).map(k => [k, sum(only(expenses, k))]);
   say('calSum', sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · '));
@@ -341,8 +342,11 @@ function drawCalendar() {
       return el('button', { className: d === today() ? 'today' : '', ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
         el('b', { textContent: i + 1 }), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
     }));
+  const count = d => [['기념일', days.filter(a => isOn(a, d))], ['적을 것', due.filter(f => dueDate(month, f.day) === d)], ['내역', expenses.filter(e => e.date === d)]].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}건`).join(' · ');
+  $('calToday').hidden = !today().startsWith(month); say('calToday', `오늘 ${count(today()) || '기념일·내역 없음'}`);
   $('calDayBox').hidden = !picked;
   if (!picked) return;
+  say('calCount', count(picked));
   const list = recent(expenses.filter(e => e.date === picked)), rows = [...days.filter(a => isOn(a, picked)).map(a => dayEntry(a, nextDay(a, picked))), ...due.filter(f => dueDate(month, f.day) === picked).map(dueEntry), ...list.map(entry)];
   say('calDate', dayName(picked)); say('calOut', spent(sum(only(list, 'out'))));
   $('calList').replaceChildren(...(rows.length ? rows : [el('p', { className: 'note', textContent: '이 날은 내역이 없습니다.' })]));
@@ -585,7 +589,7 @@ function trouble(err, what) {
 }
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || '식료품' }).focus(); refreshCommon(); check(); };
-$('cancel').onclick = () => go(cur === 'form' ? from : 'home');
+$('cancel').onclick = () => go(cur === 'search' ? 'home' : from);
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText([$('info').textContent, $('check').textContent, $('raw').textContent].join('\n')); toast('복사했습니다.'); } catch { toast('복사하지 못했어요. 글자를 직접 선택해 주세요.'); }
 };
@@ -594,7 +598,7 @@ $('copy').onclick = async () => {
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
 const ASSET = { 예금: [[BANK, '#0b78a0'], '예적금'], 적금: [[PIG, '#6a4be0'], '예적금'], 현금: [[SWAP, '#0b7d52'], '현금이체'], 청약: [[KEY, '#a86000'], '청약'], 연금: [[SPROUT, '#3f6f3a'], '연금저축'], 주식: [[CHART, '#d03f1b'], '주식코인'], 코인: [[COIN, '#8a5a00'], '주식코인'], 부동산: [[HOUSE, '#2146e0'], ''] };
 $('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a) setRadio('cat', ASSET[a.type][1]); };
-$('goAssets').onclick = () => go('assets');
+$('goAssets').onclick = $('openAssets').onclick = () => { from = cur; go('assets'); };
 async function loadAssets() {
   drawAssets();
   try {

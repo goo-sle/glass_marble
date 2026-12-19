@@ -15,13 +15,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=12">
+<link rel="stylesheet" href="style.css?v=13">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
   <button id="cancel" class="iconbtn" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <img id="logo" class="logo" src="icon.png" alt="">
   <h1 id="title"></h1>
+  <button id="openAssets" class="iconbtn" aria-label="우리 자산"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg></button>
   <button id="goSearch" class="iconbtn" aria-label="검색"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
   <button id="reload" class="iconbtn" aria-label="새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </header>
@@ -70,11 +71,13 @@
   <section class="hero" aria-label="달 고르기">
     <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <p id="calSum" class="note"></p>
+    <p id="calToday"></p>
   </section>
   <p id="calError" class="error" role="alert"></p>
   <div id="cal" class="card"></div>
   <section id="calDayBox" class="card days" hidden>
     <h3><span id="calDate"></span><span id="calOut" class="won"></span></h3>
+    <p id="calCount" class="note"></p>
     <div id="calList"></div>
     <div class="two"><button id="calAdd">+ 내역</button><button id="calAddDay">+ 기념일</button></div>
   </section>
@@ -271,8 +274,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=12"></script>
-<script src="scan.js?v=12"></script>
-<script type="module" src="app.js?v=12"></script>
+<script src="parse.js?v=13"></script>
+<script src="scan.js?v=13"></script>
+<script type="module" src="app.js?v=13"></script>
 </body>
 </html>
