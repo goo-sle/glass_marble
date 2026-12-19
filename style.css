@@ -258,7 +258,7 @@ dd { margin: 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular
 #more, #remove { margin-bottom: 12px; }
 .amount { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
 .amount span { color: var(--on-main); font-size: 15px; font-weight: 600; }
-.amount input { flex: 1; padding-right: 2px; border: 0; border-radius: 8px; background: none; color: #fff; font-size: 40px; letter-spacing: -1.4px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
+.amount input { flex: 1; padding-right: 2px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 40px; letter-spacing: -1.4px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .amount b { font-size: 20px; }
 #items { list-style: none; margin: 0; padding: 0; }
 #items li { display: grid; grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
