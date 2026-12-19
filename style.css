@@ -272,14 +272,3 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .savebar { position: sticky; bottom: var(--nav); z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) 34px; background: linear-gradient(transparent, var(--bg) 14px); }
 
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
-
-#camera { position: fixed; inset: 0; z-index: 5; background: #000; color: #fff; overflow: hidden; }
-#video { width: 100%; height: 100%; object-fit: cover; }
-#guide { position: absolute; left: 10%; right: 10%; top: calc(56px + env(safe-area-inset-top)); bottom: calc(112px + env(safe-area-inset-bottom)); border: 3px solid #fff; border-radius: 12px; box-shadow: 0 0 0 100vmax rgb(0 0 0 / .45); }
-#guide.ready { border-color: #5fe0b5; }
-#hint { position: absolute; top: calc(12px + env(safe-area-inset-top)); left: 0; right: 0; margin: 0; text-align: center; font-weight: 600; }
-#bar { position: absolute; left: 20px; right: 20px; bottom: calc(18px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 72px 1fr; align-items: center; }
-#bar button { margin: 0; padding: 0; background: none; border: 0; color: #fff; }
-#bar #close { text-align: left; }
-#bar #shoot { width: 72px; height: 72px; border-radius: 50%; background: #fff; box-shadow: inset 0 0 0 4px #fff, inset 0 0 0 7px #000; }
-#meter { text-align: right; font-size: 12px; opacity: .8; font-variant-numeric: tabular-nums; }

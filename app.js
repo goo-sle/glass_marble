@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=16';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=17';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -73,9 +73,9 @@ let homeScroll = 0, toastTimer;
 window.say = (id, msg) => { $(id).textContent = msg; };
 window.show = id => {
   if (cur === 'home') homeScroll = scrollY;
-  const back = id === 'home' && cur !== 'home', out = ['boot', 'login', 'camera'].includes(id);
+  const back = id === 'home' && cur !== 'home', out = ['boot', 'login'].includes(id);
   cur = document.body.dataset.page = id;
-  for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'camera', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
+  for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
   $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'assets'].includes(id);
@@ -95,7 +95,6 @@ for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
 addEventListener('popstate', async () => {
   const sheet = document.querySelector('dialog[open]');
   if (sheet) sheet.close();
-  else if (cur === 'camera') return $('close').click();
   else if (cur === 'form') { if (await go(from)) return; }
   else if (cur === 'assets') return go(from);
   else if (TAB[cur] && cur !== 'home') return go('home');
@@ -479,7 +478,7 @@ function check() {
   $('kind').hidden = !!n || Scan.active;   // 품목이 있으면 영수증이므로 지출
   box.hidden = !n && !Scan.active;
   box.className = total && !diff ? '' : 'bad';
-  box.textContent = !total ? (Scan.active ? '결제금액을 못 읽었어요. 영수증이 길면 아래쪽을 이어서 찍어 주세요.' : '금액을 비워 두면 품목 합계로 저장합니다.')
+  box.textContent = !total ? (Scan.active ? '결제금액을 못 읽었어요. 영수증이 길면 아래쪽을 상품 2~3개가 겹치게 이어서 찍어 주세요.' : '금액을 비워 두면 품목 합계로 저장합니다.')
     : !diff ? `품목 합계와 결제금액이 ${fmt(total)}으로 일치합니다`
     : `품목 합계 ${fmt(parts)} · 결제금액과 ${fmt(Math.abs(diff))} 차이. 그대로 저장하면 차이는 "${diff > 0 ? '기타' : '할인'}" 품목으로 들어갑니다.`;
   $('more').hidden = !Scan.active;
@@ -504,7 +503,11 @@ function openForm(e, title) {
 }
 const newEntry = id => { from = cur === 'calendar' ? cur : 'home'; return { id: id || doc(collection(db, 'expenses')).id, isNew: true }; };
 
-$('start').onclick = async () => { if (await leave()) Scan.start(); };
+$('start').onclick = async () => {
+  if (!await leave()) return;
+  if (cur === 'form') { show('home'); LOAD.home(); }   // 카메라를 그냥 닫아도 비운 입력 화면에 남지 않게
+  Scan.start();
+};
 $('more').onclick = () => Scan.more();
 $('manual').onclick = () => {
   Scan.reset(); editing = newEntry();
