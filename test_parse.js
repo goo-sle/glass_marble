@@ -1,6 +1,6 @@
 // node test_parse.js — 저장소가 공개라 가짜 영수증만 쓴다.
 const assert = require('assert');
-const { parseReceipt, joinShots } = require('./parse.js');
+const { parseReceipt } = require('./parse.js');
 
 // 대형마트 양식: 금액 오인식(2,960), 할인 줄, 합계 오인식(8,580), 공병은 더하지 않음
 let r = parseReceipt(`emart 가나점
@@ -43,7 +43,27 @@ const top = ['hal 시험면 _', '8800000000017 2,000 1 2,000', '02 시험사과'
 r = parseReceipt(top);
 assert.deepEqual([r.items.map(x => [x.name, x.amount - x.discount]), r.matched], [[['시험면', 2000], ['시험사과', 5980], ['시험밀', 4980]], false]);
 const bottom = ['사괴', '8800000000024 7,980 1 7,980', 'S-Point 행사 -2,000', '03 시험밀', '8800000000031 4,980 2 9,960', '04 시험소주', '8800000000048 1,400 3 4,200', '합 계 22,140', '홍*동 고객님', '20260105/76130000/80'];
-r = parseReceipt(joinShots(top, bottom));
+r = parseReceipt([top, bottom]);
 assert.deepEqual([r.items.map(x => x.amount - x.discount), r.total, r.matched, r.date], [[2000, 5980, 9960, 4200], 22140, true, '2026-01-05']);
 assert(/22,140/.test(r.text) && !/고객/.test(r.text));
+// 같은 영수증을 두 번 읽음: 서로 빠진 줄을 채우고, 한 자리 다른 진짜 다른 상품은 합치지 않는다
+const a = ['01 시험빵', '8800000000017 4,980 1 4,960', '03 시험면', '8800000000031 1,000 1 1,000', '합계 10,980'];
+const b = ['01 시험빵', '8800000000017 4,980 1 4,980', '02 시험닭', '8800000000024 5,000 1 5,000', '03 시험면', '8800000000037 1,000 1 1,000', '합계 10,980'];
+for (const reads of [[a, b], [b, a]]) {
+  r = parseReceipt(reads);
+  assert.deepEqual([r.items.map(x => [x.name, x.amount]), r.matched], [[['시험빵', 4980], ['시험닭', 5000], ['시험면', 1000]], true]);
+}
+// 같은 상품을 따로 두 번 찍은 영수증은 두 줄을 유지한다
+const twice = ['시험빵', '8800000000017 1,000 1 1,000', '시험빵', '8800000000017 1,000 1 1,000', '합계 2,000'];
+r = parseReceipt([twice, twice]);
+assert.deepEqual([r.items.length, r.matched], [2, true]);
+// 가운데 줄이 빠져 할인이 더 싼 상품에 붙어도 멈추지 않고, 다시 읽은 결과로 바로잡는다
+const lost = ['시험빵', '8800000000017 1,000 1 1,000', '[행사] -3,000', '합계 10,000'];
+r = parseReceipt(lost);
+assert.deepEqual([r.items.length, r.matched], [1, false]);
+r = parseReceipt([lost, ['시험빵', '8800000000017 1,000 1 1,000', '시험고기', '8800000000024 12,000 1 12,000', '[행사] -3,000', '합계 10,000']]);
+assert.deepEqual([r.items.map(x => x.amount - x.discount), r.matched], [[1000, 9000], true]);
+// 흐려서 합계 줄을 못 찾아도 카드·포인트 쪽 글자는 남기지 않는다
+r = parseReceipt(['시험빵', '8800000000017 1,000 1 1,000', '걸제대싱굼액 1,000', '0012 하니 12345678++011#/99', '홍*동 고걕님의 포언트', 'T1234**567* 96']);
+assert(!/1234|홍|하니|96/.test(r.text) && /시험빵/.test(r.text), r.text);
 console.log('OK');
