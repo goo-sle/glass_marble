@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=10';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=11';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -11,8 +11,15 @@ const auth = initializeAuth(fb, { persistence: [indexedDBLocalPersistence, brows
 const db = getFirestore(fb);
 const NAMES = { icKXttirHJdlrKB44vOIH0m5VqB2: 'goosle', QvGB3fBVSmgsE7t0fRaO0LSnC1J2: 'yuri' };   // firestore.rules의 두 계정과 같아야 함
 const IDS = Object.keys(NAMES);
-const ICON = { 식료품: '🛒', 배달외식: '🍽️', 생활비: '🧺', 꾸밈비: '💄', 의료비: '💊', 교통비: '🚌', '여행/자기계발': '✈️', 경조사비: '💌', 공과금: '💡', '통신/구독': '📱', 월세: '🏠', 보험비: '☂️', 계모임: '👥', 집대출: '🏦',
-  고정수입: '💰', 부수입: '🪙', 예적금: '🐷', 연금저축: '🌱', 주식코인: '📈', 청약: '🔑', 현금이체: '💸' };
+// 분류 → [아이콘 선, 색]. 색은 흰 글자가 읽히는 진하기로 고를 것(캘린더 칸·구슬 위에 흰 글자를 얹는다)
+const HOUSE = 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6', PIG = 'M12 4v10M8 10l4 4 4-4M4 19h16', CHART = 'M3 17l6-6 4 4 8-9M15 6h6v6', KEY = 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8M11 12l9-9M16 7l3 3', SPROUT = 'M12 21v-9M12 12c0-5 3-7 8-7 0 5-3 7-8 7M12 15c0-4-3-6-8-6 0 4 3 6 8 6', BANK = 'M3 9l9-5 9 5zM5 20h14M7 10v7M12 10v7M17 10v7', COIN = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v8M8 12h8', SWAP = 'M4 8h15l-4-4M20 16H5l4 4';
+const ICON = {
+  식료품: ['M4 9h16l-2 11H6zM8 9l3-5M16 9l-3-5', '#0b7d52'], 배달외식: ['M7 3v7a2 2 0 0 0 4 0V3M9 12v9M17 3c-3 3-3 8 0 9v9', '#d03f1b'], 생활비: ['M8 3h8v4H8zM8 7c-3 3-3 14-1 14h10c2 0 2-11-1-14M9 14h6', '#7a5a2e'],
+  꾸밈비: ['M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', '#c2307a'], 의료비: ['M12 5v14M5 12h14', '#b3264a'], 교통비: ['M4 16v-4l2-6h12l2 6v4zM4 12h16M7 16v3M17 16v3', '#0b78a0'], '여행/자기계발': ['M3 12l18-8-6 16-3-7z', '#0a7a80'],
+  경조사비: ['M3 6h18v12H3zM3 7l9 7 9-7', '#98409b'], 공과금: ['M13 3L5 14h6l-1 7 8-11h-6z', '#a86000'], '통신/구독': ['M7 3h10v18H7zM11 18h2', '#4b5bb5'], 월세: [HOUSE, '#5a6378'], 보험비: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', '#3f6f3a'],
+  계모임: ['M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20c0-4 2-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M17 14c3 0 4 3 4 6', '#8a5a00'], 집대출: [BANK, '#2146e0'],
+  고정수입: ['M4 6l4 12 4-12 4 12 4-12M3 11h18', '#0b7d52'], 부수입: [COIN, '#0b7d52'], 예적금: [PIG, '#6a4be0'], 연금저축: [SPROUT, '#6a4be0'], 주식코인: [CHART, '#6a4be0'], 청약: [KEY, '#6a4be0'], 현금이체: [SWAP, '#6a4be0'] };
+const RECEIPT = ['M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', '#5a6378'];
 const CATS = { out: Object.keys(ICON).filter(c => kindOf(c) === 'out'), in: CATS_IN, save: CATS_SAVE };
 const KINDS = { out: '지출', in: '수입', save: '저축' };
 const BILLS = ['공과금', '집대출'];
@@ -35,7 +42,11 @@ const short = n => (Math.abs(n) < 10000 ? n.toLocaleString() : `${+(n / 10000).t
 const dayName = (d, year) => new Date(d + 'T00:00').toLocaleDateString('ko', { year: year ? 'numeric' : undefined, month: 'long', day: 'numeric', weekday: 'short' });
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const options = (sel, list) => sel.replaceChildren(...list.map(([value, text]) => el('option', { value, textContent: text })));
-const icon = cat => el('span', { className: 'cico', textContent: ICON[cat] || '🧾', ariaHidden: 'true' });
+const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
+const tint = (e, color) => { e.style.setProperty('--c', color); return e; };
+const colorOf = cat => (ICON[cat] || RECEIPT)[1];
+const bead = ([d, color]) => tint(el('span', { className: 'cico', ariaHidden: 'true' }, svg('svg', { viewBox: '0 0 24 24', class: 'ico' }, svg('path', { d }))), color);
+const icon = cat => bead(ICON[cat] || RECEIPT);
 const skeleton = n => Array.from({ length: n }, () => el('div', { className: 'card skeleton', ariaHidden: 'true' }));
 const read = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
 // 무료 한도(하루 읽기 5만 건)는 태평양 시간 자정에 풀린다
@@ -63,7 +74,7 @@ window.say = (id, msg) => { $(id).textContent = msg; };
 window.show = id => {
   if (cur === 'home') homeScroll = scrollY;
   const back = id === 'home' && cur !== 'home', out = ['boot', 'login', 'camera'].includes(id);
-  cur = id;
+  cur = document.body.dataset.page = id;
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'camera', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
@@ -220,13 +231,15 @@ function groups(list, year, rowsOf = e => [entry(e)], total = e => e.total) {
   for (const e of recent(list)) {
     if (e.date !== day) {
       day = e.date;
-      out.push(el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: dayName(day, year) }), el('span', { className: 'won', textContent: spent(only(list.filter(x => x.date === day), 'out').reduce((s, x) => s + total(x), 0)) }))));
+      const paid = only(list.filter(x => x.date === day), 'out').reduce((s, x) => s + total(x), 0);
+      out.push(year ? el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: dayName(day, year) }), el('span', { className: 'won', textContent: spent(paid) })))
+        : el('section', { className: 'daily' }, el('h3', { ariaLabel: `${dayName(day)} ${spent(paid)}` }, el('b', { textContent: +day.slice(8) }), el('small', { textContent: '일월화수목금토'[new Date(day + 'T00:00').getDay()] + '요일' }), el('small', { textContent: paid ? short(paid) : '' }))));
     }
     out.at(-1).append(...rowsOf(e));
   }
   return out;
 }
-const empty = (text, note) => el('div', { className: 'card empty' }, el('span', { textContent: '🧾', ariaHidden: 'true' }), el('p', { textContent: text }), el('p', { className: 'note', textContent: note }));
+const empty = (text, note) => el('div', { className: 'card empty' }, bead(RECEIPT), el('p', { textContent: text }), el('p', { className: 'note', textContent: note }));
 
 // ---------- 기념일 ----------
 const REPEAT = { year: '매년', month: '매달', 100: '100일마다', once: '한 번만' };
@@ -234,8 +247,8 @@ const isOn = (a, date) => nextDay(a, date)?.left === 0;
 const isBirth = a => /생일|생신/.test(a.name);
 const lunarName = a => (a.lunar ? ` · 음력 ${+a.date.slice(5, 7)}월 ${+a.date.slice(8)}일` : '');
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
-const dayIcon = a => (isBirth(a) ? '🎂' : a.repeat === 'month' ? '📌' : a.repeat === 'once' ? '📅' : '🎉');
-const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, el('span', { className: 'cico', textContent: dayIcon(a), ariaHidden: 'true' }),
+const dayIcon = a => [isBirth(a) ? 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0' : a.repeat === 'month' ? 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5' : a.repeat === 'once' ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' : 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z', '#ffc93c'];
+const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) + lunarName(a) : dayName(a.date, true) })), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
 let lunarNow = false;   // 날짜 칸에 지금 적힌 것이 음력인지
@@ -288,18 +301,25 @@ function draw() {
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
   drawCalendar();
   $('budgetBox').hidden = !expenses || !budget; $('setBudget').hidden = !expenses || !!budget;
-  if (!expenses) { say('sumAll', '…'); $('dueBox').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
+  if (!expenses) { say('sumLabel', ''); say('sumMain', '…'); $('mixBox').hidden = $('leftRow').hidden = $('dueBox').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   const total = sum(only(expenses, 'out')), left = budget - total, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
   say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
-  $('flow').hidden = !income && !saved; $('sumLeft').parentElement.hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
+  const when = now ? '이번 달' : `${+m}월`;
+  say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); say('sumMain', fmt(budget ? Math.abs(left) : total));
+  $('flow').hidden = !budget && !income && !saved; $('sumIn').parentElement.hidden = $('leftRow').hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
+  $('sumSave').parentElement.hidden = !saved;
+  const mix = byCat(only(expenses, 'out')).filter(([, n]) => n > 0);
+  $('mixBox').hidden = !mix.length;
+  $('mix').replaceChildren(...mix.map(([c, n]) => { const i = tint(el('i'), colorOf(c)); i.style.flexGrow = n; return i; }));
+  $('mixKey').replaceChildren(...mix.slice(0, 4).map(([c]) => tint(el('span', { textContent: c }), colorOf(c))));
   if (budget) {
     const days = daysIn(month) - +today().slice(8) + 1;
     $('budgetBar').value = Math.min(1, Math.max(0, total / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
-    say('budgetText', `예산 ${fmt(budget)} 중 ${Math.round(total / budget * 100)}% 사용\n` + (left < 0 ? `${fmt(-left)} 넘음` : `${fmt(left)} 남음${now ? ` · 하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}` : ''}`));
+    say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(total / budget * 100)}% 사용`);
   }
   const soon = now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)).sort((x, y) => x[1].left - y[1].left) : [];
   $('soonBox').hidden = !soon.length;
-  $('soon').replaceChildren(...soon.map(([a, n]) => dayEntry(a, n, n.left ? `D-${n.left}` : '오늘')));
+  $('soon').replaceChildren(...soon.map(([a, n]) => el('button', { className: 'entry dday', onclick: () => openDay(a) }, el('b', { textContent: n.left ? `D-${n.left}` : '오늘' }), el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: dayName(n.date) + nth(a, n.n) })))));
   const due = dueNow();
   $('dueBox').hidden = !due.length;
   $('due').replaceChildren(...due.map(dueEntry));
@@ -316,9 +336,9 @@ function drawCalendar() {
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
       const d = dueDate(month, i + 1), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
-      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name]), ...list.map(e => [kindOf(e.items[0].cat), nameOf(e), fmt(e.total)]), ...due.filter(f => dueDate(month, f.day) === d).map(f => ['wait', f.name, '예정'])];
+      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name]), ...list.map(e => [kindOf(e.items[0].cat), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])]), ...due.filter(f => dueDate(month, f.day) === d).map(f => ['wait', f.name, '예정'])];
       return el('button', { className: d === today() ? 'today' : '', ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
-        el('b', { textContent: i + 1 }), ...rows.slice(0, CELL).map(([k, name]) => el('small', { className: k, textContent: name })), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
+        el('b', { textContent: i + 1 }), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
     }));
   $('calDayBox').hidden = !picked;
   if (!picked) return;
@@ -330,6 +350,18 @@ $('calAdd').onclick = () => $('manual').click();
 $('calAddDay').onclick = () => openDay();
 
 // ---------- 통계 ----------
+// 많이 쓴 분류일수록 큰 구슬. 넓이가 금액에 비례하고, 바닥에 나란히 놓아 서로 닿게 한다
+function drawJar(list) {
+  let x = 0, prev = 0;
+  const balls = list.map(([cat, n]) => { const r = Math.sqrt(n / list[0][1]); x += prev ? 2 * Math.sqrt(r * prev) : r; prev = r; return { cat, r, x }; });
+  const k = Math.min(62, 346 / Math.max(1, ...balls.map(b => b.x + b.r)));
+  $('jar').toggleAttribute('hidden', !list.length); $('jar').setAttribute('viewBox', `0 0 350 ${2 * k + 2}`);
+  $('jar').replaceChildren(...balls.flatMap(b => {
+    const r = b.r * k, cx = b.x * k + 2, cy = 2 * k + 1 - r;
+    return [svg('circle', { cx, cy, r, fill: colorOf(b.cat) }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
+      ...(r > b.cat.length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13 }, b.cat)] : [])];
+  }));
+}
 function drawStats() {
   const [y, m] = month.split('-');
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
@@ -338,7 +370,7 @@ function drawStats() {
   // 이번 달은 아직 안 끝났으므로 지난달 같은 날까지와 비교한다
   const now = month === today().slice(0, 7), before = sum(of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8)))), diff = total - before;
   say('statSum', fmt(total));
-  say('statDiff', !before ? '지난달 기록이 없어 비교할 수 없습니다.' : `지난달${now ? ' 같은 날까지' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`);
+  $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 날까지' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`));
 
   const months = Array.from({ length: 6 }, (_, i) => addMonth(month, i - 5)), sums = months.map(k => sum(of(k))), max = Math.max(1, ...sums);
   $('trend').replaceChildren(...months.map((k, i) => {
@@ -349,12 +381,13 @@ function drawStats() {
     return b;
   }));
 
+  drawJar(byCat(list).filter(([, n]) => n > 0).slice(0, 6));
   const cats = byCat(list), top = Math.max(1, cats[0]?.[1]);
   const open = new Set([...$('cats').querySelectorAll('details[open]')].map(d => d.dataset.cat));
   $('cats').replaceChildren(...(cats.length ? cats.map(([cat, n]) => {
     const d = el('details', { open: open.has(cat) }, el('summary', {}, icon(cat), el('span', { className: 'what' }, el('span', { className: 'line' }, el('strong', { textContent: cat }), el('span', { className: 'won', textContent: fmt(n) })),
       el('span', { className: 'line' }, el('progress', { max: top, value: Math.max(0, n), ariaHidden: 'true' }), el('small', { textContent: `${total > 0 ? Math.round(n / total * 100) : 0}%` })))));
-    d.dataset.cat = cat;
+    d.dataset.cat = cat; tint(d, colorOf(cat));
     for (const e of recent(list)) {
       const part = e.items.filter(i => i.cat === cat);
       if (part.length) d.append(el('button', { className: 'sub', onclick: () => openEntry(e) }, el('small', { textContent: `${+e.date.slice(8)}일` }), el('span', { textContent: nameOf(e) }), el('span', { className: 'won', textContent: fmt(part.reduce((s, i) => s + i.amount, 0)) })));
@@ -386,7 +419,7 @@ function drawSearch() {
 $('q').oninput = drawSearch;
 
 // ---------- 지출 적기 ----------
-const radio = (name, value, text) => el('label', {}, el('input', { type: 'radio', name, value }), el('span', { textContent: text }));
+const radio = (name, value, text, color) => tint(el('label', {}, el('input', { type: 'radio', name, value }), el('span', { textContent: text })), color || '');
 const catNow = () => document.querySelector('[name=cat]:checked')?.value || '';
 const setRadio = (name, value) => { for (const r of document.querySelectorAll(`[name=${name}]`)) r.checked = r.value === value; };
 const rows = () => [...$('items').children];
@@ -396,7 +429,7 @@ $('kind').replaceChildren(...Object.entries(KINDS).map(([k, text]) => radio('kin
 let kind = 'out';
 function setKind(k, cat) {
   kind = k; setRadio('kind', k);
-  $('cat').replaceChildren(...CATS[k].map(c => radio('cat', c, `${ICON[c]} ${c}`))); setRadio('cat', cat ?? CATS[k][0]);
+  $('cat').replaceChildren(...CATS[k].map(c => radio('cat', c, c, colorOf(c)))); setRadio('cat', cat ?? CATS[k][0]);
   $('itemBox').hidden = k !== 'out'; $('takeRow').hidden = $('assetRow').hidden = k !== 'save';
   if (k !== 'save') { $('take').checked = false; $('asset').value = ''; }
 }
@@ -407,7 +440,7 @@ function addRow(x) {
   const name = el('input', { value: x.name, placeholder: '상품명', maxLength: 100, ariaLabel: '상품명' });
   const price = el('input', { value: x.amount ? x.amount.toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', ariaLabel: '금액', oninput: check });
   const cat = el('select', { className: 'rowCat', ariaLabel: '분류', onchange: refreshCommon });
-  options(cat, CATS.out.map(c => [c, `${ICON[c]} ${c}`])); cat.value = x.cat;
+  options(cat, CATS.out.map(c => [c, c])); cat.value = x.cat;
   const li = el('li', { className: x.look ? 'look' : '' }, name, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: () => { li.remove(); refreshCommon(); check(); } }), cat);
   if (x.qty > 1) li.append(el('small', { textContent: `${x.qty}개` }));
   li.dataset.code = x.code || ''; li.dataset.qty = x.qty || 1;
@@ -558,7 +591,7 @@ $('copy').onclick = async () => {
 
 // ---------- 자산 ----------
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
-const ASSET = { 예금: ['🏦', '예적금'], 적금: ['🐷', '예적금'], 현금: ['💵', '현금이체'], 청약: ['🔑', '청약'], 연금: ['🌱', '연금저축'], 주식: ['📈', '주식코인'], 코인: ['🪙', '주식코인'], 부동산: ['🏠', ''] };
+const ASSET = { 예금: [[BANK, '#0b78a0'], '예적금'], 적금: [[PIG, '#6a4be0'], '예적금'], 현금: [[SWAP, '#0b7d52'], '현금이체'], 청약: [[KEY, '#a86000'], '청약'], 연금: [[SPROUT, '#3f6f3a'], '연금저축'], 주식: [[CHART, '#d03f1b'], '주식코인'], 코인: [[COIN, '#8a5a00'], '주식코인'], 부동산: [[HOUSE, '#2146e0'], ''] };
 $('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a) setRadio('cat', ASSET[a.type][1]); };
 $('goAssets').onclick = () => go('assets');
 async function loadAssets() {
@@ -582,13 +615,13 @@ function drawAssets() {
   $('assetList').replaceChildren(...groups.map(([t, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: t }), el('span', { className: 'won', textContent: fmt(add(l)) })),
     ...l.sort((x, y) => now(y) - now(x) || x.name.localeCompare(y.name)).map(a => {
       const paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy;
-      return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, el('span', { className: 'cico', textContent: ASSET[t][0], ariaHidden: 'true' }),
+      return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, bead(ASSET[t][0]),
         el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', {}, ...whole([a.place, paid && gain && `산 값보다 ${gain > 0 ? '+' : '-'}${big(Math.abs(gain))} (${Math.round(gain / a.buy * 100)}%)`, a.date && `${a.date.replaceAll('-', '.')}부터`, a.note].filter(Boolean).join(' · ')))),
         el('span', { className: 'won', textContent: fmt(now(a)) }));
     }))));
 }
 let assetId;   // 고치고 있는 자산의 id
-options($('assetType'), Object.keys(ASSET).map(t => [t, `${ASSET[t][0]} ${t}`]));
+options($('assetType'), Object.keys(ASSET).map(t => [t, t]));
 function assetFields() {
   const t = $('assetType').value, valued = VALUED.includes(t);
   say('assetNowName', valued ? '지금 가치' : '지금 잔액'); $('assetBuyRow').hidden = !valued; $('assetPlaceRow').hidden = t !== '부동산';

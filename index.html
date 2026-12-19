@@ -10,14 +10,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="우리집 가계부">
-<meta name="theme-color" content="#f3f5f9">
+<meta name="theme-color" content="#2146e0">
 <title>우리집 가계부</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=10">
+<link rel="stylesheet" href="style.css?v=11">
 </head>
-<body>
+<body data-page="boot">
 <header id="appbar" hidden>
   <button id="cancel" class="iconbtn" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <img id="logo" class="logo" src="icon.png" alt="">
@@ -41,31 +41,33 @@
 </main>
 
 <main id="home" class="page" hidden>
-  <section id="sum" class="card" aria-label="월 합계">
+  <section id="sum" class="hero" aria-label="이번 달 예산">
     <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 id="month" class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <p class="note">지출</p>
-    <p id="sumAll"></p>
+    <p id="sumLabel" class="note"></p>
+    <p id="sumMain" class="big"></p>
     <div id="budgetBox">
       <progress id="budgetBar" max="1" value="0" aria-label="예산 사용"></progress>
       <p id="budgetText" class="note"></p>
     </div>
-    <button id="setBudget" class="text">이번 달 예산 정하기</button>
-    <dl id="flow" class="tiles"><div><dt>수입</dt><dd id="sumIn"></dd></div><div><dt>저축</dt><dd id="sumSave"></dd></div><div><dt>남은 돈</dt><dd id="sumLeft"></dd></div></dl>
+    <button id="setBudget">이번 달 예산 정하기</button>
   </section>
   <p id="homeError" class="error" role="alert"></p>
-  <div class="two quick">
+  <dl id="flow"><div><dt>쓴 돈</dt><dd id="sumAll"></dd></div><div><dt>수입</dt><dd id="sumIn"></dd></div><div><dt>저축</dt><dd id="sumSave"></dd></div></dl>
+  <div id="mixBox" aria-hidden="true"><div id="mix"></div><div id="mixKey"></div></div>
+  <p id="leftRow" class="note">수입에서 저축과 지출을 빼고 <b id="sumLeft"></b> 남았어요</p>
+  <div class="quick">
     <button id="manual"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>직접 입력</button>
-    <label class="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 17l5-4 4 3 4-5 5 5"/></svg>사진에서 고르기<input id="file" type="file" accept="image/*"></label>
+    <label class="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 17l5-4 4 3 4-5 5 5"/></svg>사진 고르기<input id="file" type="file" accept="image/*"></label>
+    <button id="goAssets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11zM9 20v-6h6v6"/></svg>우리 자산</button>
   </div>
-  <section class="card menu slim"><button id="goAssets" class="row"><span>우리 자산 보기</span></button></section>
-  <section id="soonBox" class="card" hidden><h2>다가오는 기념일</h2><div id="soon"></div></section>
+  <section id="soonBox" aria-label="다가오는 기념일" hidden><div id="soon"></div></section>
   <section id="dueBox" class="card" hidden><h2>이번 달에 적을 것</h2><div id="due"></div></section>
   <div class="bar"><h2>내역</h2></div>
   <div id="list"></div>
 </main>
 
 <main id="calendar" class="page" hidden>
-  <section class="card hero" aria-label="달 고르기">
+  <section class="hero" aria-label="달 고르기">
     <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
     <p id="calSum" class="note"></p>
   </section>
@@ -79,15 +81,14 @@
 </main>
 
 <main id="stats" class="page" hidden>
-  <section class="card hero" aria-label="월 지출">
+  <section class="hero" aria-label="월 지출">
     <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
-    <p class="note">지출</p>
-    <p id="statSum" class="big"></p>
-    <p id="statDiff" class="note"></p>
+    <p id="statDiff"></p>
+    <p class="note">쓴 돈 <b id="statSum"></b></p>
+    <div id="trend" role="group" aria-label="최근 6개월 지출"></div>
   </section>
   <p id="statsError" class="error" role="alert"></p>
-  <section class="card"><h2>최근 6개월 지출</h2><div id="trend"></div></section>
-  <section class="card"><h2>분류별 지출</h2><div id="cats"></div></section>
+  <section class="card"><h2>어디에 썼나</h2><svg id="jar" aria-hidden="true"></svg><div id="cats"></div></section>
   <section id="saveBox" class="card"><h2>수입과 저축</h2><div id="saves"></div></section>
   <section class="card">
     <h2>공과금·집대출</h2>
@@ -118,10 +119,10 @@
 </section>
 
 <section id="form" class="page" hidden>
+  <div class="hero"><div id="kind" class="seg" role="radiogroup" aria-label="구분"></div>
+  <label class="amount"><span>금액</span><input id="total" class="money" inputmode="numeric" placeholder="0" autocomplete="off"><b>원</b></label></div>
   <p id="check" role="status"></p>
   <button id="more">아래쪽 이어서 찍기</button>
-  <div id="kind" class="seg" role="radiogroup" aria-label="구분"></div>
-  <label class="card amount"><span>금액</span><input id="total" class="money" inputmode="numeric" placeholder="0" autocomplete="off"><b>원</b></label>
   <div class="card fields">
     <label>날짜<input id="date" type="date"></label>
     <label>상호<input id="store" maxlength="100" autocomplete="off"></label>
@@ -174,7 +175,7 @@
 </main>
 
 <main id="assets" class="page" hidden>
-  <section class="card hero" aria-label="자산 합계"><p class="note">모두 합쳐</p><p id="assetSum" class="big"></p><p id="assetNote" class="note"></p></section>
+  <section class="hero" aria-label="자산 합계"><p class="note">모두 합쳐</p><p id="assetSum" class="big"></p><p id="assetNote" class="note"></p></section>
   <p id="assetError" class="error" role="alert"></p>
   <div id="assetList"></div>
   <button id="addAsset">자산 추가</button>
@@ -270,8 +271,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=10"></script>
-<script src="scan.js?v=10"></script>
-<script type="module" src="app.js?v=10"></script>
+<script src="parse.js?v=11"></script>
+<script src="scan.js?v=11"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>
