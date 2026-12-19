@@ -8,6 +8,7 @@
   const lastMoney = l => { const m = l.match(new RegExp(`(${MONEY})\\s*원?\\s*$`)); return m ? num(m[1]) : 0; };
   const FINAL = /결제대상금액|결제금액|받을금액|청구금액|합계금액|총금액|총액|합계/;
   const FOOTER = /면세물품|과세물품|과세금액|공급가액|부가세|결제대상|결제금액|받을금액|합계|총액|소계/;
+  const HEADER = /상품명|품명|단가|수량금액/;
   const PRIVATE = /카드|일시불|할부|승인|포인트|고객|회원|바코드/;
   const FULL = new RegExp(`^(.*?)(?:^|\\s)(${MONEY})\\s+(\\d{1,3})\\s+(${MONEY})$`);
   const MINUS = new RegExp(`[-–—~]\\s?(${MONEY})$`);
@@ -47,7 +48,7 @@
         add(code, /[가-힣A-Za-z]{2}/.test(rest) ? { t: rest, c: lines[i].c } : prev, calc === read ? [[calc, 3, +m[3]]] : [[calc, 1.1, +m[3]], [read, 1, +m[3]]]);
         last = i;
       } else if (b) { add(b[1], prev, [[num(b[2]), 1, 1]]); last = i; }
-      else prev = lines[i];
+      else prev = HEADER.test(hangul(l)) || /20\d{2}-\d/.test(l) ? { t: '', c: 0 } : lines[i];   // 표 머리글·날짜 줄은 상품명이 아니다
     }
     return { items, last };
   }

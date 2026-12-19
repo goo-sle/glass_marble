@@ -78,4 +78,8 @@ for (const reads of [[good, bad1], [bad1, good], [bad1, bad2, good], [good, bad2
 const full = ['01 시험빵', '8800000000017 9,000 1 9,000', '02 시험고기', '8800000000024 12,000 1 12,000', '에누리 -3,000', '합계 18,000'];
 const gap = ['01 시험빵', '8800000000017 9,000 1 9,000', '02 시험고기', '에누리 -3,000', '합계 18,000'];
 for (const reads of [[full, gap], [gap, full], [gap, full, gap]]) assert.deepEqual(parseReceipt(reads).items.map(x => x.amount - x.discount), [9000, 9000]);
+// 첫 상품명 줄을 못 읽으면 표 머리글을 이름으로 쓰지 않고 비워 두며, 다시 읽은 결과로 채운다
+const noName = ['[구 매]2026-01-05 20:37', '상품명 단 가 수량 39', '8800000000017 1,000 1 1,000', '합계 1,000'];
+assert.equal(parseReceipt(noName).items[0].name, '');
+assert.equal(parseReceipt([noName, ['01 시험빵', ...noName.slice(2)]]).items[0].name, '시험빵');
 console.log('OK');

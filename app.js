@@ -190,9 +190,13 @@ async function read(frames) {
       // 엔진이 단락 순서를 뒤섞는 경우가 있어 세로 위치로 다시 정렬
       const lines = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).sort((a, b) => (a.bbox.y0 + a.bbox.y1) - (b.bbox.y0 + b.bbox.y1));
       reads.push(lines.map(l => ({ t: l.text, c: l.confidence })));
-      r = parseReceipt(reads);
+      const next = parseReceipt(reads);
+      if (r?.matched && !next.matched) { reads.pop(); break; }   // 이름을 채우려다 맞던 결과를 잃지 않게
+      const extra = r?.matched;
+      r = next;
       // 세 번 읽어도 합계가 없고 상품도 더 안 나오면 아래쪽이 안 찍힌 것
-      if (r.matched || (i >= 2 && !r.total && r.items.length === count)) break;
+      if (r.matched && (extra || r.items.every(x => /[가-힣]/.test(x.name)))) break;   // 이름이 빈 상품이 있으면 한 번만 더
+      if (!r.matched && (i >= 2 && !r.total && r.items.length === count)) break;
       count = r.items.length;
     }
     shot.sec = ((performance.now() - t) / 1000).toFixed(1); shot.times = reads.length - before;
