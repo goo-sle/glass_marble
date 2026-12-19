@@ -14,13 +14,14 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=8">
+<link rel="stylesheet" href="style.css?v=9">
 </head>
 <body>
 <header id="appbar" hidden>
   <button id="cancel" class="iconbtn" aria-label="뒤로"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
   <img id="logo" class="logo" src="icon.png" alt="">
   <h1 id="title"></h1>
+  <button id="goSearch" class="iconbtn" aria-label="검색"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
   <button id="reload" class="iconbtn" aria-label="새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </header>
 
@@ -58,9 +59,22 @@
   <section class="card menu slim"><button id="goAssets" class="row"><span>우리 자산 보기</span></button></section>
   <section id="soonBox" class="card" hidden><h2>다가오는 기념일</h2><div id="soon"></div></section>
   <section id="dueBox" class="card" hidden><h2>이번 달에 적을 것</h2><div id="due"></div></section>
-  <div class="bar"><h2>내역</h2><div class="seg small" role="group" aria-label="보기 방식"><button id="asList" aria-pressed="true">목록</button><button id="asCal" aria-pressed="false">캘린더</button></div></div>
-  <div id="cal" class="card" hidden></div>
+  <div class="bar"><h2>내역</h2></div>
   <div id="list"></div>
+</main>
+
+<main id="calendar" class="page" hidden>
+  <section class="card hero" aria-label="달 고르기">
+    <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <p id="calSum" class="note"></p>
+  </section>
+  <p id="calError" class="error" role="alert"></p>
+  <div id="cal" class="card"></div>
+  <section id="calDayBox" class="card days" hidden>
+    <h3><span id="calDate"></span><span id="calOut" class="won"></span></h3>
+    <div id="calList"></div>
+    <div class="two"><button id="calAdd">+ 내역</button><button id="calAddDay">+ 기념일</button></div>
+  </section>
 </main>
 
 <main id="stats" class="page" hidden>
@@ -137,12 +151,12 @@
     <h2>예산</h2>
     <button id="budgetRow" class="row"><span>한 달 예산</span><b id="budgetNow"></b></button>
   </section>
-  <section class="card menu">
-    <h2>기념일</h2>
+  <details id="dayBox" class="card menu">
+    <summary class="row"><span>기념일</span><b id="dayCount"></b></summary>
     <p class="note">등록하면 캘린더에 나오고, 30일 전부터 홈에 뜹니다.</p>
     <div id="dayList"></div>
     <button id="addDay">기념일 추가</button>
-  </section>
+  </details>
   <section class="card menu">
     <h2>매달 반복</h2>
     <p class="note">월세, 통신비, 월급, 적금처럼 매달 있는 내역을 등록하면 홈에 떠서 바로 적을 수 있습니다.</p>
@@ -167,9 +181,9 @@
 
 <nav id="nav" hidden>
   <button id="goHome"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
-  <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>통계</button>
+  <button id="goCal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>캘린더</button>
   <button id="start"><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></i>영수증</button>
-  <button id="goSearch"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>검색</button>
+  <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>통계</button>
   <button id="openSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>설정</button>
 </nav>
 <p id="saved" role="status"></p>
@@ -215,8 +229,7 @@
     <div class="fields">
       <label>이름<input id="dayName" maxlength="40" required pattern=".*\S.*" placeholder="예: 결혼기념일" autocomplete="off"></label>
       <label>반복<select id="dayRepeat"></select></label>
-      <label id="solarDate">날짜<input id="dayDate" type="date" min="1900-01-01" max="2099-12-31" required></label>
-      <div id="lunarDate" class="field" role="group" aria-label="음력 날짜" hidden><span>음력 날짜</span><div class="ymd"><input id="lunY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="음력 연도"><select id="lunM" aria-label="음력 달"></select><select id="lunD" aria-label="음력 일"></select></div></div>
+      <div class="field" role="group" aria-labelledby="dayKind"><span id="dayKind"></span><div class="ymd"><input id="dayY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="dayM" aria-label="달"></select><select id="dayD" aria-label="일"></select></div></div>
     </div>
     <label id="lunarRow" class="checks"><input id="dayLunar" type="checkbox">음력으로 지냄</label>
     <p id="dayNext" class="note" aria-live="polite"></p>
@@ -256,8 +269,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=8"></script>
-<script src="scan.js?v=8"></script>
-<script type="module" src="app.js?v=8"></script>
+<script src="parse.js?v=9"></script>
+<script src="scan.js?v=9"></script>
+<script type="module" src="app.js?v=9"></script>
 </body>
 </html>
