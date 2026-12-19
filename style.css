@@ -70,6 +70,9 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 #appbar #openAssets { margin-right: -8px; }
 #appbar #cancel { margin-left: -12px; margin-right: -6px; }
 #appbar #reload { margin-left: -8px; margin-right: -8px; }
+#reload.spin { opacity: .7; }
+#reload.spin svg { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(1turn); } }
 .logo { display: block; width: 32px; height: 32px; border-radius: 9px; }
 .iconbtn { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; background: none; color: inherit; }
 #nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; border-top: 1px solid var(--line); background: var(--card); padding: 0 4px env(safe-area-inset-bottom); }
@@ -261,11 +264,14 @@ dd { margin: 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular
 .amount input { flex: 1; padding-right: 2px; border: 0; border-radius: 8px; background: none; color: inherit; font-size: 40px; letter-spacing: -1.4px; font-weight: 800; text-align: right; font-variant-numeric: tabular-nums; }
 .amount b { font-size: 20px; }
 #items { list-style: none; margin: 0; padding: 0; }
-#items li { display: grid; grid-template-columns: minmax(0, 1fr) 104px 40px; gap: 6px; padding: 12px 0; border-top: 1px solid var(--line); }
+#items li, #itemHead { display: grid; grid-template-columns: minmax(0, 1fr) 72px 80px 28px; gap: 5px; }
+#items li { padding: 8px 0; border-top: 1px solid var(--line); }
+#items input { padding-left: 8px; padding-right: 8px; text-overflow: ellipsis; }
+#items .qty { padding-left: 2px; padding-right: 2px; text-align: center; }
+#itemHead { padding-bottom: 6px; color: var(--sub); font-size: 13px; font-weight: 600; text-align: center; }
+#itemHead:has(+ :empty) { display: none; }
 #items li.look > input:first-child { border-color: var(--warn); }
 #items button { min-height: 46px; padding: 0; background: none; color: var(--sub); }
-#items select { min-height: 40px; font-size: 14px; color: var(--sub); }
-#items small { grid-column: 2 / -1; align-self: center; }
 #rawBox { padding-bottom: 12px; }
 #rawBox summary { min-height: 44px; padding: 10px 0; color: var(--sub); cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }

@@ -69,3 +69,14 @@ export function csv(list) {
     for (const i of e.items) out.push([e.date, { in: '수입', save: '저축', out: '지출' }[kindOf(i.cat)], e.store, i.name, i.cat, i.qty || 1, i.amount, e.memo]);
   return '\ufeff' + out.map(r => r.map(cell).join(',')).join('\r\n');
 }
+
+// 상품명 끝의 용량(500ml, 1.5L, 800g)은 화면에서 수량 칸에 보여 준다. 저장은 이름에 붙인 그대로라 검색·기억한 이름이 안 바뀐다.
+// 세 자리 이상 'm'은 마트 영수증에서 잘린 ml
+export function splitVol(name, qty) {
+  const m = name.match(/^(.*[^\d.\s_])[\s_]*(\d+(?:\.\d+)?\s?(?:ml|l|kg|g)|\d{3,4}m)$/i);
+  return m ? { name: m[1], qty: m[2].replace(/m$/i, 'ml') + (qty > 1 ? `×${qty}` : '') } : { name, qty: `${qty}` };
+}
+export function joinVol(name, text) {
+  const m = text.match(/\d+(?:\.\d+)?\s?(?:ml|l|kg|g)/i), n = parseInt((m ? text.replace(m[0], '') : text).replace(/\D/g, ''), 10);
+  return { name: m && name ? `${name} ${m[0]}` : name, qty: n || 1 };
+}

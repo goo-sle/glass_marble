@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=17';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv, splitVol, joinVol } from './calc.js?v=18';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -210,7 +210,11 @@ function move(m) {
 for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, +b.dataset.move));
 // 내역을 다시 불러오고, 새 버전이 배포돼 있으면(index.html의 app.js?v= 숫자가 다르면) 앱도 새로 연다
 $('reload').onclick = async () => {
-  LOAD[cur]?.();
+  const b = $('reload');
+  if (b.classList.contains('spin')) return;
+  b.classList.add('spin');
+  // 금방 끝나도 한 바퀴는 돌아 눌린 것이 보이게
+  Promise.allSettled([LOAD[cur]?.(), new Promise(r => setTimeout(r, 800))]).then(() => b.classList.remove('spin'));
   const html = await fetch('./', { cache: 'reload' }).then(r => (r.ok ? r.text() : '')).catch(() => '');
   const v = html.match(/app\.js(\?v=\d+)/)?.[1];
   // 확인하는 사이 입력 화면이나 창을 열었으면 적던 내용이 사라지지 않게 그대로 둔다
@@ -448,21 +452,24 @@ $('kind').onchange = () => setKind(document.querySelector('[name=kind]:checked')
 options($('fixDay'), Array.from({ length: 31 }, (_, i) => [i + 1, `${i + 1}일`]));
 
 function addRow(x) {
-  const name = el('input', { value: x.name, placeholder: '상품명', maxLength: 100, ariaLabel: '상품명' });
+  const v = splitVol(x.name, x.qty || 1);
+  const name = el('input', { value: v.name, placeholder: '상품명', maxLength: 100, ariaLabel: '상품명' });
   const price = el('input', { value: x.amount ? x.amount.toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', ariaLabel: '금액', oninput: check });
-  const cat = el('select', { className: 'rowCat', ariaLabel: '분류', onchange: refreshCommon });
-  options(cat, CATS.out.map(c => [c, c])); cat.value = x.cat;
-  const li = el('li', { className: x.look ? 'look' : '' }, name, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: () => { li.remove(); refreshCommon(); check(); } }), cat);
-  if (x.qty > 1) li.append(el('small', { textContent: `${x.qty}개` }));
-  li.dataset.code = x.code || ''; li.dataset.qty = x.qty || 1;
+  const qty = el('input', { value: v.qty, className: 'qty', maxLength: 12, ariaLabel: '수량 또는 용량' });
+  const li = el('li', { className: x.look ? 'look' : '' }, name, qty, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: async () => {
+    const what = [name.value.trim(), price.value && `${price.value}원`].filter(Boolean).join(' · ');
+    if (what && !await ask('이 품목을 삭제할까요?', what, '삭제', true)) return;   // 빈 줄은 바로 지운다
+    li.remove(); refreshCommon(); check();
+  } }));
+  li.dataset.code = x.code || ''; li.dataset.cat = x.cat;
   $('items').append(li);
   return name;
 }
 
 // who(누구 몫)와 paidBy(낸 사람)는 화면에 없고 모두 공동·적은 사람으로 저장된다. 개인 지출을 붙일 때 기존 기록을 고치지 않아도 되도록 함께 저장한다
 const formItems = () => rows().map(li => ({
-  name: li.children[0].value.trim(), amount: won(li.children[1].value), cat: li.querySelector('.rowCat').value,
-  who: 'both', qty: +li.dataset.qty, code: li.dataset.code,
+  ...joinVol(li.children[0].value.trim(), li.querySelector('.qty').value), amount: won(li.querySelector('.won').value), cat: li.dataset.cat,
+  who: 'both', code: li.dataset.code,
 }));
 
 function refreshCommon() {
@@ -470,7 +477,7 @@ function refreshCommon() {
   if (list.length) setRadio('cat', common(list));
   say('catNote', list.length && !common(list) ? '상품마다 분류가 다릅니다. 여기서 고르면 모두 바뀝니다.' : '');
 }
-$('cat').onchange = () => { rows().forEach(li => { li.querySelector('.rowCat').value = catNow(); }); refreshCommon(); };
+$('cat').onchange = () => { rows().forEach(li => { li.dataset.cat = catNow(); }); refreshCommon(); };
 
 function check() {
   const n = rows().length, parts = formItems().reduce((s, i) => s + i.amount, 0), total = won($('total').value), diff = total - parts, box = $('check');
@@ -536,12 +543,13 @@ window.onScan = async (r, info) => {
   const codes = [...new Set(r.items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
   // 전에 고친 이름을 불러온다. 늦으면 읽은 이름 그대로 보여 준다
   await limit(() => Promise.all(codes.map(async c => { const d = await getDoc(doc(db, 'products', c)); if (d.exists()) known[c] = d.data(); })), 4000, 1).catch(() => {});
-  const cat = (keep && catNow()) || '식료품';
+  // 분류는 영수증 전체에 하나. 전에 기억한 상품들의 분류가 모두 같으면 그것으로 시작한다
+  const cat = (keep && catNow()) || common(r.items.map(i => known[i.code]).filter(Boolean)) || '식료품';
   editing ||= newEntry();
   say('raw', r.text); say('info', info);
   openForm({
     date: r.date || (keep && $('date').value) || today(), store: r.store || (keep ? $('store').value : ''), memo: keep ? $('memo').value : '', total: r.total,
-    items: r.items.map(i => ({ code: i.code, qty: i.qty, amount: i.amount - i.discount, name: known[i.code]?.name || i.name, cat: known[i.code]?.cat || cat, look: !known[i.code] && (i.check || !/[가-힣]/.test(i.name)) })),
+    items: r.items.map(i => ({ code: i.code, qty: i.qty, amount: i.amount - i.discount, name: known[i.code]?.name || i.name, cat, look: !known[i.code] && (i.check || !/[가-힣]/.test(i.name)) })),
   }, '영수증 확인');
   if (!r.date) say('formError', '날짜를 못 읽었어요. 맞는지 확인해 주세요.');
 };

@@ -42,4 +42,12 @@ for (let m = 1; m <= 12; m++) { const k = `2026-${String(m).padStart(2, '0')}-`,
 assert.equal(worth({ type: '적금', value: 100, buy: 0 }, 50), 150);
 assert.equal(worth({ type: '부동산', value: 500, buy: 300 }), 500);
 assert.equal(worth({ type: '주식', value: 0, buy: 300 }, 50), 350);
+// 용량은 수량 칸으로 나눠 보여 주고, 저장할 때 이름에 다시 붙인다
+const { splitVol, joinVol } = await import('./calc.js');
+for (const [name, qty, show, text] of [['시험맥주 500ml', 3, '시험맥주', '500ml×3'], ['시험맥주(얼음) 300ml', 1, '시험맥주(얼음)', '300ml'], ['5K시험갈비500g', 1, '5K시험갈비', '500g'], ['시험소주_360m', 3, '시험소주', '360ml×3'], ['시험음료 1.5L', 2, '시험음료', '1.5L×2'], ['시험사과4', 1, '시험사과4', '1'], ['시험볼', 12, '시험볼', '12'], ['500ml', 1, '500ml', '1'], ['', 1, '', '1']]) {
+  const s = splitVol(name, qty), j = joinVol(s.name, s.qty);
+  assert.deepEqual([s.name, s.qty, j.qty], [show, text, qty]);
+  assert.deepEqual(splitVol(j.name, j.qty), s);
+}
+assert.deepEqual([joinVol('시험맥주', '500ml 2'), joinVol('시험맥주', ''), joinVol('시험맥주', '2개')], [{ name: '시험맥주 500ml', qty: 2 }, { name: '시험맥주', qty: 1 }, { name: '시험맥주', qty: 2 }]);
 console.log('OK');
