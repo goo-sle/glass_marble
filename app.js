@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=15';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=16';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -209,7 +209,14 @@ function move(m) {
   LOAD[cur]();
 }
 for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, +b.dataset.move));
-$('reload').onclick = () => LOAD[cur]();
+// 내역을 다시 불러오고, 새 버전이 배포돼 있으면(index.html의 app.js?v= 숫자가 다르면) 앱도 새로 연다
+$('reload').onclick = async () => {
+  LOAD[cur]?.();
+  const html = await fetch('./', { cache: 'reload' }).then(r => (r.ok ? r.text() : '')).catch(() => '');
+  const v = html.match(/app\.js(\?v=\d+)/)?.[1];
+  // 확인하는 사이 입력 화면이나 창을 열었으면 적던 내용이 사라지지 않게 그대로 둔다
+  if (v && v !== new URL(import.meta.url).search && !$('reload').hidden && !document.querySelector('dialog[open]')) location.reload();
+};
 // 배우자가 적은 것은 앱으로 돌아올 때 새로 불러온다
 document.addEventListener('visibilitychange', () => { if (!document.hidden && ['home', 'calendar', 'stats'].includes(cur)) LOAD[cur](); });
 
