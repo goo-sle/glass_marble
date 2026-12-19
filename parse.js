@@ -6,17 +6,24 @@
   const num = s => Number(s.replace(/\D/g, ''));
   const hangul = s => s.replace(/[^가-힣]/g, '');
   const lastMoney = l => { const m = l.match(new RegExp(`(${MONEY})\\s*원?\\s*$`)); return m ? num(m[1]) : 0; };
-  const FINAL = /결제대상금액|결제금액|받을금액|청구금액|합계금액|총금액|총액|합계/;
-  const FOOTER = /면세물품|과세물품|과세금액|공급가액|부가세|결제대상|결제금액|받을금액|합계|총액|소계/;
-  const HEADER = /상품명|품명|단가|수량금액/;
+  // '액'은 '맥·악'으로 자주 읽힌다
+  const FINAL = /(?:결제대상|결제|받을|청구|합계|카드|승인|총)금[액맥악]|[간카][편면드]결제|공급대가|총액|합계|판매계|계수량금/;
+  const TAX = /[과면]세|부가세|공급가|거래금|포인트|쿠폰/;   // 세금 줄('과세 합계')·쿠폰 안내는 결제금액이 아니다
+  const FOOTER = /면세물품|과세물품|과세금액|공급[가대]|부가세|결제대상|[결걸]제금|받을금액|카드금|[간카][편면드]결제|합계|총액|소계|판매계|계수량금/;
+  const HEADER = /상품명|품명|메뉴명|단가|수량금액/;
   const PRIVATE = /카드|일시불|할부|승인|포인트|고객|회원|바코드/;
   const FULL = new RegExp(`^(.*?)(?:^|\\s)(${MONEY})\\s+(\\d{1,3})\\s+(${MONEY})$`);
+  const QTY = /^(.*?)(?:^|\s)(\d{1,2})\s+(\d{1,3}(?:[.,]\s?\d{3})+)$/;   // 단가 없이 이름·수량·금액만 있는 양식(식당)
   const MINUS = new RegExp(`[-–—~]\\s?(${MONEY})$`);
   const PROMO = new RegExp(`(?:행사|할인|에누리|쿠폰).*\\s(${MONEY})$`);
   const BROKEN = /^\W*_?(\d{12,14})\s(?:.*\s)?(\d{1,3}(?:[.,]\d{3})+)$/;   // 바코드로 시작해 금액으로 끝나면 수량 칸이 깨져도 상품
   const STORES = [[/emar|이마트/i, '이마트'], [/homeplus|홈플러스/i, '홈플러스'], [/lotte\s*mart|롯데마트/i, '롯데마트'],
-    [/costco|코스트코/i, '코스트코'], [/gs\s?25/i, 'GS25'], [/seven|세븐일레븐/i, '세븐일레븐'], [/starbucks|스타벅스/i, '스타벅스'],
+    [/costco|코스트코/i, '코스트코'], [/gs\s?25|재미있는 일상/i, 'GS25'], [/seven|세븐일레븐/i, '세븐일레븐'], [/starbucks|스타벅스/i, '스타벅스'],
     [/daiso|다이소/i, '다이소'], [/olive\s?young|올리브영/i, '올리브영'], [/\bCU\b|씨유/, 'CU']];
+
+  // 흔한 오인식: 수량 1 → ㅣ|lI, '2,000' → '2 000'·'2, 000', '원' → 9·%·21, '300ml' → '3000]', 줄 끝의 종이 테두리·잡티 → | ~ i
+  const tidy = t => t.replace(/\s+/g, ' ').trim().replace(/\s[|_.ㅣ]$/, '').replace(/(\d[.,]\s?\d{3})(?:\s[^\s\d가-힣]{1,4})+$/, '$1').replace(/(\d[.,]\s?\d{3})[\d%]{1,2}$/, '$1').replace(/(\d)\s?([.,])\s?(\d{3})(?!\d)/g, '$1$2$3').replace(/(\d) 000(?=\s|$)/g, '$1,000')
+    .replace(/(^|\s)[1ㅣ|lI\]] (\d{1,3}) (\d{3})$/, '$11 $2,$3').replace(/(^|\s)[ㅣ|lI\]](?=\s\d{1,3}(?:[.,]\s?\d{3})+$)/, '$11').replace(/(\s[1-9]\d0)0[\]|)1](?=\s|$)/g, '$1ml').replace(/(\d{2})\s?m[\]\[|)ㅣI1](?=\s|$)/g, '$1ml');
 
   function cleanName(line, n) {
     const idx = line.match(new RegExp(`(?:^|\\s)(?:0?${n}|\\d{2})\\s*[*%_]?[\\s_]+(.*[가-힣].*)$`));
@@ -32,7 +39,7 @@
       prev = { t: '', c: 0 };
     };
     for (let i = 0; i < lines.length; i++) {
-      const l = lines[i].t, m = l.match(FULL), b = l.match(BROKEN);
+      const l = lines[i].t, m = l.match(FULL), b = l.match(BROKEN), q = !m && !b && !TAX.test(hangul(l)) && !FOOTER.test(hangul(l)) && l.match(QTY);
       if (items.length && FOOTER.test(hangul(l))) break;
       const d = l.match(MINUS) || (!/\d{8}/.test(l) && !m && l.match(PROMO));   // '-'가 안 읽혀도 행사·할인 줄이면 할인
       if (d && items.length && !/\d{4}-\d/.test(l)) {
@@ -44,17 +51,23 @@
       } else if (m && +m[3] > 0 && num(m[4]) >= 10) {
         const head = m[1].trim(), code = (head.match(/\d{8,14}/) || [''])[0], rest = head.replace(code, '');
         const calc = num(m[2]) * +m[3], read = num(m[4]);
+        // 단가×수량과 금액이 한 자리만 다르면 잘못 읽은 것, 많이 다르면 행사가로 싸게 찍힌 것(1+1 등)
         // 상품명이 윗줄에 있는 양식(대형마트)과 같은 줄에 있는 양식(편의점·식당)
-        add(code, /[가-힣A-Za-z]{2}/.test(rest) ? { t: rest, c: lines[i].c } : prev, calc === read ? [[calc, 3, +m[3]]] : [[calc, 1.1, +m[3]], [read, 1, +m[3]]]);
+        add(code, /[가-힣A-Za-z]{2}/.test(rest) ? { t: rest, c: lines[i].c } : prev, calc === read ? [[calc, 3, +m[3]]] : [[calc, oneOff(calc, read) ? 1.1 : 1, +m[3]], [read, oneOff(calc, read) ? 1 : 1.1, +m[3] > 20 ? 1 : +m[3]]]);
         last = i;
       } else if (b) { add(b[1], prev, [[num(b[2]), 1, 1]]); last = i; }
-      else prev = HEADER.test(hangul(l)) || /20\d{2}-\d/.test(l) ? { t: '', c: 0 } : lines[i];   // 표 머리글·날짜 줄은 상품명이 아니다
+      else if (q && +q[2] > 0 && (/[가-힣A-Za-z]{2}/.test(q[1]) || /[가-힣]{2}/.test(prev.t))) {
+        // 윗줄이 이름이면 수량 앞의 깨진 조각보다 윗줄을 쓴다
+        add('', /[가-힣]{2}/.test(q[1]) || !/[가-힣]{2}/.test(prev.t) ? { t: q[1], c: lines[i].c } : prev, [[num(q[3]), 1, +q[2]]]);
+        last = i;
+      } else prev = HEADER.test(hangul(l)) || /20\d{2}-\d/.test(l) ? { t: '', c: 0 } : lines[i];   // 표 머리글·날짜 줄은 상품명이 아니다
     }
     return { items, last };
   }
 
   const ean = c => c.length === 13 && [...c].reduce((s, d, i) => s + d * (i % 2 ? 3 : 1), 0) % 10 === 0;
   const differ = (a, b) => [...a].filter((x, i) => x !== b[i]).length;
+  const oneOff = (a, b) => `${a}`.length === `${b}`.length && differ(`${a}`, `${b}`) === 1;
   function similar(a, b) {
     const g = s => { s = s.replace(/[^가-힣A-Za-z0-9]/g, ''); return Array.from({ length: Math.max(0, s.length - 1) }, (_, i) => s.slice(i, i + 2)); };
     const x = g(a), y = g(b);
@@ -64,6 +77,8 @@
     if (a.code && a.code === b.code) return true;
     if (ean(a.code) && ean(b.code)) return false;   // 둘 다 검증번호가 맞으면 숫자 하나만 달라도 다른 상품
     const price = a.amounts.some(x => b.amounts.some(y => x[0] === y[0])), name = a.names.some(x => b.names.some(y => similar(x[0], y[0]) >= 0.6));
+    // 이름이 같고 금액이 한 자리만 다르면 금액을 잘못 읽은 같은 상품
+    if (!a.code && !b.code && a.names.some(x => b.names.some(y => similar(x[0], y[0]) >= 0.9)) && a.amounts.some(x => b.amounts.some(y => oneOff(x[0], y[0])))) return true;
     const near = a.code.length > 11 && a.code.length === b.code.length && differ(a.code, b.code) <= 2;
     return near ? price || name : price && name;
   }
@@ -74,6 +89,11 @@
   function merge(into, items) {
     let from = 0;
     const at = items.map(x => { const i = into.findIndex((y, k) => k >= from && same(y, x)); if (i >= 0) from = i + 1; return i >= 0 ? into[i] : null; });
+    // 바코드 없는 영수증에서 맞춰진 상품이 하나도 없어도, 금액이 같은 순서로 둘 이상 이어지면(상품이 하나뿐이면 그 하나가) 같은 상품들이다
+    if ((items.length > 1 || into.length === 1) && !at.some(Boolean) && !items.some(x => x.code)) {
+      const i = into.findIndex((_, i) => items.every((x, j) => into[i + j] && x.amounts.some(p => into[i + j].amounts.some(q => p[0] === q[0]))));
+      if (i >= 0) items.forEach((_, j) => { at[j] = into[i + j]; });
+    }
     // 바코드·이름이 모두 깨졌어도, 앞뒤로 맞춰진 상품 사이에 있고 금액이 같으면 같은 상품이다
     items.forEach((x, j) => {
       if (at[j]) return;
@@ -112,7 +132,9 @@
         if (a[0] >= d[0] && !(next.get(v)?.cost <= cost)) next.set(v, { cost, pick: [a, d, s.pick] });
       }
       // 여러 번 읽었는데 한 번만 나온 줄은 깨진 글자일 수 있다 → 빼야 합계가 맞을 때만 뺀다
-      if (many && x.seen === 1 && !ean(x.code)) for (const [sum, s] of states) if (!(next.get(sum)?.cost <= s.cost + 4)) next.set(sum, { cost: s.cost + 4, pick: [null, null, s.pick] });
+      // 금액이 결제금액과 같은 줄은 이름이 깨진 합계 줄이 상품으로 들어온 것이라 쉽게 뺀다
+      const isTotal = !x.code && items.length > 1 && totals.some(t => x.amounts.some(a => a[0] === t.v)), drop = isTotal ? 0.5 : 4;
+      if (isTotal || (many && x.seen === 1 && !ean(x.code))) for (const [sum, s] of states) if (!(next.get(sum)?.cost <= s.cost + drop)) next.set(sum, { cost: s.cost + drop, pick: [null, null, s.pick] });
       states = next.size > 3000 ? new Map([...next].sort((p, q) => p[1].cost - q[1].cost).slice(0, 3000)) : next;
     }
     const hits = totals.filter(t => states.get(t.v)?.cost <= MAX_COST).sort((p, q) => states.get(p.v).cost - states.get(q.v).cost);
@@ -124,23 +146,34 @@
 
   function parseReceipt(reads) {
     if (!Array.isArray(reads[0])) reads = [reads];
-    reads = reads.map(r => r.map(l => (typeof l === 'string' ? { t: l, c: 50 } : l)).map(l => ({ t: l.t.replace(/\s+/g, ' ').trim(), c: l.c })).filter(l => l.t));
+    reads = reads.map(r => r.map(l => (typeof l === 'string' ? { t: l, c: 50 } : l)).map(l => ({ t: tidy(l.t), c: l.c })).filter(l => l.t));
     const items = [], dates = [], tails = [], totals = [], text = [];
     let store = '';
     for (const lines of reads) {
       const all = lines.map(l => l.t).join('\n');
       const d = [...all.matchAll(/(20\d{2})\s?[-./년]\s?(\d{1,2})\s?[-./월]\s?(\d{1,2})/g)].find(m => +m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31);
       if (d) vote(dates, [[[d[1], d[2].padStart(2, '0'), d[3].padStart(2, '0')].join('-'), 1]]);
+      const short = all.match(/\b([23]\d)\/(0[1-9]|1[0-2])\/(0[1-9]|[12]\d|3[01])\s\d{1,2}:\d{2}/);   // 21/04/10 16:20
+      if (short && !d) vote(dates, [['20' + short.slice(1, 4).join('-'), 1]]);
       const tail = all.match(/\b(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\s?\//);   // 맨 아래 거래번호(20260105/…)
       if (tail) vote(tails, [[tail.slice(1, 4).join('-'), 1]]);
       store ||= (STORES.find(([re]) => re.test(lines.slice(0, 8).map(l => l.t).join(' '))) || [, ''])[1];
 
+      store ||= (lines.slice(0, 12).map(l => l.t.match(/(?:(?:상\s?|^|^\S\s)호|가\s?맹\s?점\s?명)\s?[:;：]\s?([가-힣].*)$/)).find(Boolean) || [, ''])[1];
+
       // 결제금액 후보: 합계류 줄 + 카드 결제 줄
       for (const { t } of lines) {
-        const h = hangul(t), v = lastMoney(t), w = v < 100 ? 0 : FINAL.test(h) ? (/결제|받을|청구/.test(h) ? 1.2 : 1) : /일시불/.test(h) ? 1 : 0;
+        const h = hangul(t), v = lastMoney(t), w = v < 100 || TAX.test(h) ? 0 : FINAL.test(h) ? (/결제|받을|청구/.test(h) ? 1.2 : 1) : /일시불/.test(h) ? 1 : 0;
         if (w) vote(totals, [[v, w]]);
       }
       const s = scan(lines);
+      // 공급가 + 부가세(공급가의 10%) = 함께 찍힌 금액이면, 이름을 못 읽었어도 그것이 결제금액
+      const nums = new Set(lines.map(l => lastMoney(l.t)).filter(v => v >= 10));
+      for (const v of nums) if (v >= 500 && [...nums].some(t => Math.abs(t - v / 11) <= 1 && nums.has(v - t))) vote(totals, [[v, 1]]);
+      // 이름이 깨져도 결제금액은 상품 아래에 여러 번 찍힌다 → 한 번 읽은 것 안에서 두 번 이상 나온 가장 큰 금액도 후보
+      const below = s.last < 0 ? [] : lines.slice(s.last + 1).filter(l => /\d[.,]\s?\d{3}\s?원?$/.test(l.t) && !TAX.test(hangul(l.t))).map(l => lastMoney(l.t));
+      const again = Math.max(0, ...below.filter((v, i) => below.indexOf(v) !== i));
+      if (again) vote(totals, [[again, 0.3]]);
       merge(items, s.items);
       // 화면·복사용 글자에는 카드·이름·포인트를 남기지 않는다. 흐려서 합계 줄을 못 찾아도 되도록
       // 마지막 상품 아래는 금액이 읽힌 합계류 줄만 남기고 모두 버린다(상품이 없으면 합계류 줄만).

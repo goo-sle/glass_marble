@@ -82,4 +82,29 @@ for (const reads of [[full, gap], [gap, full], [gap, full, gap]]) assert.deepEqu
 const noName = ['[구 매]2026-01-05 20:37', '상품명 단 가 수량 39', '8800000000017 1,000 1 1,000', '합계 1,000'];
 assert.equal(parseReceipt(noName).items[0].name, '');
 assert.equal(parseReceipt([noName, ['01 시험빵', ...noName.slice(2)]]).items[0].name, '시험빵');
+// 식당 양식: 단가 없이 이름·수량·금액, 긴 이름은 수량·금액이 다음 줄. 합계 이름이 깨져도 두 번 찍힌 금액으로 맞춘다
+const diner = ['y 호 ： 시험식당 가나점', '계산시간 : 2026/01/05 12:00:00', '테이블 : 14', '메 뉴 명 수 량 금 액', '시험볶이 1 10,000', '시험음료 3000] ㅣ 3,500', '시험음료 500ml 3 12,600 i', '시험맥주(얼음) 300ml', 'weve ] 4,500', 'IES 액 ; 30,600 |', '공 급 가 액 : 27,818', '부 가 세 : 2,782', '기 시용는. 1 30,600', 'SHWE; 30,600', '합 계: 30,6009'];
+r = parseReceipt(diner);
+assert.deepEqual([r.store, r.date, r.total, r.matched], ['시험식당 가나점', '2026-01-05', 30600, true]);
+assert.deepEqual(r.items.map(x => [x.name, x.qty, x.amount]), [['시험볶이', 1, 10000], ['시험음료 300ml', 1, 3500], ['시험음료 500ml', 3, 12600], ['시험맥주(얼음) 300ml', 1, 4500]]);
+// 금액 한 자리를 잘못 읽은 것이 섞여도 다시 읽은 결과로 바로잡는다
+r = parseReceipt([diner.map(l => l.replace('1 10,000', '1 19,000')), diner]);
+assert.deepEqual([r.items.map(x => x.amount), r.matched], [[10000, 3500, 12600, 4500], true]);
+// 과세 합계(세금 뺀 금액)를 결제금액으로 쓰지 않는다
+r = parseReceipt(['다이소', '시험마카 2.000 ㅣ 2 000', '[1000001]', '시험샤워볼 1,500 1 1, 500', '과세 합계 3, 182', '부 가 세 318', '판매 합계 3, 500', '카드/간편결제 3,500']);
+assert.deepEqual([r.total, r.matched, r.items.length], [3500, true, 2]);
+assert.equal(parseReceipt(['시험마카 2,000 1 2,000', '과세 합계 2,727', '승인금맥 3,000']).total, 3000);
+// 단가·수량이 함께 깨지면 깨진 수량을 쓰지 않는다
+r = parseReceipt(['05 시험사과', '8800000000024 18807 41 7,980', '합계 7,980']);
+assert.deepEqual([r.items[0].qty, r.items[0].amount, r.matched], [1, 7980, true]);
+// 합계 이름을 못 읽어도 공급가 + 부가세 = 합계로 찾는다(품목 없는 카드전표), 두 자리 연도
+r = parseReceipt(['가맹점명:시험가게', '2!/n 21/04/10 16:20:04', '파[금액 4 , 546원', '부가세 454원', '합 A 5, 000원', '승인번호 12345678']);
+assert.deepEqual([r.store, r.date, r.total, r.items.length], ['시험가게', '2021-04-10', 5000, 0]);
+// 편의점: '맘계수량/금액'은 상품이 아니다. 천 단위가 띄어 읽혀도 금액으로 본다
+r = parseReceipt(['재미있는 일상 플랫폼 (3525', '시험과자 1 2 700', '시험초코 ㅣ 1 700', '맘계수량/금액 ~ 2 4.400', '과세 매출 4,000', '부가세 400']);
+assert.deepEqual([r.store, r.total, r.matched, r.items.map(x => x.amount)], ['GS25', 4400, true, [2700, 1700]]);
+// 약국: 원을 다른 글자로 읽은 금액, 행사가로 단가보다 싼 줄
+assert.equal(parseReceipt(['01 시험약', '시험제약 27.000 1 27.000', '일반 의약품 : 27. 0009', '게 : 27. 00021']).total, 27000);
+r = parseReceipt(['1) 시험크림', '8800000000017 25,200 1 16, 900', '5% 할인쿠폰 -840', '총액쿠폰:7,000원 할인, 1234567', '신용카드']);
+assert.deepEqual([r.items[0].amount, r.total], [16900, 0]);
 console.log('OK');
