@@ -1,6 +1,6 @@
 // node test_parse.js — 저장소가 공개라 가짜 영수증만 쓴다.
 const assert = require('assert');
-const { parseReceipt } = require('./parse.js');
+const { parseReceipt, joinShots } = require('./parse.js');
 
 // 대형마트 양식: 금액 오인식(2,960), 할인 줄, 합계 오인식(8,580), 공병은 더하지 않음
 let r = parseReceipt(`emart 가나점
@@ -38,4 +38,12 @@ assert.equal(r.matched, false);
 // 품목을 못 읽은 영수증도 카드·고객 줄은 남기지 않는다
 r = parseReceipt(['무언가', '카드번호 1234-56**-****-1234', '홍*동 고객님', '결제금액 5,000']);
 assert.equal(r.total, 5000); assert(!/1234|고객/.test(r.text));
+// 나눠 찍은 긴 영수증: 겹친 상품은 한 번만, '-' 빠진 할인·잘린 줄·거래번호 날짜 처리
+const top = ['hal 시험면 _', '8800000000017 2,000 1 2,000', '02 시험사과', '8800000000024 7,980 1 7,980', 'S-Point 행사 2,000', '03 시험밀', '_8800000000031 4,980'];
+r = parseReceipt(top);
+assert.deepEqual([r.items.map(x => [x.name, x.amount - x.discount]), r.matched], [[['시험면', 2000], ['시험사과', 5980], ['시험밀', 4980]], false]);
+const bottom = ['사괴', '8800000000024 7,980 1 7,980', 'S-Point 행사 -2,000', '03 시험밀', '8800000000031 4,980 2 9,960', '04 시험소주', '8800000000048 1,400 3 4,200', '합 계 22,140', '홍*동 고객님', '20260105/76130000/80'];
+r = parseReceipt(joinShots(top, bottom));
+assert.deepEqual([r.items.map(x => x.amount - x.discount), r.total, r.matched, r.date], [[2000, 5980, 9960, 4200], 22140, true, '2026-01-05']);
+assert(/22,140/.test(r.text) && !/고객/.test(r.text));
 console.log('OK');

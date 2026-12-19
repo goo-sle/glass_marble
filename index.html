@@ -15,7 +15,7 @@
 <body>
 <main id="home">
   <h1>영수증 인식 시험</h1>
-  <p>영수증을 펴서 화면의 틀에 맞추면 자동으로 찍힙니다.</p>
+  <p>영수증을 펴서 화면의 틀에 맞추면 자동으로 찍힙니다. 긴 영수증은 위쪽부터 나눠 찍을 수 있습니다.</p>
   <button id="start" class="primary">영수증 촬영</button>
   <label class="button">사진에서 고르기<input id="file" type="file" accept="image/*"></label>
   <p id="error" role="alert"></p>
@@ -38,6 +38,7 @@
 <section id="result" hidden>
   <h2>인식 결과</h2>
   <p id="check" role="status"></p>
+  <button id="more">아래쪽 이어서 찍기</button>
   <label>상호<input id="store"></label>
   <label>날짜<input id="date" type="date"></label>
   <label>결제금액<input id="total" inputmode="numeric"></label>

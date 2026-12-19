@@ -13,7 +13,7 @@
 
   function cleanName(line, n) {
     const idx = line.match(new RegExp(`(?:^|\\s)0?${n}\\s*[*%_]?[\\s_]+(.+)$`));
-    return (idx ? idx[1] : line.replace(/^[^가-힣A-Za-z]*/, '')).replace(/[ㄱ-ㅎㅏ-ㅣ]+\W*$/, '').replace(/\s+/g, ' ').trim();
+    return (idx ? idx[1] : line.replace(/^[^가-힣A-Za-z]*(?:[a-z][A-Za-z]{0,2}\s+(?=[가-힣]))?/, '')).replace(/(?:[ㄱ-ㅎㅏ-ㅣ]+[^가-힣A-Za-z0-9)]*|[\s_]+)$/, '').replace(/\s+/g, ' ').trim();
   }
 
   function parseReceipt(lines) {
@@ -24,6 +24,9 @@
     for (const m of all.matchAll(/(20\d{2})\s?[-./년]\s?(\d{1,2})\s?[-./월]\s?(\d{1,2})/g)) {
       if (+m[2] >= 1 && +m[2] <= 12 && +m[3] >= 1 && +m[3] <= 31) { date = [m[1], m[2].padStart(2, '0'), m[3].padStart(2, '0')].join('-'); break; }
     }
+    // 날짜 줄을 못 읽었으면 영수증 맨 아래 거래번호(20260105/…)에서 찾는다
+    const tail = !date && all.match(/\b(20\d{2})(0[1-9]|1[0-2])(0[1-9]|[12]\d|3[01])\s?\//);
+    if (tail) date = tail.slice(1, 4).join('-');
     const store = (STORES.find(([re]) => re.test(lines.slice(0, 8).join(' '))) || [, ''])[1];
 
     // 결제금액 후보: 합계류 줄 + 카드 결제 줄(한쪽이 잘못 읽혀도 품목 합과 맞는 쪽을 쓴다)
@@ -39,12 +42,13 @@
     const full = new RegExp(`^(.*?)(?:^|\\s)(${MONEY})\\s+(\\d{1,3})\\s+(${MONEY})$`);
     const minus = new RegExp(`[-–—~]\\s?(${MONEY})$`);
     // 수량·단가 칸이 깨져도 바코드로 시작해 금액으로 끝나면 상품이다
-    const broken = /^(\d{12,14})\s.*\s(\d{1,3}(?:[.,]\d{3})+)$/;
+    const broken = /^\W*_?(\d{12,14})\s(?:.*\s)?(\d{1,3}(?:[.,]\d{3})+)$/;
     let prev = '', end = lines.length;
     for (let i = 0; i < lines.length; i++) {
       const l = lines[i];
       if (items.length && FOOTER.test(hangul(l))) { end = i; break; }
-      const d = l.match(minus);
+      // '-' 기호가 안 읽혀도 행사·할인 줄이면 할인으로 본다
+      const d = l.match(minus) || (/행사|할인|에누리|쿠폰/.test(l) && !/\d{8}/.test(l) && !full.test(l) && l.match(new RegExp(`\\s(${MONEY})$`)));
       if (d && items.length && !/\d{4}-\d/.test(l)) { items[items.length - 1].discount += num(d[1]); continue; }
       const m = l.match(full);
       if (m && +m[3] > 0 && num(m[4]) >= 10) {
@@ -80,8 +84,20 @@
       store, date, total, matched,
       items: items.map(x => ({ code: x.code, name: x.name, qty: x.qty, amount: x.amount, discount: x.discount, check: !matched && (x.guess || x.options.length > 1) })),
       // 화면·복사용 글자에는 합계 아래(카드·이름·포인트)를 남기지 않는다
-      text: (items.length ? lines.slice(0, end) : lines).filter(l => !PRIVATE.test(hangul(l)) && !/\d{4}\S*\*+\S*/.test(l)).join('\n'),
+      text: (items.length ? lines.filter((l, i) => i < end || (FOOTER.test(hangul(l)) && lastMoney(l))) : lines).filter(l => !PRIVATE.test(hangul(l)) && !/\d{4}\S*\*+\S*/.test(l)).join('\n'),
     };
   }
-  if (typeof module !== 'undefined') module.exports = { parseReceipt }; else root.parseReceipt = parseReceipt;
+  // 긴 영수증을 나눠 찍었을 때: 두 장에 모두 있는 첫 줄(바코드 우선)을 기준으로 이어 붙인다.
+  function joinShots(a, b) {
+    const code = l => (l.match(/\d{12,14}/) || [''])[0], plain = l => l.replace(/[^가-힣A-Za-z0-9]/g, '');
+    for (const key of [code, l => (plain(l).length >= 6 ? plain(l) : '')]) {
+      const keys = a.map(key);
+      for (let j = 0; j < b.length; j++) {
+        const i = key(b[j]) ? keys.lastIndexOf(key(b[j])) : -1;
+        if (i >= 0) return [...a.slice(0, i), ...b.slice(j)];
+      }
+    }
+    return [...a, ...b];
+  }
+  if (typeof module !== 'undefined') module.exports = { parseReceipt, joinShots }; else Object.assign(root, { parseReceipt, joinShots });
 })(this);
