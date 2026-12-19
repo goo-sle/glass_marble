@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=11';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=12';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -247,7 +247,8 @@ const isOn = (a, date) => nextDay(a, date)?.left === 0;
 const isBirth = a => /생일|생신/.test(a.name);
 const lunarName = a => (a.lunar ? ` · 음력 ${+a.date.slice(5, 7)}월 ${+a.date.slice(8)}일` : '');
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
-const dayIcon = a => [isBirth(a) ? 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0' : a.repeat === 'month' ? 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5' : a.repeat === 'once' ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' : 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z', '#ffc93c'];
+const dayIcon = a => [isBirth(a) ? 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0' : a.repeat === 'month' ? 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5' : a.repeat === 'once' ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' : 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z',
+  /생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b'];
 const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) + lunarName(a) : dayName(a.date, true) })), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
