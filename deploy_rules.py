@@ -30,6 +30,7 @@ CASES = [("두 사람 공동 지출 읽기", u != OTHER and u is not None, u, m,
 CASES += [("공동 지출 쓰기", u in (ME, YOU), u, "create", "expenses/a", expense(u or ME)) for u in (ME, YOU, OTHER, None)]
 CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x": 1} if m == "create" else None)
           for u in (ME, YOU, OTHER, None) for m in ("get", "list", "create", "delete") for p in ("expenses/a", "settings/main", "products/8800000000017")]
+FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
     ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),
     ("배우자가 낸 지출을 내가 기록", True, ME, "create", "expenses/a", expense(ME, paidBy=YOU)),
@@ -43,6 +44,16 @@ CASES += [
     ("외부인 합계 읽기", False, OTHER, "get", f"sums/{ME}_2026-01", None),
     ("상품 이름 기억", True, YOU, "create", "products/8800000000017", {"name": "빵", "cat": "식료품"}),
     ("상품 이름 외부인", False, OTHER, "get", "products/8800000000017", None),
+    ("고정지출 저장", True, YOU, "create", "fixed/a", FIX),
+    ("고정지출 외부인", False, OTHER, "create", "fixed/a", FIX),
+    ("고정지출 로그인 없이 읽기", False, None, "list", "fixed/a", None),
+    ("고정지출 없는 날짜", False, ME, "create", "fixed/a", {**FIX, "day": 32}),
+    ("고정지출 정해지지 않은 항목", False, ME, "create", "fixed/a", {**FIX, "x": 1}),
+    ("예산 저장", True, ME, "create", "shared/budget", {"total": 5}),
+    ("예산 배우자 읽기", True, YOU, "get", "shared/budget", None),
+    ("예산 외부인 읽기", False, OTHER, "get", "shared/budget", None),
+    ("예산 음수", False, ME, "create", "shared/budget", {"total": -5}),
+    ("예산 말고 다른 공용 문서", False, ME, "create", "shared/x", {"total": 5}),
     ("정해지지 않은 저장 위치", False, ME, "create", "etc/a", {"x": 1}),
 ]
 

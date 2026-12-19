@@ -28,6 +28,21 @@ service cloud.firestore {
         && text(request.resource.data.name, 100) && text(request.resource.data.cat, 20);
     }
 
+    // 매달 나가는 돈(고정지출)과 한 달 예산. 둘 다 함께 쓴다.
+    match /fixed/{id} {
+      allow read, delete: if member();
+      allow create, update: if member() && request.resource.data.keys().hasOnly(['name', 'amount', 'day', 'cat', 'paidBy'])
+        && text(request.resource.data.name, 100) && text(request.resource.data.cat, 20)
+        && request.resource.data.amount is int && request.resource.data.amount >= 0
+        && request.resource.data.day is int && request.resource.data.day >= 1 && request.resource.data.day <= 31
+        && request.resource.data.paidBy in members();
+    }
+    match /shared/budget {
+      allow read: if member();
+      allow create, update: if member() && request.resource.data.keys().hasOnly(['total'])
+        && request.resource.data.total is int && request.resource.data.total >= 0;
+    }
+
     // "합계만 공개"한 개인 지출의 월 합계. 본인 것만 쓸 수 있다.
     match /sums/{id} {
       allow read: if member();
