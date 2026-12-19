@@ -235,7 +235,7 @@ const isBirth = a => /생일|생신/.test(a.name);
 const lunarName = a => (a.lunar ? ` · 음력 ${+a.date.slice(5, 7)}월 ${+a.date.slice(8)}일` : '');
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
 const dayIcon = a => (isBirth(a) ? '🎂' : a.repeat === 'month' ? '📌' : a.repeat === 'once' ? '📅' : '🎉');
-const dayEntry = (a, next, badge) => el('button', { className: 'entry', onclick: () => openDay(a) }, el('span', { className: 'cico', textContent: dayIcon(a), ariaHidden: 'true' }),
+const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, el('span', { className: 'cico', textContent: dayIcon(a), ariaHidden: 'true' }),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) + lunarName(a) : dayName(a.date, true) })), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 let dayId;   // 고치고 있는 기념일의 id
 function openDay(a) {
@@ -286,7 +286,7 @@ function draw() {
   if (!expenses) { say('sumAll', '…'); $('dueBox').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   const total = sum(only(expenses, 'out')), left = budget - total, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
   say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
-  $('flow').hidden = !income && !saved;
+  $('flow').hidden = !income && !saved; $('sumLeft').parentElement.hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
   if (budget) {
     const days = daysIn(month) - +today().slice(8) + 1;
     $('budgetBar').value = Math.min(1, Math.max(0, total / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
