@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { addMonth, daysIn, dueDate, byCat, settle, csv, sum } from './calc.js';
+import { addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar } from './calc.js';
 
 assert.equal(addMonth('2026-01', -1), '2025-12');
 assert.equal(addMonth('2026-12', 1), '2027-01');
@@ -11,11 +11,32 @@ const list = [
 ];
 assert.equal(sum(list), 1301);
 assert.deepEqual(byCat(list), [['식료품', 1000], ['공과금', 301]]);
-assert.equal(settle(list, 'a').owed, 350);
-assert.deepEqual(settle(list, 'a', ['공과금']), { total: 301, mine: 0, yours: 301, owed: -150 });
-assert.equal(settle([], 'a').owed, 0);
-const lines = csv(list, { a: '가', b: '나' }).split('\r\n');
+const pay = { date: '2026-01-25', store: '월급', memo: '', total: 5000, items: [{ name: '', cat: '고정수입', amount: 5000 }] };
+const out = { date: '2026-01-26', store: '적금 해지', memo: '', total: -700, items: [{ name: '', cat: '예적금', amount: -700 }] };
+assert.equal(sum(only([...list, pay, out], 'out')), 1301);
+assert.equal(sum(only([...list, pay, out], 'in')), 5000);
+assert.equal(sum(only([...list, pay, out], 'save')), -700);
+assert.equal(kindOf('월세'), 'out');
+const lines = csv(list).split('\r\n');
 assert.equal(lines.length, 4);
-assert.equal(lines[1], `"2026-01-03","'=1+1","전기","공과금",1,301,"나","""따옴표"", 쉼표"`);
+assert.equal(lines[1], `"2026-01-03","지출","'=1+1","전기","공과금",1,301,"""따옴표"", 쉼표"`);
 assert.ok(lines[3].includes(',-200,'));
+const next = (date, repeat, from, lunar = false) => { const r = nextDay({ date, repeat, lunar }, from); return r && [r.date, r.left, r.n]; };
+assert.deepEqual(next('2020-02-29', 'year', '2026-12-19'), ['2027-02-28', 71, 7]);
+assert.deepEqual(next('2020-02-29', 'year', '2028-02-29'), ['2028-02-29', 0, 8]);
+assert.deepEqual(next('2026-12-25', 'once', '2026-12-19'), ['2026-12-25', 6, 0]);
+assert.equal(next('2026-12-25', 'once', '2026-12-26'), null);
+assert.deepEqual(next('2030-05-01', 'year', '2026-12-19').slice(0, 1), ['2030-05-01']);
+assert.deepEqual(next('2025-05-31', 'month', '2026-02-10'), ['2026-02-28', 18, 0]);
+assert.deepEqual(next('2025-05-16', 'month', '2026-12-19'), ['2027-01-16', 28, 0]);
+assert.deepEqual(next('2020-01-01', '100', '2020-01-01'), ['2020-04-09', 99, 100]);
+assert.deepEqual(next('2020-01-01', '100', '2020-04-10'), ['2020-07-18', 99, 200]);
+// 음력: 설날·추석, 윤달이 있는 해, 양력으로 다음 해에 오는 섣달 생일, 30일이 없는 달
+assert.deepEqual(next('1960-01-01', 'year', '2026-12-19', true), ['2027-02-07', 50, 67]);
+assert.deepEqual(next('1960-08-15', 'year', '2026-01-01', true), ['2026-09-25', 267, 66]);
+assert.equal(toSolar('2025-06-01'), '2025-06-25');
+assert.equal(toSolar('2025-07-01'), '2025-08-23');
+assert.equal(toLunar('2025-07-25'), '2025-06-01');
+assert.deepEqual(next('1960-12-20', 'year', '2026-01-01', true), ['2026-02-07', 37, 65]);
+for (let m = 1; m <= 12; m++) { const k = `2026-${String(m).padStart(2, '0')}-`, gap = Date.parse(toSolar(k + '30')) - Date.parse(toSolar(k + '29')); assert.ok(gap === 0 || gap === 864e5); }
 console.log('OK');

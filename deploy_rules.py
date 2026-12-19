@@ -30,6 +30,7 @@ CASES = [("두 사람 공동 지출 읽기", u != OTHER and u is not None, u, m,
 CASES += [("공동 지출 쓰기", u in (ME, YOU), u, "create", "expenses/a", expense(u or ME)) for u in (ME, YOU, OTHER, None)]
 CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x": 1} if m == "create" else None)
           for u in (ME, YOU, OTHER, None) for m in ("get", "list", "create", "delete") for p in ("expenses/a", "settings/main", "products/8800000000017")]
+DAY = {"name": "시험", "date": "2020-02-29", "repeat": "year", "lunar": True}
 FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
     ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),
@@ -44,6 +45,13 @@ CASES += [
     ("외부인 합계 읽기", False, OTHER, "get", f"sums/{ME}_2026-01", None),
     ("상품 이름 기억", True, YOU, "create", "products/8800000000017", {"name": "빵", "cat": "식료품"}),
     ("상품 이름 외부인", False, OTHER, "get", "products/8800000000017", None),
+    ("기념일 저장", True, YOU, "create", "days/a", DAY),
+    ("기념일 지우기", True, ME, "delete", "days/a", None),
+    ("기념일 외부인", False, OTHER, "create", "days/a", DAY),
+    ("기념일 로그인 없이 읽기", False, None, "list", "days/a", None),
+    ("기념일 정해지지 않은 항목", False, ME, "create", "days/a", {**DAY, "x": 1}),
+    ("기념일 잘못된 반복", False, ME, "create", "days/a", {**DAY, "repeat": "week"}),
+    ("기념일 잘못된 날짜", False, ME, "create", "days/a", {**DAY, "date": "내일"}),
     ("고정지출 저장", True, YOU, "create", "fixed/a", FIX),
     ("고정지출 외부인", False, OTHER, "create", "fixed/a", FIX),
     ("고정지출 로그인 없이 읽기", False, None, "list", "fixed/a", None),
