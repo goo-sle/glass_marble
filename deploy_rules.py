@@ -1,0 +1,69 @@
+"""firestore.rules를 시험하고, 모두 통과하면 적용한다. 실행: python deploy_rules.py (gcloud enfl7500 로그인 필요)
+시험만: python deploy_rules.py --test"""
+import json, pathlib, subprocess, sys, urllib.error, urllib.request
+
+PROJECT = "uri-ledger-1f13d9"
+API = "https://firebaserules.googleapis.com/v1/projects/" + PROJECT
+ME, YOU, OTHER = "icKXttirHJdlrKB44vOIH0m5VqB2", "QvGB3fBVSmgsE7t0fRaO0LSnC1J2", "stranger"
+sys.stdout.reconfigure(encoding="utf-8")
+src = pathlib.Path(__file__).with_name("firestore.rules").read_text(encoding="utf-8")
+source = {"files": [{"name": "firestore.rules", "content": src}]}
+token = subprocess.run("gcloud auth print-access-token --account=enfl7500@gmail.com", shell=True, capture_output=True, text=True, check=True).stdout.strip()
+
+
+def call(method, url, body):
+    req = urllib.request.Request(url, json.dumps(body).encode(), method=method, headers={
+        "Authorization": "Bearer " + token, "x-goog-user-project": PROJECT, "Content-Type": "application/json"})
+    try:
+        return json.load(urllib.request.urlopen(req, timeout=60))
+    except urllib.error.HTTPError as e:
+        if e.code == 409: return None
+        sys.exit(f"실패 {e.code}: {e.read().decode()[:800]}")
+
+
+NOW = "2026-01-05T12:00:00Z"
+def expense(by, **over):
+    return {"date": "2026-01-05", "store": "가게", "memo": "", "paidBy": by, "by": by, "total": 1000, "items": [{"name": "빵", "amount": 1000}], "at": NOW, **over}
+
+# (설명, 허용?, 누가, 동작, 경로, 쓸 내용)
+CASES = [("두 사람 공동 지출 읽기", u != OTHER and u is not None, u, m, "expenses/a", None) for u in (ME, YOU, OTHER, None) for m in ("get", "list", "delete")]
+CASES += [("공동 지출 쓰기", u in (ME, YOU), u, "create", "expenses/a", expense(u or ME)) for u in (ME, YOU, OTHER, None)]
+CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x": 1} if m == "create" else None)
+          for u in (ME, YOU, OTHER, None) for m in ("get", "list", "create", "delete") for p in ("expenses/a", "settings/main", "products/8800000000017")]
+CASES += [
+    ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),
+    ("배우자가 낸 지출을 내가 기록", True, ME, "create", "expenses/a", expense(ME, paidBy=YOU)),
+    ("모르는 사람이 낸 지출", False, ME, "create", "expenses/a", expense(ME, paidBy=OTHER)),
+    ("정해지지 않은 항목", False, ME, "create", "expenses/a", expense(ME, hidden=True)),
+    ("금액이 글자", False, ME, "create", "expenses/a", expense(ME, total="1000")),
+    ("잘못된 날짜", False, ME, "create", "expenses/a", expense(ME, date="2026-1-5")),
+    ("내 합계 쓰기", True, ME, "create", f"sums/{ME}_2026-01", {"month": "2026-01", "total": 5}),
+    ("배우자 합계 읽기", True, YOU, "get", f"sums/{ME}_2026-01", None),
+    ("배우자 합계 고치기", False, YOU, "create", f"sums/{ME}_2026-01", {"month": "2026-01", "total": 5}),
+    ("외부인 합계 읽기", False, OTHER, "get", f"sums/{ME}_2026-01", None),
+    ("상품 이름 기억", True, YOU, "create", "products/8800000000017", {"name": "빵", "cat": "식료품"}),
+    ("상품 이름 외부인", False, OTHER, "get", "products/8800000000017", None),
+    ("정해지지 않은 저장 위치", False, ME, "create", "etc/a", {"x": 1}),
+]
+
+
+def case(c):
+    _, ok, uid, method, path, data = c
+    r = {"path": "/databases/(default)/documents/" + path, "method": method, "time": NOW}
+    if uid: r["auth"] = {"uid": uid, "token": {}}
+    if data is not None: r["resource"] = {"data": data}
+    return {"expectation": "ALLOW" if ok else "DENY", "request": r}
+
+
+res = call("POST", API + ":test", {"source": source, "testSuite": {"testCases": [case(c) for c in CASES]}})
+for i in res.get("issues", []): print("문제:", i.get("severity"), i.get("description"), i.get("sourcePosition"))
+results = res.get("testResults", [])
+bad = [c for c, r in zip(CASES, results) if r["state"] != "SUCCESS"]
+for c in bad: print("실패:", c[:5])
+print(f"규칙 시험 {len(results) - len(bad)}/{len(CASES)} 통과")
+if bad or len(results) != len(CASES) or any(i.get("severity") == "ERROR" for i in res.get("issues", [])): sys.exit("적용하지 않음")
+if "--test" in sys.argv: sys.exit()
+name = f"projects/{PROJECT}/releases/cloud.firestore"
+body = {"name": name, "rulesetName": call("POST", API + "/rulesets", {"source": source})["name"]}
+if call("POST", API + "/releases", body) is None: call("PATCH", "https://firebaserules.googleapis.com/v1/" + name, {"release": body})
+print("적용됨")
