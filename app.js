@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=9';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, byCat, csv } from './calc.js?v=10';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -38,7 +38,11 @@ const options = (sel, list) => sel.replaceChildren(...list.map(([value, text]) =
 const icon = cat => el('span', { className: 'cico', textContent: ICON[cat] || '🧾', ariaHidden: 'true' });
 const skeleton = n => Array.from({ length: n }, () => el('div', { className: 'card skeleton', ariaHidden: 'true' }));
 const read = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
-const why = err => (err.message === 'slow' ? '서버가 답하지 않아요' : err.code || err.message);
+// 무료 한도(하루 읽기 5만 건)는 태평양 시간 자정에 풀린다
+const full = () => `오늘 쓸 수 있는 무료 사용량을 다 썼어요. ${new Date(Math.ceil((Date.now() - pacific()) / 864e5) * 864e5 + pacific()).toLocaleTimeString('ko', { hour: 'numeric' })}에 풀립니다. 적어 둔 기록은 그대로 있어요.`;
+const pacific = () => (new Date().toLocaleString('en', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' }).endsWith('PDT') ? 7 : 8) * 36e5;
+const why = err => (err.code === 'resource-exhausted' ? full() : err.message === 'slow' ? '서버가 답하지 않아요' : err.code || err.message);
+const loadFail = err => (err.code === 'resource-exhausted' ? full() : `자료를 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`);
 // 응답이 없으면 끊고 한 번 더 시도한다. job은 두 번 실행돼도 결과가 같아야 한다.
 async function limit(job, ms = 10000, tries = 2) {
   for (;;) {
@@ -162,7 +166,7 @@ async function loadMonth() {
     if (stale()) return;
     expenses = list; say('homeError', ''); say('calError', ''); draw();
   } catch (err) {
-    if (!stale()) for (const id of ['homeError', 'calError']) say(id, `자료를 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`);
+    if (!stale()) for (const id of ['homeError', 'calError']) say(id, loadFail(err));
   }
 }
 async function loadStats() {
@@ -173,7 +177,7 @@ async function loadStats() {
     if (stale()) return;
     half = { m, list }; say('statsError', ''); drawStats();
   } catch (err) {
-    if (!stale()) say('statsError', `자료를 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`);
+    if (!stale()) say('statsError', loadFail(err));
   }
 }
 // ponytail: 전체를 받아 휴대폰에서 찾는다. 몇 년치(수천 건)까지 충분하고, 느려지면 기간을 나눠 받을 것
@@ -543,7 +547,7 @@ function done(date, msg) {
 }
 function trouble(err, what) {
   saving(false);
-  say('formError', err.message === 'slow' ? `서버가 답하지 않아 ${what}됐는지 확인하지 못했어요. 다시 눌러도 두 번 들어가지 않습니다.` : `${what}하지 못했어요. (${err.code || err.message})`);
+  say('formError', err.message === 'slow' ? `서버가 답하지 않아 ${what}됐는지 확인하지 못했어요. 다시 눌러도 두 번 들어가지 않습니다.` : `${what}하지 못했어요. (${why(err)})`);
 }
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || '식료품' }).focus(); refreshCommon(); check(); };
