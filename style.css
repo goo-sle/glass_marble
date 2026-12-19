@@ -13,9 +13,9 @@ button, .button { display: block; width: 100%; min-height: 50px; margin: 10px 0;
 button:disabled { opacity: .5; }
 .primary { background: var(--main); border-color: var(--main); color: #fff; }
 .danger { color: var(--warn); }
-.plain { background: none; border: 0; color: var(--sub); margin-top: 24px; }
+.plain { background: none; border: 0; color: var(--sub); }
 input, select { width: 100%; min-width: 0; min-height: 44px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 8px; background: #fff; color: var(--ink); font: inherit; }
-.button { position: relative; }
+.button { position: relative; overflow: hidden; }
 .button input { position: absolute; opacity: 0; width: 1px; height: 1px; min-height: 0; }
 :focus-visible, .button:focus-within { outline: 3px solid #7cc4ad; outline-offset: 2px; }
 progress { width: 100%; accent-color: var(--main); }
@@ -25,11 +25,7 @@ progress { width: 100%; accent-color: var(--main); }
 .top h1 { margin: 0; font-size: 20px; }
 .top button { margin: 0; padding: 0; min-height: 48px; background: none; border: 0; font-size: 28px; }
 #sum { margin: 8px 0 16px; padding: 18px; border: 1px solid var(--line); border-radius: 16px; background: #fff; font-variant-numeric: tabular-nums; }
-#sumAll { margin: 0 0 12px; font-size: 32px; font-weight: 700; }
-#sum dl { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin: 0; }
-#sum dt { color: var(--sub); font-size: 14px; }
-#sum dd { margin: 0; font-weight: 600; }
-#sumNote { margin: 12px 0 0; }
+#sumAll { margin: 0; font-size: 32px; font-weight: 700; }
 .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .actions > * { margin: 0; }
 .actions .primary { grid-column: 1 / -1; min-height: 60px; font-size: 18px; }
@@ -46,8 +42,7 @@ progress { width: 100%; accent-color: var(--main); }
 #items li.look > input:first-child { border-color: var(--warn); }
 #items button { margin: 0; padding: 0; min-height: 44px; }
 #items select { min-height: 40px; font-size: 14px; color: var(--sub); }
-#items .rowWho { grid-column: 2 / -1; }
-#items small { grid-column: 1 / -1; color: var(--sub); }
+#items small { grid-column: 2 / -1; align-self: center; color: var(--sub); }
 #rawBox { margin-top: 24px; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
