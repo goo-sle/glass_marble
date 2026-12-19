@@ -1,0 +1,41 @@
+// node test_parse.js — 저장소가 공개라 가짜 영수증만 쓴다.
+const assert = require('assert');
+const { parseReceipt } = require('./parse.js');
+
+// 대형마트 양식: 금액 오인식(2,960), 할인 줄, 합계 오인식(8,580), 공병은 더하지 않음
+let r = parseReceipt(`emart 가나점
+[구 매]2026-01-05 20:37 POS:1
+01* 시험우유
+8800000000017 2,980 1 2,960
+Sa 02 시험두부 ㅎㅎ.
+8800000000024 1,500 2 3,000
+[행사] 1+1 -1,500
+12 시험소주
+8800000000031 1,400 3 4,200
+공 병 300
+(*)면 세 물 품 4,480
+합| 계 8,580
+결제대상금액 8,580
+0012 카드 12345678**011*/999
+일시불 / 8,680
+홍*동 고객님의 포인트`.split('\n'));
+assert.deepEqual([r.store, r.date, r.total, r.matched], ['이마트', '2026-01-05', 8680, true]);
+assert.deepEqual(r.items.map(x => [x.name, x.qty, x.amount, x.discount]), [['시험우유', 1, 2980, 0], ['시험두부', 2, 3000, 1500], ['12 시험소주'.slice(3), 3, 4200, 0]]);
+assert(!/카드|고객|12345678/.test(r.text));
+
+// 한 줄 양식 + 금액 쪽이 맞는 경우
+r = parseReceipt(['시험식당', '2026.1.5 12:00', '김치찌개 9,000 2 18,000', '공기밥 1,600 1 1,000', '합계 19,000원']);
+assert.deepEqual([r.date, r.total, r.matched], ['2026-01-05', 19000, true]);
+assert.deepEqual(r.items.map(x => x.amount), [18000, 1000]);
+
+// 수량 칸이 깨진 줄도 바코드가 있으면 상품으로 살린다
+r = parseReceipt(['01 시험빵', '8800000000017 4,980 le 4,980', '02 시험닭', '8800000000024 77280808| 7,280', '합계 12,260']);
+assert.deepEqual([r.items.map(x => [x.name, x.amount]), r.matched], [[['시험빵', 4980], ['시험닭', 7280]], true]);
+
+// 안 맞으면 맞는 척하지 않는다
+r = parseReceipt(['커피 4,500 1 4,500', '합계 9,900']);
+assert.equal(r.matched, false);
+// 품목을 못 읽은 영수증도 카드·고객 줄은 남기지 않는다
+r = parseReceipt(['무언가', '카드번호 1234-56**-****-1234', '홍*동 고객님', '결제금액 5,000']);
+assert.equal(r.total, 5000); assert(!/1234|고객/.test(r.text));
+console.log('OK');
