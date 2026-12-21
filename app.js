@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=27';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=28';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -27,7 +27,7 @@ const CATS = { out: Object.keys(ICON).filter(c => kindOf(c) === 'out'), in: CATS
 const KINDS = { out: '지출', in: '수입', save: '저축' };
 // 고를 수 있는 분류. keep은 뺀 분류라도 이미 쓰고 있어 보여 줄 것
 const catsOf = (k, keep) => [...CATS[k], ...added[k]].filter(c => c === keep || !added.hide.includes(c));
-const BILLS = ['공과금', '집대출'];
+const BILLS = ['공과금', '집대출', '월세'], RENT = '월세';   // 월세는 절반씩 자동이체라 합계에만 넣고 절반에서는 뺀다(봇 정산도 같음)
 
 let ME, month = today().slice(0, 7);
 let assets = [], linked = null;               // 자산, 자산 id → 연결된 기록 합계(아직 못 불러왔으면 null)
@@ -149,7 +149,7 @@ onAuthStateChanged(auth, user => {
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
   month = today().slice(0, 7);
-  show('home'); loadMonth();
+  show('home'); loadMonth(); openLink(location.hash);
 });
 
 // 아이디만 기억한다. 비밀번호는 앱이 저장하지 않고 휴대폰의 암호 저장 기능에 맡긴다
@@ -210,7 +210,7 @@ async function loadSearch() {
   try { await loadAll(); if (auth.currentUser) drawSearch(); } catch (err) { if (!all) say('found', `자료를 불러오지 못했어요. 검색 탭을 다시 눌러 주세요. (${why(err)})`); }
 }
 async function loadSettings() {
-  say('whoami', NAMES[ME]); drawSettings();
+  say('whoami', NAMES[ME]); drawSettings(); drawPush();
   try { await limit(loadShared); say('settingsError', ''); drawSettings(); } catch (err) { say('settingsError', `설정을 불러오지 못했어요. (${why(err)})`); }
 }
 
@@ -337,7 +337,7 @@ function draw() {
   if (budget) {
     const days = daysIn(month) - +today().slice(8) + 1;
     $('budgetBar').value = Math.min(1, Math.max(0, used / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
-    say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(used / budget * 100)}% 사용` + (total !== used ? `\n예산에 안 넣은 돈 ${fmt(total - used)}` : ''));
+    say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(used / budget * 100)}% 사용`);
   }
   const soon = now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)).sort((x, y) => x[1].left - y[1].left) : [];
   $('soonBox').hidden = !soon.length;
@@ -418,14 +418,14 @@ function drawStats() {
     return d;
   }) : [el('p', { className: 'note', textContent: '이 달에 적은 지출이 없습니다.' })]));
 
-  const bill = byCat(list).reduce((s, [c, n]) => s + (BILLS.includes(c) ? n : 0), 0);
-  say('billSum', fmt(bill)); say('billHalf', fmt(Math.round(bill / 2)));
+  const bill = cats => byCat(list).reduce((s, [c, n]) => s + (cats.includes(c) ? n : 0), 0);
+  say('billSum', fmt(bill(BILLS))); say('billHalf', fmt(Math.round(bill(BILLS.filter(c => c !== RENT)) / 2)));
   const others = half.list.filter(e => e.date.startsWith(month) && kindOf(e.items[0].cat) !== 'out');
   $('saveBox').hidden = !others.length;
   $('saves').replaceChildren(...recent(others).map(entry));
 }
 
-// 공과금·집대출의 합계나 절반을 누르면 이 달 내역을 띄운다. 분류가 섞인 영수증은 해당하는 품목의 금액만
+// 공과금·집대출·월세의 합계나 절반을 누르면 이 달 내역을 띄운다. 분류가 섞인 영수증은 해당하는 품목의 금액만
 function openBills() {
   if (half?.m !== month) return;
   const part = e => e.items.filter(i => BILLS.includes(i.cat)), list = recent(half.list.filter(e => e.date.startsWith(month) && part(e).length));
@@ -782,4 +782,64 @@ $('pwForm').onsubmit = e => submit(e, async () => {
     await updatePassword(user, $('pwNew').value);
   } catch (err) { throw Object.assign(err, { say: /credential|wrong-password/.test(err.code) ? '지금 비밀번호가 맞지 않아요.' : `바꾸지 못했어요. (${err.code})` }); }
 }, '비밀번호를 바꿨습니다.');
-$('logout').onclick = async () => { if (await ask('로그아웃할까요?', '다시 쓰려면 비밀번호가 필요합니다.', '로그아웃')) signOut(auth); };
+// 로그아웃한 휴대폰에 금액이 든 알림이 계속 가지 않게 알림도 끈다
+$('logout').onclick = async () => {
+  if (!await ask('로그아웃할까요?', '이 휴대폰의 알림도 꺼집니다. 다시 쓰려면 비밀번호가 필요합니다.', '로그아웃')) return;
+  try { await pushOff(await pushSub()); } catch { /* 알림을 못 꺼도 로그아웃은 한다 */ }
+  signOut(auth);
+};
+
+// ---------- 알림 ----------
+// 보내는 쪽은 봇(notion-bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
+const PUSH_KEY = 'BIoKc7nvfBZeiPVE2MaiW6hHZXRT_dCpZbfJXFHrYU-9eYxcndeVTipJ5yQBGe8HCkpZhCle7yHGMjt-_CgHCFc';
+const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const pushSub = async () => (canPush ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null);
+const pushRef = async s => doc(db, 'push', [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.endpoint)))].map(b => b.toString(16).padStart(2, '0')).join(''));
+async function pushOff(s) {
+  if (!s) return;
+  const ref = await pushRef(s);
+  await s.unsubscribe();
+  await limit(() => writeBatch(db).delete(ref).commit());
+}
+// 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
+const PUSH_KINDS = { bill: '매달 1일 정산', 7: '기념일 7일 전', 1: '기념일 1일 전' };
+const pushKinds = () => (localStorage.pushKinds ?? Object.keys(PUSH_KINDS).join()).split(',').filter(Boolean);
+async function pushSave(s, kinds) {
+  const { endpoint, keys } = s.toJSON();
+  await put((await pushRef(s)).path.split('/'), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds });
+  localStorage.pushKinds = kinds.join();
+}
+async function pushOn() {
+  if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 가계부에서 켜 주세요.' };
+  if (await Notification.requestPermission() !== 'granted') throw { say: '알림이 막혀 있어요. 휴대폰 설정에서 가계부 알림을 허용한 뒤 다시 눌러 주세요.' };
+  await navigator.serviceWorker.register('sw.js');
+  const s = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_KEY });
+  try { await pushSave(s, pushKinds()); } catch (err) { await s.unsubscribe(); throw err; }
+}
+async function drawPush() {
+  const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
+  say('pushNow', on ? '켜짐' : '꺼짐'); $('pushKinds').hidden = !on;
+  $('pushKinds').replaceChildren(...Object.entries(PUSH_KINDS).map(([k, name]) => tint(el('label', {}, el('input', { type: 'checkbox', value: k, checked: pushKinds().includes(k) }), el('span', { textContent: name })), '#2146e0')));
+}
+$('pushKinds').onchange = async e => {
+  const boxes = [...$('pushKinds').querySelectorAll('input')], kinds = boxes.filter(b => b.checked).map(b => b.value);
+  for (const b of boxes) b.disabled = true;
+  say('pushError', '');
+  try { await pushSave(await pushSub(), kinds); toast('저장했습니다.'); } catch (err) { e.target.checked = !e.target.checked; say('pushError', `저장하지 못했어요. 다시 해 주세요. (${why(err)})`); }
+  for (const b of boxes) b.disabled = false;
+};
+$('pushRow').onclick = async () => {
+  const b = $('pushRow'), on = $('pushNow').textContent === '켜짐';
+  b.disabled = true; say('pushError', '');
+  try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
+  await drawPush(); b.disabled = false;
+};
+// 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
+async function openLink(link) {
+  const [, id, m] = /^#(stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
+  if (!id || !auth.currentUser || !await leave()) return;
+  history.replaceState(history.state, '', './');
+  month = m; expenses = null; picked = ''; show(id); LOAD[id]();
+}
+if (canPush) navigator.serviceWorker.addEventListener('message', e => openLink(e.data));
+addEventListener('hashchange', () => openLink(location.hash));

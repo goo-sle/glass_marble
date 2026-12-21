@@ -33,6 +33,7 @@ CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x":
 AST = {"name": "시험", "type": "적금", "value": -5, "buy": 0, "date": "", "place": "", "note": ""}
 DAY = {"name": "시험", "date": "2020-02-29", "repeat": "year", "lunar": True}
 CAT = {"out": ["반려동물"], "in": [], "save": [], "hide": ["월세"]}
+PUSH, PID = {"endpoint": "https://web.push.apple.com/abc", "p256dh": "x", "auth": "y", "kinds": ["bill", "7", "1"]}, "push/" + "a1" * 32
 FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
     ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),
@@ -90,6 +91,20 @@ CASES += [
     ("예산 외부인 읽기", False, OTHER, "get", "shared/budget", None),
     ("예산 음수", False, ME, "create", "shared/budget", {"total": -5}),
     ("예산 말고 다른 공용 문서", False, ME, "create", "shared/x", {"total": 5}),
+    ("알림 켜기 아이폰", True, YOU, "create", PID, PUSH),
+    ("알림 켜기 안드로이드", True, ME, "create", PID, {**PUSH, "endpoint": "https://fcm.googleapis.com/fcm/send/a:b-c"}),
+    ("알림 켜기 윈도우", True, ME, "create", PID, {**PUSH, "endpoint": "https://wns2-par02p.notify.windows.com/w/?token=a"}),
+    ("알림 하나도 안 받기", True, ME, "create", PID, {**PUSH, "kinds": []}),
+    ("알림 모르는 종류", False, ME, "create", PID, {**PUSH, "kinds": ["x"]}),
+    ("알림 종류가 목록이 아님", False, ME, "create", PID, {**PUSH, "kinds": "7"}),
+    ("알림 끄기", True, ME, "delete", PID, None),
+    ("알림 외부인", False, OTHER, "create", PID, PUSH),
+    ("알림 로그인 없이", False, None, "create", PID, PUSH),
+    ("알림 외부인 끄기", False, OTHER, "delete", PID, None),
+    ("알림 주소 읽기", False, ME, "get", PID, None),
+    ("알림 서버가 아닌 주소", False, ME, "create", PID, {**PUSH, "endpoint": "https://example.com/web.push.apple.com/"}),
+    ("알림 정해지지 않은 항목", False, ME, "create", PID, {**PUSH, "x": 1}),
+    ("알림 잘못된 문서 이름", False, ME, "create", "push/a", PUSH),
     ("정해지지 않은 저장 위치", False, ME, "create", "etc/a", {"x": 1}),
 ]
 

@@ -73,6 +73,17 @@ service cloud.firestore {
         && names(request.resource.data.out) && names(request.resource.data.get('in', null)) && names(request.resource.data.save) && names(request.resource.data.hide);
     }
 
+    // 알림을 받을 휴대폰. 봇만 읽는다. 봇이 이 주소로 요청을 보내므로 알림 서버 주소만 받는다.
+    match /push/{id} {
+      allow delete: if member();
+      allow create, update: if member() && id.matches('^[0-9a-f]{64}$')
+        && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'kinds'])
+        && request.resource.data.kinds is list && request.resource.data.kinds.hasOnly(['bill', '7', '1'])
+        && text(request.resource.data.endpoint, 1000)
+        && request.resource.data.endpoint.matches('^https://(fcm[.]googleapis[.]com|web[.]push[.]apple[.]com|updates[.]push[.]services[.]mozilla[.]com|[a-z0-9-]+[.]notify[.]windows[.]com)/.*')
+        && text(request.resource.data.p256dh, 200) && text(request.resource.data.auth, 100);
+    }
+
     // "합계만 공개"한 개인 지출의 월 합계. 본인 것만 쓸 수 있다.
     match /sums/{id} {
       allow read: if member();

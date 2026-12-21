@@ -6,7 +6,7 @@
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin">
 <!-- 코드는 이 저장소 것만 실행하고, 데이터는 Firebase 세 곳으로만 나갈 수 있다. 외부 주소를 늘리지 말 것 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src blob:; connect-src 'self' data: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="우리집 가계부">
@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=27">
+<link rel="stylesheet" href="style.css?v=28">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -93,9 +93,8 @@
   <section class="card"><h2>어디에 썼나</h2><svg id="jar" aria-hidden="true"></svg><div id="cats"></div></section>
   <section id="saveBox" class="card"><h2>수입과 저축</h2><div id="saves"></div></section>
   <section class="card">
-    <h2>공과금·집대출</h2>
-    <p class="note">누르면 내역을 볼 수 있어요.</p>
-    <div class="tiles two"><button class="openBills" aria-haspopup="dialog"><small>합계</small><b id="billSum"></b></button><button class="openBills" aria-haspopup="dialog"><small>절반</small><b id="billHalf"></b></button></div>
+    <h2>공과금·집대출·월세</h2>
+    <div class="tiles two"><button class="openBills" aria-haspopup="dialog"><small>합계</small><b id="billSum"></b></button><button class="openBills" aria-haspopup="dialog"><small>절반 (월세 제외)</small><b id="billHalf"></b></button></div>
   </section>
 </main>
 
@@ -157,6 +156,13 @@
     <button id="addDay">기념일 추가</button>
   </details>
   <section class="card menu">
+    <h2>알림</h2>
+    <button id="pushRow" class="row"><span>이 휴대폰에서 알림 받기</span><b id="pushNow"></b></button>
+    <div id="pushKinds" class="chips" role="group" aria-label="받을 알림"></div>
+    <p class="note">오전 9시쯤 보냅니다. 받을 알림은 휴대폰마다 따로 고릅니다.</p>
+    <p id="pushError" class="error" role="alert"></p>
+  </section>
+  <section class="card menu">
     <h2>기록과 계정</h2>
     <button id="export" class="row"><span>전체 내역 엑셀 파일로 받기</span></button>
     <button id="openPw" class="row"><span>비밀번호 변경</span></button>
@@ -192,7 +198,7 @@
   <h2 id="billSheetTitle"></h2>
   <div id="billList"></div>
   <p class="line billTotal"><span>합계</span><b id="billListSum" class="won"></b></p>
-  <p class="line billTotal"><span>절반</span><b id="billListHalf" class="won"></b></p>
+  <p class="line billTotal"><span>절반 (월세 제외)</span><b id="billListHalf" class="won"></b></p>
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
@@ -272,8 +278,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=27"></script>
-<script src="scan.js?v=27"></script>
-<script type="module" src="app.js?v=27"></script>
+<script src="parse.js?v=28"></script>
+<script src="scan.js?v=28"></script>
+<script type="module" src="app.js?v=28"></script>
 </body>
 </html>
