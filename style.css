@@ -141,6 +141,8 @@ body:is([data-page=boot], [data-page=login]) { background: var(--main); color: #
 .button input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
 .bar { display: flex; align-items: center; justify-content: space-between; margin: 22px 0 10px; }
 .bar h2 { margin: 0; }
+#catBar { justify-content: flex-start; margin: 0 0 6px; }
+#catBar h2 { margin-right: 6px; }
 .days { padding: 18px 0 4px; }
 .days h3 { display: flex; justify-content: space-between; margin: 0; font-size: 17px; font-weight: 800; }
 .daily { display: grid; grid-template-columns: 52px minmax(0, 1fr); padding: 8px 0; border-top: 1px solid var(--line); }

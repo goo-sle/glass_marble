@@ -32,6 +32,7 @@ CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x":
           for u in (ME, YOU, OTHER, None) for m in ("get", "list", "create", "delete") for p in ("expenses/a", "settings/main", "products/8800000000017")]
 AST = {"name": "시험", "type": "적금", "value": -5, "buy": 0, "date": "", "place": "", "note": ""}
 DAY = {"name": "시험", "date": "2020-02-29", "repeat": "year", "lunar": True}
+CAT = {"out": ["반려동물"], "in": [], "save": [], "hide": ["월세"]}
 FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
     ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),
@@ -55,6 +56,18 @@ CASES += [
     ("자산 외부인", False, OTHER, "create", "assets/a", AST),
     ("자산 정해지지 않은 종류", False, ME, "create", "assets/a", {**AST, "type": "차"}),
     ("자산 정해지지 않은 항목", False, ME, "create", "assets/a", {**AST, "x": 1}),
+    ("자산 만기·이자율·매달 넣는 돈", True, ME, "create", "assets/a", {**AST, "end": "2027-01-05", "rate": 3.5, "monthly": 100000}),
+    ("자산 만기일 비움·이자율 정수", True, ME, "create", "assets/a", {**AST, "end": "", "rate": 3, "monthly": 0}),
+    ("자산 잘못된 만기일", False, ME, "create", "assets/a", {**AST, "end": "내일"}),
+    ("자산 이자율이 글자", False, ME, "create", "assets/a", {**AST, "rate": "3"}),
+    ("자산 이자율 음수", False, ME, "create", "assets/a", {**AST, "rate": -1}),
+    ("자산 매달 넣는 돈 음수", False, ME, "create", "assets/a", {**AST, "monthly": -1}),
+    ("분류 저장", True, YOU, "create", "shared/cats", CAT),
+    ("분류 읽기", True, ME, "get", "shared/cats", None),
+    ("분류 외부인 읽기", False, OTHER, "get", "shared/cats", None),
+    ("분류 외부인", False, OTHER, "create", "shared/cats", CAT),
+    ("분류가 목록이 아님", False, ME, "create", "shared/cats", {**CAT, "in": "x"}),
+    ("분류 정해지지 않은 항목", False, ME, "create", "shared/cats", {**CAT, "x": []}),
     ("봇이 쓰는 문서 읽기", False, ME, "get", "tg/1", None),
     ("기념일 저장", True, YOU, "create", "days/a", DAY),
     ("기념일 지우기", True, ME, "delete", "days/a", None),
