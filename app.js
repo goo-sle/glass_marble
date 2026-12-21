@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, byCat, csv, splitVol, joinVol } from './calc.js?v=22';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, byCat, csv, splitVol, joinVol } from './calc.js?v=23';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -344,6 +344,7 @@ function draw() {
 }
 
 // ---------- 캘린더 ----------
+const special = d => holidays(+d.slice(0, 4))[d] || [];   // 그 날의 공휴일·절기
 const CELL = 3;   // 한 칸에 이름을 보여 줄 개수. 나머지는 +몇으로 줄인다
 function drawCalendar() {
   if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
@@ -352,16 +353,16 @@ function drawCalendar() {
   say('calSum', sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · '));
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
-      const d = dueDate(month, i + 1), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
+      const d = dueDate(month, i + 1), marks = special(d), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
       const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name]), ...list.map(e => [kindOf(e.items[0].cat), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])])];
-      return el('button', { className: d === today() ? 'today' : '', ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
-        el('b', { textContent: i + 1 }), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
+      return el('button', { className: `${d === today() ? 'today' : ''} ${marks.some(x => x.off) ? 'off' : ''}`, ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${marks.map(x => x.name + ' ').join('')}${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
+        el('b', { textContent: i + 1 }), ...marks.map(x => el('small', { className: x.off ? 'hol off' : 'hol', textContent: x.name })), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
     }));
-  const count = d => [['기념일', days.filter(a => isOn(a, d))], ['내역', expenses.filter(e => e.date === d)]].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}건`).join(' · ');
-  $('calToday').hidden = !today().startsWith(month); say('calToday', `오늘 ${count(today()) || '기념일·내역 없음'}`);
+  const count = d => [['기념일', days.filter(a => isOn(a, d))], ['내역', expenses.filter(e => e.date === d)]].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}건`), said = d => [...special(d).map(x => x.name), ...count(d)].join(' · ');
+  $('calToday').hidden = !today().startsWith(month); say('calToday', `오늘 ${said(today()) || '기념일·내역 없음'}`);
   $('calDayBox').hidden = !picked;
   if (!picked) return;
-  say('calCount', count(picked));
+  say('calCount', said(picked));
   const list = recent(expenses.filter(e => e.date === picked)), rows = [...days.filter(a => isOn(a, picked)).map(a => dayEntry(a, nextDay(a, picked))), ...list.map(entry)];
   say('calDate', dayName(picked)); say('calOut', spent(sum(only(list, 'out'))));
   $('calList').replaceChildren(...(rows.length ? rows : [el('p', { className: 'note', textContent: '이 날은 내역이 없습니다.' })]));

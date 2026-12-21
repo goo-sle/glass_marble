@@ -187,6 +187,9 @@ small { color: var(--sub); font-size: 13px; font-weight: 500; }
 #cal .day { background: var(--sun); color: var(--ink); }
 #cal .rest, #cal .total { background: none; color: var(--sub); line-height: 14px; }
 #cal .total { margin-top: auto; padding: 0 1px; color: var(--ink); text-align: right; }
+#cal .off b { color: var(--warn); }
+#cal .hol { background: none; color: var(--sub); font-size: 10px; line-height: 12px; text-align: center; white-space: normal; }
+#cal .hol.off { color: var(--warn); }
 #cal .today b { background: var(--main); color: #fff; }
 #cal [aria-pressed=true] { border-radius: 12px; background: #e3e9ff; }
 #calDayBox { margin: 10px calc(var(--gut) * -1) 0; padding: 20px 20px 16px; border-radius: 26px; background: var(--field); }

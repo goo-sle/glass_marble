@@ -50,6 +50,13 @@ for (const [name, qty, show, text] of [['시험맥주 500ml', 3, '시험맥주',
   assert.deepEqual(splitVol(j.name, j.qty), s);
 }
 assert.deepEqual([joinVol('시험맥주', '500ml 2'), joinVol('시험맥주', ''), joinVol('시험맥주', '2개')], [{ name: '시험맥주 500ml', qty: 2 }, { name: '시험맥주', qty: 1 }, { name: '시험맥주', qty: 2 }]);
+// 공휴일·절기: 한국천문연구원 달력자료(2025·2027·2028)와 대조한 값
+const { holidays } = await import('./calc.js');
+const offs = y => Object.entries(holidays(y)).filter(([, l]) => l.some(x => x.off)).map(([d]) => d.slice(5)).sort().join(' ');
+assert.equal(offs(2027), '01-01 02-06 02-07 02-08 02-09 03-01 05-01 05-03 05-05 05-13 06-06 07-17 07-19 08-15 08-16 09-14 09-15 09-16 10-03 10-04 10-09 10-11 12-25 12-27');
+assert.ok(offs(2025).includes('05-05 05-06 06-03') && !offs(2025).includes('05-01') && offs(2028).includes('10-02 10-03 10-04 10-05 10-09'));   // 어린이날·부처님 오신 날, 추석·개천절이 겹친 해
+const named = (d, name) => holidays(+d.slice(0, 4))[d].some(x => x.name === name && !x.off);
+for (const [d, name] of [['2025-12-22', '동지'], ['2026-12-22', '동지'], ['2026-12-24', '크리스마스 이브'], ['2027-02-04', '입춘'], ['2027-02-21', '정월대보름'], ['2027-04-05', '식목일'], ['2027-04-06', '한식'], ['2027-07-20', '초복'], ['2027-07-30', '중복'], ['2027-08-09', '말복'], ['2027-10-24', '상강']]) assert.ok(named(d, name), name);
 // 앱에서 추가·삭제한 분류
 const { setCats, payout, labelOf } = await import('./calc.js');
 setCats({ in: ['용돈'], save: ['비상금'], hide: ['용돈'] });

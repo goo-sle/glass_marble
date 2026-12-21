@@ -42,6 +42,59 @@ export function toSolar(lunar) {
   return map[key] || map[key.slice(0, 3) + '29'];
 }
 
+// ---------- 공휴일·절기 ----------
+const TERMS = ['춘분', '청명', '곡우', '입하', '소만', '망종', '하지', '소서', '대서', '입추', '처서', '백로', '추분', '한로', '상강', '입동', '소설', '대설', '동지', '소한', '대한', '입춘', '우수', '경칩'];
+// 한국 시각으로 그 날 0시의 태양 황경(도). 오차 0.01도(약 15분)라 절기가 자정 바로 옆이면 하루 틀릴 수 있다
+function sunLongitude(date) {
+  const T = (Date.parse(date) / DAY - 9 / 24 + 70 / 86400 + 2440587.5 - 2451545) / 36525, sin = d => Math.sin(d * Math.PI / 180);
+  const M = 357.52911 + 35999.05029 * T, node = 125.04 - 1934.136 * T;
+  const L = 280.46646 + 36000.76983 * T + (1.914602 - .004817 * T) * sin(M) + .019993 * sin(2 * M) + .000289 * sin(3 * M) - .00569 - .00478 * sin(node);
+  return ((L % 360) + 360) % 360;
+}
+// 그 해의 절기 → 날짜
+function solarTerms(y) {
+  const out = {};
+  for (let d = `${y}-01-01`, now = Math.floor(sunLongitude(d) / 15); d.startsWith(y); ) {
+    const next = plus(d, 1), then = Math.floor(sunLongitude(next) / 15);
+    if (then !== now) out[TERMS[then]] = d;
+    d = next; now = then;
+  }
+  return out;
+}
+// 규칙으로 정해지지 않는 쉬는 날(선거일·임시공휴일). 새로 정해지면 여기에 추가
+const EXTRA = { '2024-04-10': '국회의원 선거', '2024-10-01': '임시 공휴일', '2025-01-27': '임시 공휴일', '2025-06-03': '대통령 선거', '2026-06-03': '지방 선거', '2028-04-12': '국회의원 선거' };
+const years = {};
+// 그 해의 공휴일·절기·기념일 { 날짜: [{ name, off }] }. off면 쉬는 날
+// shortcut: 대체공휴일은 2023년부터의 규칙이라 그 전 해는 실제와 다를 수 있음, 옛 달력이 필요해지면 해마다 규칙을 나눌 것
+export function holidays(y) {
+  if (years[y]) return years[y];
+  const out = years[y] = {}, add = (d, name, off = false) => (out[d] ||= []).push({ name, off }), isOff = d => out[d]?.some(x => x.off), week = d => new Date(d).getUTCDay();
+  const lunar = md => toSolar(`${y}-${md}`), late = [];   // late: 대체공휴일이 생기는 날
+  add(`${y}-01-01`, '새해 첫날', true); add(`${y}-06-06`, '현충일', true);   // 이 둘은 주말과 겹쳐도 대체공휴일이 없다
+  for (const [name, day] of [['설날', lunar('01-01')], ['추석', lunar('08-15')]]) {
+    const three = [plus(day, -1), day, plus(day, 1)];
+    for (const d of three) add(d, d === day ? name : `${name} 연휴`, true);
+    if (three.some(d => week(d) === 0)) late.push(three[2]);   // 명절은 일요일과 겹칠 때만
+  }
+  for (const [d, name] of Object.entries(EXTRA)) if (d.startsWith(y)) add(d, name, true);
+  for (const [d, name, off = true] of [[`${y}-03-01`, '삼일절'], [`${y}-05-01`, '노동절', y >= 2026], [`${y}-05-05`, '어린이날'], [lunar('04-08'), '부처님 오신 날'], [`${y}-07-17`, '제헌절', y >= 2026], [`${y}-08-15`, '광복절'], [`${y}-10-03`, '개천절'], [`${y}-10-09`, '한글날'], [`${y}-12-25`, '크리스마스']]) {
+    if (off && (week(d) % 6 === 0 || isOff(d))) late.push(d);
+    add(d, name, off);
+  }
+  for (let d of late.sort()) {
+    do d = plus(d, 1); while (week(d) % 6 === 0 || isOff(d));
+    add(d, '대체 공휴일', true);
+  }
+  const term = solarTerms(y);
+  for (const [name, d] of Object.entries(term)) add(d, name);
+  // 삼복: 하지부터 세 번째·네 번째 경일, 입추부터 첫 번째 경일. 경일은 열흘마다 온다
+  const geng = d => plus(d, (((6 - Date.parse(d) / DAY - 7) % 10) + 10) % 10), first = geng(term.하지);
+  for (const [d, name] of [[plus(first, 20), '초복'], [plus(first, 30), '중복'], [geng(term.입추), '말복'], [plus(solarTerms(y - 1).동지, 105), '한식'],
+    [lunar('01-15'), '정월대보름'], [lunar('05-05'), '단오'], [lunar('07-07'), '칠석'],
+    [`${y}-04-05`, '식목일'], [`${y}-05-08`, '어버이날'], [`${y}-05-15`, '스승의 날'], [`${y}-10-01`, '국군의 날'], [`${y}-12-24`, '크리스마스 이브']]) add(d, name);
+  return out;
+}
+
 // 기념일 a = { date, repeat: 'year' | 'month' | '100' | 'once', lunar }. lunar면 date는 음력 날짜
 // from 이후 처음 오는 날, 남은 날 수, 몇 년째·며칠째(n). 지나간 한 번짜리는 null
 export function nextDay(a, from) {
@@ -79,7 +132,7 @@ export function byCat(list) {
 // 엑셀에서 열 파일. 품목 한 줄씩. 수식으로 실행될 수 있는 글자는 앞에 '를 붙인다
 export function csv(list) {
   const cell = v => (typeof v === 'number' ? v : `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`);
-  const out = [['날짜', '구분', '상호', '품목', '분류', '수량', '금액', '메모']];
+  const out = [['날짜', '구분', '제목', '품목', '분류', '수량', '금액', '메모']];
   for (const e of [...list].sort((a, b) => a.date.localeCompare(b.date)))
     for (const i of e.items) out.push([e.date, { in: '수입', save: '저축', out: '지출' }[kindOf(i.cat)], e.store, i.name, labelOf(i.cat), i.qty || 1, i.amount, e.memo]);
   return '\ufeff' + out.map(r => r.map(cell).join(',')).join('\r\n');

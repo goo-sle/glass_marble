@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=22">
+<link rel="stylesheet" href="style.css?v=23">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -99,7 +99,7 @@
 </main>
 
 <main id="search" class="page" hidden>
-  <label class="searchbox"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="상품명, 상호, 메모 (예: 고등어)" aria-label="검색어" autocomplete="off" enterkeyhint="search"></label>
+  <label class="searchbox"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="상품명, 제목, 메모 (예: 고등어)" aria-label="검색어" autocomplete="off" enterkeyhint="search"></label>
   <p id="found" class="note" role="status"></p>
   <div id="results"></div>
 </main>
@@ -120,7 +120,7 @@
   <button id="more">아래쪽 이어서 찍기</button>
   <div class="card fields">
     <label>날짜<input id="date" type="date"></label>
-    <label>상호<input id="store" maxlength="100" autocomplete="off"></label>
+    <label>제목<input id="store" maxlength="100" autocomplete="off"></label>
     <label>메모<input id="memo" maxlength="500" autocomplete="off"></label>
   </div>
   <div class="card">
@@ -184,7 +184,7 @@
 <dialog id="ask" aria-labelledby="askTitle">
   <h2 id="askTitle"></h2>
   <p id="askBody" class="note"></p>
-  <div class="two"><button id="askNo" class="ghost">취소</button><button id="askAlt" class="ghost" hidden></button><button id="askOk" class="primary"></button></div>
+  <div class="two"><button id="askNo" class="ghost">취소</button><button id="askAlt" hidden></button><button id="askOk" class="primary"></button></div>
 </dialog>
 
 <dialog id="budgetSheet" aria-labelledby="budgetTitle">
@@ -260,8 +260,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=22"></script>
-<script src="scan.js?v=22"></script>
-<script type="module" src="app.js?v=22"></script>
+<script src="parse.js?v=23"></script>
+<script src="scan.js?v=23"></script>
+<script type="module" src="app.js?v=23"></script>
 </body>
 </html>
