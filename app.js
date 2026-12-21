@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, byCat, csv, splitVol, joinVol } from './calc.js?v=24';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=25';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -32,6 +32,8 @@ const BILLS = ['공과금', '집대출'];
 let ME, month = today().slice(0, 7);
 let assets = [], linked = null;               // 자산, 자산 id → 연결된 기록 합계(아직 못 불러왔으면 null)
 let days = [];                                // 기념일
+const SKIP = ['공과금'];   // 예산에 안 넣는 분류의 기본값
+let skip = SKIP;
 let expenses = null, budget = 0;  // 홈에서 보고 있는 달의 자료. expenses가 null이면 아직 못 불러옴
 let half = null;                              // 통계: 최근 6개월 내역
 let all = null;                               // 검색·내보내기용 전체 지출
@@ -140,7 +142,7 @@ document.addEventListener('input', ({ target: t }) => {
 
 // ---------- 로그인 ----------
 onAuthStateChanged(auth, user => {
-  expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
+  expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; skip = SKIP; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
   for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList']) $(id).replaceChildren();
   for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
   $('q').value = ''; document.querySelectorAll('dialog[open]').forEach(d => d.close()); Scan.reset();
@@ -176,7 +178,7 @@ async function loadShared() {
   const [a, b, s] = await Promise.all([getDocs(collection(db, 'days')), getDoc(doc(db, 'shared', 'budget')), getDocs(collection(db, 'assets')), loadCats()]);
   assets = read(s);
   days = read(a);
-  budget = b.data()?.total || 0;
+  budget = b.data()?.total || 0; skip = b.data()?.skip || SKIP;
 }
 
 async function loadMonth() {
@@ -322,7 +324,7 @@ function draw() {
   drawCalendar();
   $('budgetBox').hidden = !expenses || !budget; $('setBudget').hidden = !expenses || !!budget;
   if (!expenses) { say('sumLabel', ''); say('sumMain', '…'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
-  const total = sum(only(expenses, 'out')), left = budget - total, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
+  const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
   say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
   const when = now ? '이번 달' : `${+m}월`;
   say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); say('sumMain', fmt(budget ? Math.abs(left) : total));
@@ -334,8 +336,8 @@ function draw() {
   $('mixKey').replaceChildren(...mix.slice(0, 4).map(([c]) => tint(el('span', { textContent: labelOf(c) }), colorOf(c))));
   if (budget) {
     const days = daysIn(month) - +today().slice(8) + 1;
-    $('budgetBar').value = Math.min(1, Math.max(0, total / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
-    say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(total / budget * 100)}% 사용`);
+    $('budgetBar').value = Math.min(1, Math.max(0, used / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
+    say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(used / budget * 100)}% 사용` + (total !== used ? `\n예산에 안 넣은 돈 ${fmt(total - used)}` : ''));
   }
   const soon = now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)).sort((x, y) => x[1].left - y[1].left) : [];
   $('soonBox').hidden = !soon.length;
@@ -732,9 +734,14 @@ async function submit(e, job, msg) {
 }
 const put = (path, data) => limit(() => writeBatch(db).set(doc(db, ...path), data).commit());
 
-const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() : ''; sheet('budgetSheet'); };
+const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() : '';
+  $('budgetCats').replaceChildren(...catsOf('out').map(c => tint(el('label', {}, el('input', { type: 'checkbox', value: c, checked: !skip.includes(c) }), el('span', { textContent: labelOf(c) })), colorOf(c))));
+  sheet('budgetSheet');
+};
 $('budgetRow').onclick = $('setBudget').onclick = openBudget;
-$('budgetForm').onsubmit = e => submit(e, () => put(['shared', 'budget'], { total: Math.max(0, won($('budget').value)) }), '예산을 저장했습니다.');
+// 지금 목록에 없는(뺀) 분류의 설정은 그대로 둔다
+const budgetSkip = () => { const boxes = [...$('budgetCats').querySelectorAll('input')]; return [...skip.filter(c => !boxes.some(b => b.value === c)), ...boxes.filter(b => !b.checked).map(b => b.value)]; };
+$('budgetForm').onsubmit = e => submit(e, () => put(['shared', 'budget'], { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
 
 $('export').onclick = async () => {
   const b = $('export');

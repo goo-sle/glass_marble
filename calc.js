@@ -122,6 +122,9 @@ export function payout(a) {
   return Math.round(monthly * n + monthly * n * (n + 1) / 2 * a.rate / 1200 * .846);
 }
 
+// 예산에서 쓴 돈: 지출 중 예산에 안 넣는 분류(skip)를 뺀 합계. 영수증 하나에 분류가 섞일 수 있어 품목마다 센다
+export const budgetSpent = (list, skip) => only(list, 'out').flatMap(e => e.items).reduce((s, i) => s + (skip.includes(i.cat) ? 0 : i.amount), 0);
+
 // 분류별 합계, 큰 순서
 export function byCat(list) {
   const map = {};

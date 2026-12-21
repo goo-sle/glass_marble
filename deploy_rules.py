@@ -84,6 +84,8 @@ CASES += [
     ("고정지출 없는 날짜", False, ME, "create", "fixed/a", {**FIX, "day": 32}),
     ("고정지출 정해지지 않은 항목", False, ME, "create", "fixed/a", {**FIX, "x": 1}),
     ("예산 저장", True, ME, "create", "shared/budget", {"total": 5}),
+    ("예산에 안 넣는 분류", True, ME, "create", "shared/budget", {"total": 5, "skip": ["공과금"]}),
+    ("예산에 안 넣는 분류가 목록이 아님", False, ME, "create", "shared/budget", {"total": 5, "skip": "공과금"}),
     ("예산 배우자 읽기", True, YOU, "get", "shared/budget", None),
     ("예산 외부인 읽기", False, OTHER, "get", "shared/budget", None),
     ("예산 음수", False, ME, "create", "shared/budget", {"total": -5}),

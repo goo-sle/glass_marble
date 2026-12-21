@@ -62,7 +62,7 @@ service cloud.firestore {
     }
     match /shared/budget {
       allow read: if member();
-      allow create, update: if member() && request.resource.data.keys().hasOnly(['total'])
+      allow create, update: if member() && request.resource.data.keys().hasOnly(['total', 'skip']) && names(request.resource.data.get('skip', []))
         && request.resource.data.total is int && request.resource.data.total >= 0;
     }
     // 앱에서 추가한 분류(지출·수입·저축), 뺀 분류, 고친 이름

@@ -55,8 +55,8 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 .fields .seg label { display: block; margin: 0; }
 .seg button, .seg span { display: grid; place-items: center; min-height: 42px; padding: 0 14px; border-radius: 9px; background: none; color: var(--sub); font-size: 15px; font-weight: 600; cursor: pointer; }
 .seg [aria-pressed=true], .seg :checked + span { background: var(--card); color: var(--ink); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
-[type=radio] { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
-[type=radio]:focus-visible + span { outline: 3px solid #9aabff; outline-offset: 1px; }
+[type=radio], .chips input { position: absolute; width: 1px; height: 1px; min-height: 0; padding: 0; opacity: 0; }
+[type=radio]:focus-visible + span, .chips input:focus-visible + span { outline: 3px solid #9aabff; outline-offset: 1px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; }
 .chips span { display: flex; align-items: center; gap: 7px; padding: 9px 13px; border: 1px solid var(--line); border-radius: 22px; background: var(--card); font-size: 14px; font-weight: 600; cursor: pointer; touch-action: manipulation; user-select: none; -webkit-user-select: none; }
 .chips span::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
