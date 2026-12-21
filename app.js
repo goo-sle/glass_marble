@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=26';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=27';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -143,8 +143,8 @@ document.addEventListener('input', ({ target: t }) => {
 // ---------- 로그인 ----------
 onAuthStateChanged(auth, user => {
   expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; skip = SKIP; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
-  for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList']) $(id).replaceChildren();
-  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
+  for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList', 'billList']) $(id).replaceChildren();
+  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'billListSum', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
   $('q').value = ''; document.querySelectorAll('dialog[open]').forEach(d => d.close()); Scan.reset();
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
@@ -424,6 +424,18 @@ function drawStats() {
   $('saveBox').hidden = !others.length;
   $('saves').replaceChildren(...recent(others).map(entry));
 }
+
+// 공과금·집대출의 합계나 절반을 누르면 이 달 내역을 띄운다. 분류가 섞인 영수증은 해당하는 품목의 금액만
+function openBills() {
+  if (half?.m !== month) return;
+  const part = e => e.items.filter(i => BILLS.includes(i.cat)), list = recent(half.list.filter(e => e.date.startsWith(month) && part(e).length));
+  say('billSheetTitle', `${+month.slice(5)}월 ${BILLS.map(labelOf).join('·')}`);
+  $('billList').replaceChildren(...(list.length ? list.map(e => el('button', { className: 'entry', onclick: () => { $('billSheet').close(); openEntry(e); } }, icon(part(e)[0].cat),
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: `${dayName(e.date)} · ${labelOf(part(e)[0].cat)}` })), el('span', { className: 'won', textContent: fmt(part(e).reduce((s, i) => s + i.amount, 0)) }))) : [el('p', { className: 'note', textContent: '이 달에 적은 내역이 없습니다.' })]));
+  say('billListSum', $('billSum').textContent); say('billListHalf', $('billHalf').textContent);
+  sheet('billSheet');
+}
+for (const b of document.querySelectorAll('.openBills')) b.onclick = openBills;
 
 // ---------- 검색 ----------
 function drawSearch() {

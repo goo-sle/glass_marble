@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=26">
+<link rel="stylesheet" href="style.css?v=27">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -94,7 +94,8 @@
   <section id="saveBox" class="card"><h2>수입과 저축</h2><div id="saves"></div></section>
   <section class="card">
     <h2>공과금·집대출</h2>
-    <dl class="tiles two"><div><dt>합계</dt><dd id="billSum"></dd></div><div><dt>절반</dt><dd id="billHalf"></dd></div></dl>
+    <p class="note">누르면 내역을 볼 수 있어요.</p>
+    <div class="tiles two"><button class="openBills" aria-haspopup="dialog"><small>합계</small><b id="billSum"></b></button><button class="openBills" aria-haspopup="dialog"><small>절반</small><b id="billHalf"></b></button></div>
   </section>
 </main>
 
@@ -187,6 +188,14 @@
   <div class="two"><button id="askNo" class="ghost">취소</button><button id="askAlt" hidden></button><button id="askOk" class="primary"></button></div>
 </dialog>
 
+<dialog id="billSheet" aria-labelledby="billSheetTitle">
+  <h2 id="billSheetTitle"></h2>
+  <div id="billList"></div>
+  <p class="line billTotal"><span>합계</span><b id="billListSum" class="won"></b></p>
+  <p class="line billTotal"><span>절반</span><b id="billListHalf" class="won"></b></p>
+  <button type="button" class="ghost closeSheet">닫기</button>
+</dialog>
+
 <dialog id="budgetSheet" aria-labelledby="budgetTitle">
   <form id="budgetForm">
     <h2 id="budgetTitle">한 달 예산</h2>
@@ -263,8 +272,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=26"></script>
-<script src="scan.js?v=26"></script>
-<script type="module" src="app.js?v=26"></script>
+<script src="parse.js?v=27"></script>
+<script src="scan.js?v=27"></script>
+<script type="module" src="app.js?v=27"></script>
 </body>
 </html>
