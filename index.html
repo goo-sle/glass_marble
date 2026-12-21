@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=21">
+<link rel="stylesheet" href="style.css?v=22">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -234,7 +234,8 @@
     <div class="fields">
       <label>이름<input id="dayName" maxlength="40" required pattern=".*\S.*" placeholder="예: 결혼기념일" autocomplete="off"></label>
       <label>반복<select id="dayRepeat"></select></label>
-      <div class="field" role="group" aria-labelledby="dayKind"><span id="dayKind"></span><div class="ymd"><input id="dayY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="dayM" aria-label="달"></select><select id="dayD" aria-label="일"></select></div></div>
+      <div class="field" role="group" aria-labelledby="dayKind"><span id="dayKind">양력 날짜</span><div class="ymd"><input id="dayY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="dayM" aria-label="달"></select><select id="dayD" aria-label="일"></select></div></div>
+      <div class="field" role="group" aria-labelledby="lunKind"><span id="lunKind">음력 날짜</span><div class="ymd"><input id="lunY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="lunM" aria-label="달"></select><select id="lunD" aria-label="일"></select></div></div>
     </div>
     <label id="lunarRow" class="checks"><input id="dayLunar" type="checkbox">음력으로 지냄</label>
     <p id="dayNext" class="note" aria-live="polite"></p>
@@ -259,8 +260,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=21"></script>
-<script src="scan.js?v=21"></script>
-<script type="module" src="app.js?v=21"></script>
+<script src="parse.js?v=22"></script>
+<script src="scan.js?v=22"></script>
+<script type="module" src="app.js?v=22"></script>
 </body>
 </html>

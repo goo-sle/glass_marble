@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, byCat, csv, splitVol, joinVol } from './calc.js?v=21';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, byCat, csv, splitVol, joinVol } from './calc.js?v=22';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -266,42 +266,44 @@ const empty = (text, note) => el('div', { className: 'card empty' }, bead(RECEIP
 const REPEAT = { year: '매년', month: '매달', 100: '100일마다', once: '한 번만' };
 const isOn = (a, date) => nextDay(a, date)?.left === 0;
 const isBirth = a => /생일|생신/.test(a.name);
-const lunarName = a => (a.lunar ? ` · 음력 ${+a.date.slice(5, 7)}월 ${+a.date.slice(8)}일` : '');
+// 등록한 날의 양력과 음력. 매달은 날짜(일)만 쓰므로 뺀다
+const bothDates = a => (a.repeat === 'month' ? [] : [['양력', a.lunar ? toSolar(a.date) : a.date], ['음력', a.lunar ? a.date : toLunar(a.date)]].map(([k, d]) => `${k} ${d.split('-').map(Number).join('.')}`));
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
 const dayIcon = a => [isBirth(a) ? 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0' : a.repeat === 'month' ? 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5' : a.repeat === 'once' ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' : 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z',
   /생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b'];
 const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
-  el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) + lunarName(a) : dayName(a.date, true) })), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
+  el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) : dayName(a.date, true) }), el('small', {}, ...whole(bothDates(a).join(' · ')))), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
-let lunarNow = false;   // 날짜 칸에 지금 적힌 것이 음력인지
 let dayId;   // 고치고 있는 기념일의 id
 function openDay(a) {
   dayId = a?.id || doc(collection(db, 'days')).id;
   say('dayTitle', a ? '기념일 고치기' : '기념일 추가'); $('dayRemove').hidden = !a;
   const base = a?.date || onDay() || today();
   $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
-  lunarNow = !!a?.lunar; setYmd(base);
+  setYmd('day', a?.lunar ? toSolar(base) : base); setYmd('lun', a?.lunar ? base : toLunar(base));
   drawDay(); sheet('daySheet');
 }
 options($('dayRepeat'), ['year', 'month', '100', 'once'].map(k => [k, REPEAT[k]])); $('dayRepeat').value = 'year';
-options($('dayM'), Array.from({ length: 12 }, (_, i) => [i + 1, `${i + 1}월`]));
+// 날짜 칸은 양력(day)과 음력(lun) 두 벌
+for (const k of ['day', 'lun']) options($(k + 'M'), Array.from({ length: 12 }, (_, i) => [i + 1, `${i + 1}월`]));
 const two = n => String(n).padStart(2, '0');
-const ymd = () => `${$('dayY').value}-${two($('dayM').value)}-${two($('dayD').value)}`;
+const ymd = k => `${$(k + 'Y').value}-${two($(k + 'M').value)}-${two($(k + 'D').value)}`;
 // 양력은 그 달의 마지막 날까지, 음력은 30일까지 고를 수 있다
-function fillDays(day) {
-  const last = lunarNow || !$('dayY').checkValidity() ? 30 + !lunarNow : daysIn(ymd().slice(0, 7));
-  options($('dayD'), Array.from({ length: last }, (_, i) => [i + 1, `${i + 1}일`])); $('dayD').value = Math.min(day, last);
+function fillDays(k, day) {
+  const last = k === 'lun' ? 30 : $('dayY').checkValidity() ? daysIn(ymd(k).slice(0, 7)) : 31;
+  options($(k + 'D'), Array.from({ length: last }, (_, i) => [i + 1, `${i + 1}일`])); $(k + 'D').value = Math.min(day, last);
 }
-function setYmd(d) { $('dayY').value = d.slice(0, 4); $('dayM').value = +d.slice(5, 7); fillDays(+d.slice(8)); }
-const dayData = () => ({ name: $('dayName').value.trim(), date: ymd(), repeat: $('dayRepeat').value, lunar: lunarNow });
-// 음력은 매년만. 고른 날이 실제로 언제인지 바로 보여 준다
-function drawDay() {
-  const year = $('dayRepeat').value === 'year', lunar = year && $('dayLunar').checked, ok = $('dayY').checkValidity();
-  // 양력·음력을 바꾸면 적어 둔 날짜도 같은 날로 바꿔 준다
-  if (lunar !== lunarNow) { const d = ymd(); lunarNow = lunar; if (ok) setYmd(lunar ? toLunar(d) : toSolar(d)); }
-  fillDays(+$('dayD').value || 1);
-  const d = dayData(), next = $('dayY').checkValidity() && nextDay(d, today());
-  $('lunarRow').hidden = !year; say('dayKind', lunar ? '음력 날짜' : '양력 날짜');
+function setYmd(k, d) { $(k + 'Y').value = d.slice(0, 4); $(k + 'M').value = +d.slice(5, 7); fillDays(k, +d.slice(8)); }
+const dayData = () => { const lunar = $('dayRepeat').value === 'year' && $('dayLunar').checked; return { name: $('dayName').value.trim(), date: ymd(lunar ? 'lun' : 'day'), repeat: $('dayRepeat').value, lunar }; };
+// 한쪽 날짜를 적으면 다른 쪽도 같은 날로 채우고, 캘린더에 나올 다음 날짜를 바로 보여 준다. 음력으로 지내는 것은 매년만
+function drawDay(e) {
+  const k = e?.target.id.match(/^(day|lun)[YMD]$/)?.[1];
+  if (k) {
+    fillDays(k, +$(k + 'D').value);
+    if ($(k + 'Y').checkValidity()) k === 'day' ? setYmd('lun', toLunar(ymd('day'))) : setYmd('day', toSolar(ymd('lun')));
+  }
+  const d = dayData(), next = $('dayY').checkValidity() && $('lunY').checkValidity() && nextDay(d, today());
+  $('lunarRow').hidden = d.repeat !== 'year';
   say('dayNext', next ? `다음 날짜: ${dayName(next.date, true)}${nth(d, next.n)}` : '');
 }
 $('dayForm').oninput = drawDay;

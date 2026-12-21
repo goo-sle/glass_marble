@@ -96,7 +96,8 @@ dialog .text { margin-top: 8px; }
 dialog .fields { margin-top: 14px; }
 
 /* 처음 화면 · 로그인 */
-#boot, #login { padding-top: calc(16vh + env(safe-area-inset-top)); max-width: 420px; text-align: center; }
+#login { padding-top: calc(16vh + env(safe-area-inset-top)); max-width: 420px; text-align: center; }
+#boot { position: fixed; inset: 0; display: grid; place-content: center; max-width: none; padding: 0; text-align: center; }
 #boot .logo, #login .logo, #busy .logo { width: 64px; height: 64px; margin: 0 auto 14px; border-radius: 18px; }
 #login h1 { margin-bottom: 22px; font-size: 24px; }
 #login button { margin-top: 16px; }
