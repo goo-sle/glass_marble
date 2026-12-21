@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=28">
+<link rel="stylesheet" href="style.css?v=29">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -157,8 +157,8 @@
   </details>
   <section class="card menu">
     <h2>알림</h2>
-    <button id="pushRow" class="row"><span>이 휴대폰에서 알림 받기</span><b id="pushNow"></b></button>
-    <div id="pushKinds" class="chips" role="group" aria-label="받을 알림"></div>
+    <label class="switch"><span>이 휴대폰에서 알림 받기</span><input id="pushRow" type="checkbox" role="switch"></label>
+    <div id="pushKinds" role="group" aria-label="받을 알림"></div>
     <p class="note">오전 9시쯤 보냅니다. 받을 알림은 휴대폰마다 따로 고릅니다.</p>
     <p id="pushError" class="error" role="alert"></p>
   </section>
@@ -197,7 +197,8 @@
 <dialog id="billSheet" aria-labelledby="billSheetTitle">
   <h2 id="billSheetTitle"></h2>
   <div id="billList"></div>
-  <p class="line billTotal"><span>합계</span><b id="billListSum" class="won"></b></p>
+  <p class="line billTotal"><span>총 합계</span><b id="billListSum" class="won"></b></p>
+  <p class="line billTotal"><span>합계 (월세 제외)</span><b id="billListRest" class="won"></b></p>
   <p class="line billTotal"><span>절반 (월세 제외)</span><b id="billListHalf" class="won"></b></p>
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
@@ -278,8 +279,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=28"></script>
-<script src="scan.js?v=28"></script>
-<script type="module" src="app.js?v=28"></script>
+<script src="parse.js?v=29"></script>
+<script src="scan.js?v=29"></script>
+<script type="module" src="app.js?v=29"></script>
 </body>
 </html>

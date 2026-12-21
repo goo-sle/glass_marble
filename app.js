@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=28';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=29';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -144,7 +144,7 @@ document.addEventListener('input', ({ target: t }) => {
 onAuthStateChanged(auth, user => {
   expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; skip = SKIP; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
   for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList', 'billList']) $(id).replaceChildren();
-  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'billListSum', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
+  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'billListSum', 'billListRest', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
   $('q').value = ''; document.querySelectorAll('dialog[open]').forEach(d => d.close()); Scan.reset();
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
@@ -419,7 +419,8 @@ function drawStats() {
   }) : [el('p', { className: 'note', textContent: '이 달에 적은 지출이 없습니다.' })]));
 
   const bill = cats => byCat(list).reduce((s, [c, n]) => s + (cats.includes(c) ? n : 0), 0);
-  say('billSum', fmt(bill(BILLS))); say('billHalf', fmt(Math.round(bill(BILLS.filter(c => c !== RENT)) / 2)));
+  const rest = bill(BILLS.filter(c => c !== RENT));
+  say('billSum', fmt(bill(BILLS))); say('billListRest', fmt(rest)); say('billHalf', fmt(Math.round(rest / 2)));
   const others = half.list.filter(e => e.date.startsWith(month) && kindOf(e.items[0].cat) !== 'out');
   $('saveBox').hidden = !others.length;
   $('saves').replaceChildren(...recent(others).map(entry));
@@ -802,8 +803,8 @@ async function pushOff(s) {
   await limit(() => writeBatch(db).delete(ref).commit());
 }
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
-const PUSH_KINDS = { bill: '매달 1일 정산', 7: '기념일 7일 전', 1: '기념일 1일 전' };
-const pushKinds = () => (localStorage.pushKinds ?? Object.keys(PUSH_KINDS).join()).split(',').filter(Boolean);
+const PUSH_KINDS = [['bill', '매달 1일 정산'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
+const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
 async function pushSave(s, kinds) {
   const { endpoint, keys } = s.toJSON();
   await put((await pushRef(s)).path.split('/'), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds });
@@ -818,8 +819,8 @@ async function pushOn() {
 }
 async function drawPush() {
   const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
-  say('pushNow', on ? '켜짐' : '꺼짐'); $('pushKinds').hidden = !on;
-  $('pushKinds').replaceChildren(...Object.entries(PUSH_KINDS).map(([k, name]) => tint(el('label', {}, el('input', { type: 'checkbox', value: k, checked: pushKinds().includes(k) }), el('span', { textContent: name })), '#2146e0')));
+  $('pushRow').checked = on; $('pushKinds').hidden = !on;
+  $('pushKinds').replaceChildren(...PUSH_KINDS.map(([k, name]) => el('label', { className: 'switch' }, el('span', { textContent: name }), el('input', { type: 'checkbox', role: 'switch', value: k, checked: pushKinds().includes(k) }))));
 }
 $('pushKinds').onchange = async e => {
   const boxes = [...$('pushKinds').querySelectorAll('input')], kinds = boxes.filter(b => b.checked).map(b => b.value);
@@ -828,8 +829,8 @@ $('pushKinds').onchange = async e => {
   try { await pushSave(await pushSub(), kinds); toast('저장했습니다.'); } catch (err) { e.target.checked = !e.target.checked; say('pushError', `저장하지 못했어요. 다시 해 주세요. (${why(err)})`); }
   for (const b of boxes) b.disabled = false;
 };
-$('pushRow').onclick = async () => {
-  const b = $('pushRow'), on = $('pushNow').textContent === '켜짐';
+$('pushRow').onchange = async () => {
+  const b = $('pushRow'), on = !b.checked;   // 누르기 전 상태
   b.disabled = true; say('pushError', '');
   try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
   await drawPush(); b.disabled = false;
