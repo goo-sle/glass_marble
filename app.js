@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=29';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=30';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -144,7 +144,7 @@ document.addEventListener('input', ({ target: t }) => {
 onAuthStateChanged(auth, user => {
   expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; skip = SKIP; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
   for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList', 'billList']) $(id).replaceChildren();
-  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billHalf', 'billListSum', 'billListRest', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
+  for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billRest', 'billHalf', 'billListSum', 'billListRest', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
   $('q').value = ''; document.querySelectorAll('dialog[open]').forEach(d => d.close()); Scan.reset();
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
@@ -420,7 +420,7 @@ function drawStats() {
 
   const bill = cats => byCat(list).reduce((s, [c, n]) => s + (cats.includes(c) ? n : 0), 0);
   const rest = bill(BILLS.filter(c => c !== RENT));
-  say('billSum', fmt(bill(BILLS))); say('billListRest', fmt(rest)); say('billHalf', fmt(Math.round(rest / 2)));
+  say('billSum', fmt(bill(BILLS))); say('billRest', fmt(rest)); say('billHalf', fmt(Math.round(rest / 2)));
   const others = half.list.filter(e => e.date.startsWith(month) && kindOf(e.items[0].cat) !== 'out');
   $('saveBox').hidden = !others.length;
   $('saves').replaceChildren(...recent(others).map(entry));
@@ -433,7 +433,7 @@ function openBills() {
   say('billSheetTitle', `${+month.slice(5)}월 ${BILLS.map(labelOf).join('·')}`);
   $('billList').replaceChildren(...(list.length ? list.map(e => el('button', { className: 'entry', onclick: () => { $('billSheet').close(); openEntry(e); } }, icon(part(e)[0].cat),
     el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: `${dayName(e.date)} · ${labelOf(part(e)[0].cat)}` })), el('span', { className: 'won', textContent: fmt(part(e).reduce((s, i) => s + i.amount, 0)) }))) : [el('p', { className: 'note', textContent: '이 달에 적은 내역이 없습니다.' })]));
-  say('billListSum', $('billSum').textContent); say('billListHalf', $('billHalf').textContent);
+  say('billListSum', $('billSum').textContent); say('billListRest', $('billRest').textContent); say('billListHalf', $('billHalf').textContent);
   sheet('billSheet');
 }
 for (const b of document.querySelectorAll('.openBills')) b.onclick = openBills;

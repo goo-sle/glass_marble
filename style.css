@@ -225,9 +225,8 @@ small { color: var(--sub); font-size: 13px; font-weight: 500; }
 .billTotal { font-size: 17px; font-weight: 800; }
 .billTotal b { font-weight: 800; }
 #billList { margin-bottom: 14px; border-bottom: 1px solid var(--line); }
-.tiles button { padding: 14px 4px; border-radius: 16px; background: var(--field); color: var(--ink); text-align: center; }
-.tiles button > * { display: block; }
-.tiles button b { font-size: 19px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.tiles button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; padding: 14px 4px; border-radius: 16px; background: var(--field); color: var(--ink); text-align: center; }
+.tiles button b { font-size: clamp(12px, 3.7vw, 19px); letter-spacing: -.4px; white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tiles div { padding: 14px 4px; border-radius: 16px; background: var(--field); text-align: center; }
 dt { color: var(--sub); font-size: 13px; }
 dd { margin: 0; font-size: 17px; font-weight: 800; font-variant-numeric: tabular-nums; }

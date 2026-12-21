@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=29">
+<link rel="stylesheet" href="style.css?v=30">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -94,7 +94,7 @@
   <section id="saveBox" class="card"><h2>수입과 저축</h2><div id="saves"></div></section>
   <section class="card">
     <h2>공과금·집대출·월세</h2>
-    <div class="tiles two"><button class="openBills" aria-haspopup="dialog"><small>합계</small><b id="billSum"></b></button><button class="openBills" aria-haspopup="dialog"><small>절반 (월세 제외)</small><b id="billHalf"></b></button></div>
+    <div class="tiles"><button class="openBills" aria-haspopup="dialog"><small>총 합계</small><b id="billSum"></b></button><button class="openBills" aria-haspopup="dialog"><small>합계<br>(월세 제외)</small><b id="billRest"></b></button><button class="openBills" aria-haspopup="dialog"><small>절반<br>(월세 제외)</small><b id="billHalf"></b></button></div>
   </section>
 </main>
 
@@ -279,8 +279,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=29"></script>
-<script src="scan.js?v=29"></script>
-<script type="module" src="app.js?v=29"></script>
+<script src="parse.js?v=30"></script>
+<script src="scan.js?v=30"></script>
+<script type="module" src="app.js?v=30"></script>
 </body>
 </html>
