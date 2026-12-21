@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, byCat, csv, splitVol, joinVol } from './calc.js?v=23';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, byCat, csv, splitVol, joinVol } from './calc.js?v=24';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -83,7 +83,7 @@ window.show = id => {
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'assets'].includes(id);
+  $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', 'assets'].includes(id);
   if (TITLE[id]) say('title', TITLE[id]);
   for (const [page, tab] of Object.entries(TAB)) $(tab).ariaCurrent = page === (TAB[id] ? id : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
