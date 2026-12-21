@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=30">
+<link rel="stylesheet" href="style.css?v=31">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -155,13 +155,11 @@
     <div id="dayList"></div>
     <button id="addDay">기념일 추가</button>
   </details>
-  <section class="card menu">
-    <h2>알림</h2>
-    <label class="switch"><span>이 휴대폰에서 알림 받기</span><input id="pushRow" type="checkbox" role="switch"></label>
+  <details id="pushBox" class="card menu">
+    <summary class="row"><span>알림</span><input id="pushRow" class="toggle" type="checkbox" role="switch" aria-label="이 휴대폰에서 알림 받기"></summary>
     <div id="pushKinds" role="group" aria-label="받을 알림"></div>
-    <p class="note">오전 9시쯤 보냅니다. 받을 알림은 휴대폰마다 따로 고릅니다.</p>
     <p id="pushError" class="error" role="alert"></p>
-  </section>
+  </details>
   <section class="card menu">
     <h2>기록과 계정</h2>
     <button id="export" class="row"><span>전체 내역 엑셀 파일로 받기</span></button>
@@ -279,8 +277,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=30"></script>
-<script src="scan.js?v=30"></script>
-<script type="module" src="app.js?v=30"></script>
+<script src="parse.js?v=31"></script>
+<script src="scan.js?v=31"></script>
+<script type="module" src="app.js?v=31"></script>
 </body>
 </html>

@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=30';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=31';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -819,8 +819,8 @@ async function pushOn() {
 }
 async function drawPush() {
   const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
-  $('pushRow').checked = on; $('pushKinds').hidden = !on;
-  $('pushKinds').replaceChildren(...PUSH_KINDS.map(([k, name]) => el('label', { className: 'switch' }, el('span', { textContent: name }), el('input', { type: 'checkbox', role: 'switch', value: k, checked: pushKinds().includes(k) }))));
+  $('pushRow').checked = on;
+  $('pushKinds').replaceChildren(...PUSH_KINDS.map(([k, name]) => el('label', { className: 'switch' }, el('span', { textContent: name }), el('input', { className: 'toggle', type: 'checkbox', role: 'switch', value: k, checked: pushKinds().includes(k), disabled: !on }))));
 }
 $('pushKinds').onchange = async e => {
   const boxes = [...$('pushKinds').querySelectorAll('input')], kinds = boxes.filter(b => b.checked).map(b => b.value);
@@ -832,7 +832,7 @@ $('pushKinds').onchange = async e => {
 $('pushRow').onchange = async () => {
   const b = $('pushRow'), on = !b.checked;   // 누르기 전 상태
   b.disabled = true; say('pushError', '');
-  try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
+  try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { $('pushBox').open = true; say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
   await drawPush(); b.disabled = false;
 };
 // 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
