@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=25';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=26';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -405,11 +405,11 @@ function drawStats() {
   }));
 
   drawJar(byCat(list).filter(([, n]) => n > 0).slice(0, 6));
-  const cats = byCat(list), top = Math.max(1, cats[0]?.[1]);
+  const cats = byCat(list);
   const open = new Set([...$('cats').querySelectorAll('details[open]')].map(d => d.dataset.cat));
   $('cats').replaceChildren(...(cats.length ? cats.map(([cat, n]) => {
     const d = el('details', { open: open.has(cat) }, el('summary', {}, icon(cat), el('span', { className: 'what' }, el('span', { className: 'line' }, el('strong', { textContent: labelOf(cat) }), el('span', { className: 'won', textContent: fmt(n) })),
-      el('span', { className: 'line' }, el('progress', { max: top, value: Math.max(0, n), ariaHidden: 'true' }), el('small', { textContent: `${total > 0 ? Math.round(n / total * 100) : 0}%` })))));
+      el('span', { className: 'line' }, el('progress', { max: Math.max(1, total), value: Math.max(0, n), ariaHidden: 'true' }), el('small', { textContent: `${total > 0 ? Math.round(n / total * 100) : 0}%` })))));
     d.dataset.cat = cat; tint(d, colorOf(cat));
     for (const e of recent(list)) {
       const part = e.items.filter(i => i.cat === cat);
