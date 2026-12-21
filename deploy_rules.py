@@ -66,6 +66,8 @@ CASES += [
     ("분류 읽기", True, ME, "get", "shared/cats", None),
     ("분류 외부인 읽기", False, OTHER, "get", "shared/cats", None),
     ("분류 외부인", False, OTHER, "create", "shared/cats", CAT),
+    ("분류 이름 고침", True, ME, "create", "shared/cats", {**CAT, "names": {"식료품": "장보기"}}),
+    ("분류 이름이 묶음이 아님", False, ME, "create", "shared/cats", {**CAT, "names": "x"}),
     ("분류가 목록이 아님", False, ME, "create", "shared/cats", {**CAT, "in": "x"}),
     ("분류 정해지지 않은 항목", False, ME, "create", "shared/cats", {**CAT, "x": []}),
     ("봇이 쓰는 문서 읽기", False, ME, "get", "tg/1", None),

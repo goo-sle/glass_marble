@@ -51,14 +51,16 @@ for (const [name, qty, show, text] of [['시험맥주 500ml', 3, '시험맥주',
 }
 assert.deepEqual([joinVol('시험맥주', '500ml 2'), joinVol('시험맥주', ''), joinVol('시험맥주', '2개')], [{ name: '시험맥주 500ml', qty: 2 }, { name: '시험맥주', qty: 1 }, { name: '시험맥주', qty: 2 }]);
 // 앱에서 추가·삭제한 분류
-const { setCats, payout } = await import('./calc.js');
+const { setCats, payout, labelOf } = await import('./calc.js');
 setCats({ in: ['용돈'], save: ['비상금'], hide: ['용돈'] });
 assert.deepEqual(['용돈', '비상금', '반려동물', '예적금'].map(kindOf), ['in', 'save', 'out', 'save']);
+setCats({ names: { 식료품: '장보기' } });
+assert.deepEqual([labelOf('식료품'), labelOf('월세'), kindOf('식료품')], ['장보기', '월세', 'out']);
+assert.ok(csv(list).includes('"장보기"') && !csv(list).includes('식료품'));
 setCats();
 assert.equal(kindOf('용돈'), 'out');
-// 만기 예상 수령액: 1,000만원 연 3% 1년, 매달 10만원 연 3% 1년
+// 만기 예상 수령액: 매달 10만원 연 3% 1년
 const term = { date: '2026-01-15', end: '2027-01-15', rate: 3 };
-assert.equal(payout({ ...term, type: '예금' }, 1e7), 10253800);
-assert.equal(payout({ ...term, type: '적금', monthly: 1e5 }, 5e5), 1216497);
-for (const miss of [{ rate: 0 }, { date: '' }, { end: '' }, { end: '2025-01-01' }, { monthly: 0 }]) assert.equal(payout({ ...term, type: '적금', monthly: 1e5, ...miss }, 5e5), 0);
+assert.equal(payout({ ...term, monthly: 1e5 }), 1216497);
+for (const miss of [{ rate: 0 }, { date: '' }, { end: '' }, { end: '2025-01-01' }, { monthly: 0 }]) assert.equal(payout({ ...term, monthly: 1e5, ...miss }), 0);
 console.log('OK');

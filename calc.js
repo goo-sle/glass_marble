@@ -4,8 +4,10 @@ const z = n => String(n).padStart(2, '0');
 export const CATS_IN = ['고정수입', '부수입'], CATS_SAVE = ['예적금', '연금저축', '주식코인', '청약', '현금이체'];
 // 앱에서 추가한 분류(out·in·save)와 뺀 분류(hide). 뺀 것도 이미 적은 기록의 구분을 알아야 하므로 앞의 목록에는 남아 있다
 export const added = {};
-export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [] }, c);
+export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {} }, c);
 setCats();
+// 이름을 고친 분류는 names에 { 저장된 이름: 화면 이름 }으로만 둔다 → 이미 적은 기록과 기본값(통계·계좌 연결)을 고치지 않아도 모두 새 이름으로 보인다
+export const labelOf = cat => added.names[cat] || cat;
 export const kindOf = cat => (CATS_IN.includes(cat) || added.in.includes(cat) ? 'in' : CATS_SAVE.includes(cat) || added.save.includes(cat) ? 'save' : 'out');
 export const only = (list, kind) => list.filter(e => kindOf(e.items[0].cat) === kind);
 export const sum = list => list.reduce((s, e) => s + e.total, 0);
@@ -58,14 +60,13 @@ export function nextDay(a, from) {
 export const VALUED = ['부동산', '주식', '코인'];
 export const worth = (a, linked = 0) => (VALUED.includes(a.type) ? a.value || a.buy + linked : a.value + linked);
 
-// 예금·적금의 만기 예상 수령액. 단리로 계산해 이자에서 세금 15.4%를 뺀다. 예금은 지금 잔액, 적금은 매달 넣는 돈(monthly) 기준. 계산할 값이 모자라면 0
+// 적금의 만기 예상 수령액. 매달 넣는 돈(monthly)을 단리로 계산해 이자에서 세금 15.4%를 뺀다. 계산할 값이 모자라면 0
 // shortcut: 비과세·우대금리·정부 지원금·복리는 반영하지 않음, 그런 상품의 금액이 필요해지면 칸을 추가
-export function payout(a, balance) {
+export function payout(a) {
   if (!a.rate || !a.date || !a.end || a.end <= a.date) return 0;
   const [y, m, d] = a.date.split('-').map(Number), [y2, m2, d2] = a.end.split('-').map(Number);
-  const months = (y2 - y) * 12 + m2 - m + (d2 - d) / 30, n = Math.round(months), monthly = a.monthly || 0;
-  const [paid, held] = a.type === '적금' ? [monthly * n, monthly * n * (n + 1) / 2] : [balance, balance * months];   // held: 원금 × 맡긴 달 수
-  return Math.round(paid + held * a.rate / 1200 * .846);
+  const n = Math.round((y2 - y) * 12 + m2 - m + (d2 - d) / 30), monthly = a.monthly || 0;
+  return Math.round(monthly * n + monthly * n * (n + 1) / 2 * a.rate / 1200 * .846);
 }
 
 // 분류별 합계, 큰 순서
@@ -80,7 +81,7 @@ export function csv(list) {
   const cell = v => (typeof v === 'number' ? v : `"${(/^[=+\-@\t\r]/.test(v) ? "'" + v : v).replace(/"/g, '""')}"`);
   const out = [['날짜', '구분', '상호', '품목', '분류', '수량', '금액', '메모']];
   for (const e of [...list].sort((a, b) => a.date.localeCompare(b.date)))
-    for (const i of e.items) out.push([e.date, { in: '수입', save: '저축', out: '지출' }[kindOf(i.cat)], e.store, i.name, i.cat, i.qty || 1, i.amount, e.memo]);
+    for (const i of e.items) out.push([e.date, { in: '수입', save: '저축', out: '지출' }[kindOf(i.cat)], e.store, i.name, labelOf(i.cat), i.qty || 1, i.amount, e.memo]);
   return '\ufeff' + out.map(r => r.map(cell).join(',')).join('\r\n');
 }
 
