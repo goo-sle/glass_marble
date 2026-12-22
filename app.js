@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=45';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=46';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -149,6 +149,13 @@ function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
 function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
 // 열린 창(dialog)보다 앞에 보이려면 popover를 매번 다시 띄워야 한다
+// 봇(notion-bot/main.py). index.html의 connect-src와 같은 주소여야 한다
+const BOT = 'https://notion-account-bot-4ahxjopqpq-an.a.run.app';
+// 공동 내역이나 예산을 바꾼 뒤 봇에게 예산을 확인하게 한다(고른 %를 넘었으면 봇이 두 사람에게 알림). 로그인 토큰만 보내고, 실패하면 아침 9시 확인이 대신한다
+async function checkBudget() {
+  if (mine) return;
+  try { await fetch(`${BOT}/budget`, { method: 'POST', mode: 'no-cors', keepalive: true, body: await auth.currentUser.getIdToken() }); } catch { /* 저장은 이미 끝났다 */ }
+}
 // undo를 주면 '되돌리기' 버튼이 붙고 조금 더 오래 떠 있다
 function toast(msg, undo) {
   const box = $('saved');
@@ -166,7 +173,7 @@ async function wipe(target) {
 function toastWiped(target, kept, more) {
   const undo = async () => {
     toast('되돌리는 중');
-    try { await put(target, { ...kept, ...more?.() }); half = null; toast('되돌렸습니다.'); LOAD[cur]?.(); } catch (err) { toast(`되돌리지 못했어요. (${why(err)})`, undo); }
+    try { await put(target, { ...kept, ...more?.() }); half = null; toast('되돌렸습니다.'); if (more) checkBudget(); LOAD[cur]?.(); } catch (err) { toast(`되돌리지 못했어요. (${why(err)})`, undo); }
   };
   toast('삭제했습니다.', kept && undo);
 }
@@ -362,7 +369,7 @@ $('pickForm').onsubmit = e => submit(e, async () => {
     }
     return batch.commit();
   });
-  half = null; known = {}; endPick();   // 상품의 분류도 바뀌었으므로 기억을 다시 읽게 한다
+  half = null; known = {}; endPick(); checkBudget();   // 상품의 분류도 바뀌었으므로 기억을 다시 읽게 한다
 }, '분류를 바꿨습니다.');
 const spent = n => (n ? fmt(n) : '');   // 날짜 옆 합계는 지출만
 function groups(list, year, rowsOf = e => [entry(e)], total = e => e.total) {
@@ -803,7 +810,7 @@ $('remove').onclick = async () => {
 };
 
 function done(date, msg) {
-  Scan.reset(); editing = null; saving(false); half = null;
+  Scan.reset(); editing = null; saving(false); half = null; checkBudget();
   if (['home', 'calendar'].includes(from) && month !== date.slice(0, 7)) { month = date.slice(0, 7); expenses = null; picked = ''; homeScroll = 0; }
   if (from === 'calendar') picked = date;
   if (msg) toast(msg); show(from); LOAD[from]();
@@ -1047,7 +1054,7 @@ $('theme').onchange = $('size').onchange = () => { localStorage.theme = chosen('
 night.onchange = dress; dress();
 // 지금 목록에 없는(뺀) 분류의 설정은 그대로 둔다
 const budgetSkip = () => { const boxes = [...$('budgetCats').querySelectorAll('input')]; return [...skip.filter(c => !boxes.some(b => b.value === c)), ...boxes.filter(b => !b.checked).map(b => b.value)]; };
-$('budgetForm').onsubmit = e => submit(e, () => put(ref('shared', 'budget'), { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
+$('budgetForm').onsubmit = e => submit(e, async () => { await put(ref('shared', 'budget'), { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }); checkBudget(); }, '예산을 저장했습니다.');
 
 // 휴대폰은 공유 창(파일에 저장·메일 등), PC는 바로 내려받기
 async function give(file) {
@@ -1085,7 +1092,7 @@ $('logout').onclick = async () => {
 
 // ---------- 토스 결제 연결 ----------
 // 웹앱은 단축어를 대신 만들 수 없다(파일은 iCloud에 로그인한 애플 기기만 서명할 수 있음). 넣을 값을 복사해 주고 새 단축어 화면을 연다
-const PAY_URL = 'https://notion-account-bot-4ahxjopqpq-an.a.run.app/pay';
+const PAY_URL = `${BOT}/pay`;
 let payKey = '';
 const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); say('payError', ''); toast(`${what} 복사했습니다.`); } catch { toast('복사하지 못했어요. 다시 눌러 주세요.'); } };
 $('payRow').onclick = async () => {
@@ -1110,12 +1117,14 @@ async function pushOff(s) {
   await limit(() => writeBatch(db).delete(ref).commit());
 }
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
-const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산 80%·100% 넘을 때'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
+const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산을 많이 썼을 때'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
 const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
-async function pushSave(s, kinds) {
+// 예산 알림을 받을 퍼센트. 봇의 기본값·firestore.rules의 목록과 같아야 한다
+const LEVELS = [50, 60, 70, 80, 90, 100], pushLevels = () => (localStorage.pushLevels || '80,100').split(',').map(Number);
+async function pushSave(s, kinds, levels = pushLevels()) {
   const { endpoint, keys } = s.toJSON();
-  await put(await pushRef(s), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds });
-  localStorage.pushKinds = kinds.join();
+  await put(await pushRef(s), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds, levels });
+  localStorage.pushKinds = kinds.join(); localStorage.pushLevels = levels.join();
 }
 async function pushOn() {
   if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 가계부에서 켜 주세요.' };
@@ -1128,12 +1137,15 @@ async function drawPush() {
   const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
   $('pushRow').checked = on; say('pushNow', on ? '켜짐' : '꺼짐');
   $('pushKinds').replaceChildren(...PUSH_KINDS.map(([k, name]) => el('label', { className: 'switch' }, el('span', { textContent: name }), el('input', { className: 'toggle', type: 'checkbox', role: 'switch', value: k, checked: pushKinds().includes(k), disabled: !on }))));
+  $('pushLevelBox').hidden = !on || !pushKinds().includes('budget');
+  $('pushLevels').replaceChildren(...LEVELS.map(n => chip({ type: 'checkbox', value: n, checked: pushLevels().includes(n) }, `${n}%`, 'var(--main)')));
 }
-$('pushKinds').onchange = async e => {
-  const boxes = [...$('pushKinds').querySelectorAll('input')], kinds = boxes.filter(b => b.checked).map(b => b.value);
+$('pushKinds').onchange = $('pushLevels').onchange = async e => {
+  const boxes = [...$('pushBox').querySelectorAll('#pushKinds input, #pushLevels input')], on = id => [...$(id).querySelectorAll(':checked')].map(b => b.value), kinds = on('pushKinds'), levels = on('pushLevels').map(Number);
+  if (!levels.length) { e.target.checked = true; return toast('하나 이상 골라 주세요. 받지 않으려면 위에서 꺼 주세요.'); }
   for (const b of boxes) b.disabled = true;
   say('pushError', '');
-  try { await pushSave(await pushSub(), kinds); toast('저장했습니다.'); } catch (err) { e.target.checked = !e.target.checked; say('pushError', `저장하지 못했어요. 다시 해 주세요. (${why(err)})`); }
+  try { await pushSave(await pushSub(), kinds, levels); $('pushLevelBox').hidden = !kinds.includes('budget'); toast('저장했습니다.'); } catch (err) { e.target.checked = !e.target.checked; say('pushError', `저장하지 못했어요. 다시 해 주세요. (${why(err)})`); }
   for (const b of boxes) b.disabled = false;
 };
 $('pushRow').onchange = async () => {

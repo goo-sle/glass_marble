@@ -354,6 +354,11 @@ summary .toggle { margin: 0 14px 0 auto; }
 .four button:nth-child(n+3) { border-top: 1px solid var(--line); }
 .four .ico { margin-bottom: 6px; color: var(--sub); }
 .menu h3 { margin: 14px 0 8px; font-size: 15px; font-weight: 600; }
+#pushLevelBox { margin: 6px 0 18px; }
+#pushLevelBox h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
+#pushLevels { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+#pushLevels span { justify-content: center; padding: 9px 0; }
+#pushLevels span::before { display: none; }
 #theme span, #size span { padding: 0 6px; }
 #addAsset { width: 100%; }
 .lineTop { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
