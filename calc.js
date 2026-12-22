@@ -4,7 +4,7 @@ const z = n => String(n).padStart(2, '0');
 export const CATS_IN = ['고정수입', '부수입', '받은 경조사'], CATS_SAVE = ['예적금', '연금저축', '주식코인', '청약', '현금이체'];
 // 앱에서 추가한 분류(out·in·save)와 뺀 분류(hide). 뺀 것도 이미 적은 기록의 구분을 알아야 하므로 앞의 목록에는 남아 있다
 export const added = {};
-export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {} }, c);
+export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {}, look: {} }, c);
 setCats();
 // 이름을 고친 분류는 names에 { 저장된 이름: 화면 이름 }으로만 둔다 → 이미 적은 기록과 기본값(통계·계좌 연결)을 고치지 않아도 모두 새 이름으로 보인다
 export const labelOf = cat => added.names[cat] || cat;

@@ -62,6 +62,8 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 .chips span::before { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--c); }
 .chips :checked + span { border-color: var(--c); background: var(--c); color: #fff; }
 .chips :checked + span::before { background: #fff; }
+.chips .light :checked + span { color: var(--ink); }
+.chips .light :checked + span::before { background: var(--ink); }
 
 /* 머리글 · 하단 메뉴 · 알림 */
 #appbar, .hero { background: var(--main); color: #fff; box-shadow: 0 0 0 100vmax var(--main); clip-path: inset(0 -100vmax); }
@@ -91,6 +93,15 @@ dialog[open] { animation: up .22s cubic-bezier(.2, .8, .2, 1); }
 dialog::backdrop { background: rgb(10 14 25 / .45); animation: fade .2s; }
 @keyframes up { from { transform: translateY(100%); } }
 dialog h2 { margin-bottom: 8px; font-size: 19px; }
+.sheetTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
+.sheetTop h2 { margin: 0; }
+.icons { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; justify-content: start; gap: 8px; margin: 0 -20px 12px; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; }
+.icons label { position: relative; cursor: pointer; }
+.icons :checked + .cico { background: var(--main); color: #fff; }
+/* 색 고르기 칸은 브라우저마다 모양이 달라 투명하게 덮고, 동그라미는 직접 그린다 */
+.dot { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--c); }
+.dot:focus-within:has(:focus-visible) { outline: 3px solid #8ea2ff; outline-offset: 2px; }
+.dot input { width: 44px; height: 44px; min-height: 0; margin: -6px; padding: 0; opacity: 0; cursor: pointer; }
 dialog .two { margin-top: 18px; }
 .two:has(#askAlt:not([hidden])) { grid-template-columns: repeat(3, 1fr); }
 dialog .text { margin-top: 8px; }
@@ -250,7 +261,8 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #cal > :nth-child(7n+1) { color: var(--warn); }
 /* 분류 색은 이름 앞의 작은 점으로만 */
 #cal small { overflow: hidden; padding: 0 0 0 8px; background: radial-gradient(circle at 3px 50%, var(--c, var(--main)) 2.5px, transparent 3px); color: #454b5c; font-size: 11px; font-weight: 600; line-height: 17px; letter-spacing: -.6px; text-align: left; white-space: nowrap; }
-#cal .day { padding-left: 3px; border-radius: 5px; background: #ffc93c; color: var(--ink); }
+#cal .day { padding-left: 3px; border-radius: 5px; background: var(--c); color: #fff; }
+#cal .light { color: var(--ink); }
 #cal .rest, #cal .total, #cal .hol { padding-left: 0; }
 #cal .rest, #cal .total { background: none; color: var(--sub); line-height: 14px; }
 #cal .total { margin-top: auto; padding: 0 1px; color: var(--ink); text-align: right; }
@@ -453,6 +465,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #giftList:not(:empty) { margin-top: 14px; padding: 8px 20px; border-radius: 24px; background: #fff; }
   dialog { max-width: 480px; margin: auto; padding: 26px; border-radius: 24px; }
   dialog[open] { animation-name: fade; }
+  .icons { grid-auto-flow: row; grid-template: none / repeat(9, 40px); justify-content: space-between; margin: 0 0 12px; padding: 4px 0; }
 }
 
 /* 넓은 모니터: 목록이 길게 늘어지지 않게 단을 나눈다 */

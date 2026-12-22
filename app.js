@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=40';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=41';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -25,7 +25,12 @@ const ICON = {
 const RECEIPT = ['M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', '#5a6378'];
 // 앱에서 추가한 분류의 모양. 수입·저축은 구분마다 한 색, 지출은 추가한 순서대로 색을 돌려 쓴다
 const TAG = 'M4 4h8l8 8-8 8-8-8zM8 8v0', TAG_COLORS = ['#9c4221', '#1f6f6a', '#7b3fa0', '#4a6b1f', '#345a8a', '#a03050'];
-const lookOf = cat => ICON[cat] || (Object.values(added).flat().includes(cat) ? [TAG, { in: '#0b7d52', save: '#6a4be0' }[kindOf(cat)] || TAG_COLORS[added.out.indexOf(cat) % TAG_COLORS.length]] : RECEIPT);
+// 아이콘 고르기에 나오는 모양. 이름이 그대로 저장되므로 바꾸거나 지우지 말 것
+const GLYPH = { ...Object.fromEntries(Object.entries(ICON).map(([k, [d]]) => [k, d])), 태그: TAG, 영수증: RECEIPT[0], 케이크: 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0', 하트: 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z', 달력: 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4', 반복: 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5',
+  커피: 'M5 8h12v7a5 5 0 0 1-5 5h-2a5 5 0 0 1-5-5zM17 10h2a2 2 0 0 1 0 5h-2M9 3v2M13 3v2', 발바닥: 'M12 12c-3 0-6 3-6 6 0 3 3 2 6 2s6 1 6-2c0-3-3-6-6-6M5 10v1M9 5v2M15 5v2M19 10v1', 옷: 'M8 4L3 8l2 4 2-1v9h10v-9l2 1 2-4-5-4c-1 3-7 3-8 0z',
+  책: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', 운동: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', 음악: 'M9 18V5l10-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3M19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3', 별: 'M12 3l3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1z', 얼굴: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 10v0M15 10v0M8 14c2 3 6 3 8 0' };
+const lookOf = cat => { const [d, c] = baseLook(cat), l = added.look[cat] || {}; return [GLYPH[l.icon] || d, l.color || c]; };   // 직접 고른 것이 먼저
+const baseLook = cat => ICON[cat] || (Object.values(added).flat().includes(cat) ? [TAG, { in: '#0b7d52', save: '#6a4be0' }[kindOf(cat)] || TAG_COLORS[added.out.indexOf(cat) % TAG_COLORS.length]] : RECEIPT);
 const CATS = { out: Object.keys(ICON).filter(c => kindOf(c) === 'out'), in: CATS_IN, save: CATS_SAVE };
 const KINDS = { out: '지출', in: '수입', save: '저축' };
 // 고를 수 있는 분류. keep은 뺀 분류라도 이미 쓰고 있어 보여 줄 것
@@ -57,6 +62,8 @@ const options = (sel, list) => sel.replaceChildren(...list.map(([value, text]) =
 const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
 const tint = (e, color) => { e.style.setProperty('--c', color); return e; };
 const colorOf = cat => lookOf(cat)[1];
+// 고른 색이 밝으면 그 위의 흰 글자가 안 보이므로 검은 글자로 바꾼다
+const isLight = (c = '') => { const n = parseInt(c.slice(1), 16); return (n >> 16) * .299 + (n >> 8 & 255) * .587 + (n & 255) * .114 > 150; };
 const bead = ([d, color]) => tint(el('span', { className: 'cico', ariaHidden: 'true' }, svg('svg', { viewBox: '0 0 24 24', class: 'ico' }, svg('path', { d }))), color);
 const icon = cat => bead(lookOf(cat));
 const skeleton = n => Array.from({ length: n }, () => el('div', { className: 'card skeleton', ariaHidden: 'true' }));
@@ -345,19 +352,28 @@ const isBirth = a => /생일|생신/.test(a.name);
 // 등록한 날의 양력과 음력. 매달은 날짜(일)만 쓰므로 뺀다
 const bothDates = a => (a.repeat === 'month' ? [] : [['양력', a.lunar ? toSolar(a.date) : a.date], ['음력', a.lunar ? a.date : toLunar(a.date)]].map(([k, d]) => `${k} ${d.split('-').map(Number).join('.')}`));
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
-const dayIcon = a => [isBirth(a) ? 'M4 20h16v-8H4zM4 16h16M12 12V8M12 5v0' : a.repeat === 'month' ? 'M4 11a8 8 0 0 1 14-4l2 2M20 4v5h-5M20 13a8 8 0 0 1-14 4l-2-2M4 20v-5h5' : a.repeat === 'once' ? 'M4 6h16v14H4zM4 10h16M8 3v4M16 3v4' : 'M12 20C5 15 3 12 3 9a4.5 4.5 0 0 1 9-1 4.5 4.5 0 0 1 9 1c0 3-2 6-9 11z',
-  /생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b'];
+const dayIcon = a => [GLYPH[a.icon] || GLYPH[isBirth(a) ? '케이크' : { month: '반복', once: '달력' }[a.repeat] || '하트'],
+  a.color || (/생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b')];
 const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) : dayName(a.date, true) }), el('small', {}, ...whole(bothDates(a).join(' · ')))), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
+// 아이콘·색 고르기(분류 cat, 기념일 day 공용). look에는 직접 고른 것만 담고, 안 고른 것은 이름·반복·순서에 따라 정해진다
+const look = { day: {}, cat: {} };
+for (const k of Object.keys(look)) {
+  $(k + 'Icons').replaceChildren(...Object.entries(GLYPH).map(([n, d]) => el('label', {}, el('input', { type: 'radio', name: k + 'Icon', value: n, ariaLabel: `${n} 모양` }), bead([d, '']))));
+  $(k + 'Icons').oninput = e => { look[k].icon = e.target.value; };
+  $(k + 'Color').oninput = e => { look[k].color = e.target.value; tint($(k + 'Sheet'), e.target.value); };
+}
+function showLook(k, [d, color]) { setRadio(k + 'Icon', Object.keys(GLYPH).find(n => GLYPH[n] === d)); $(k + 'Color').value = color; tint($(k + 'Sheet'), color); }
+const toIcon = k => $(k + 'Icons').querySelector(':checked')?.parentElement.scrollIntoView({ block: 'nearest', inline: 'center' });
 let dayId;   // 고치고 있는 기념일의 id
 function openDay(a) {
   dayId = a?.id || doc(col('days')).id;
   say('dayTitle', a ? '기념일 고치기' : '기념일 추가'); $('dayRemove').hidden = !a;
   const base = a?.date || onDay() || today();
-  $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
+  look.day = { ...(a?.icon && { icon: a.icon }), ...(a?.color && { color: a.color }) }; $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
   setYmd('day', a?.lunar ? toSolar(base) : base); setYmd('lun', a?.lunar ? base : toLunar(base));
-  drawDay(); sheet('daySheet');
+  drawDay(); sheet('daySheet'); toIcon('day');
 }
 options($('dayRepeat'), ['year', 'month', '100', 'once'].map(k => [k, REPEAT[k]])); $('dayRepeat').value = 'year';
 // 날짜 칸은 양력(day)과 음력(lun) 두 벌
@@ -370,7 +386,7 @@ function fillDays(k, day) {
   options($(k + 'D'), Array.from({ length: last }, (_, i) => [i + 1, `${i + 1}일`])); $(k + 'D').value = Math.min(day, last);
 }
 function setYmd(k, d) { $(k + 'Y').value = d.slice(0, 4); $(k + 'M').value = +d.slice(5, 7); fillDays(k, +d.slice(8)); }
-const dayData = () => { const lunar = $('dayRepeat').value === 'year' && $('dayLunar').checked; return { name: $('dayName').value.trim(), date: ymd(lunar ? 'lun' : 'day'), repeat: $('dayRepeat').value, lunar }; };
+const dayData = () => { const lunar = $('dayRepeat').value === 'year' && $('dayLunar').checked; return { name: $('dayName').value.trim(), date: ymd(lunar ? 'lun' : 'day'), repeat: $('dayRepeat').value, lunar, ...look.day }; };
 // 한쪽 날짜를 적으면 다른 쪽도 같은 날로 채우고, 캘린더에 나올 다음 날짜를 바로 보여 준다. 음력으로 지내는 것은 매년만
 function drawDay(e) {
   const k = e?.target.id.match(/^(day|lun)[YMD]$/)?.[1];
@@ -379,7 +395,7 @@ function drawDay(e) {
     if ($(k + 'Y').checkValidity()) k === 'day' ? setYmd('lun', toLunar(ymd('day'))) : setYmd('day', toSolar(ymd('lun')));
   }
   const d = dayData(), next = $('dayY').checkValidity() && $('lunY').checkValidity() && nextDay(d, today());
-  $('lunarRow').hidden = d.repeat !== 'year';
+  $('lunarRow').hidden = d.repeat !== 'year'; showLook('day', dayIcon(d));
   say('dayNext', next ? `다음 날짜: ${dayName(next.date, true)}${nth(d, next.n)}` : '');
 }
 $('dayForm').oninput = drawDay;
@@ -430,9 +446,9 @@ function drawCalendar() {
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
       const d = dueDate(month, i + 1), marks = special(d), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
-      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name]), ...list.map(e => [kindOf(e.items[0].cat), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])])];
+      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name, '', dayIcon(a)[1]]), ...list.map(e => [kindOf(e.items[0].cat), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])])];
       return el('button', { className: `${d === today() ? 'today' : ''} ${marks.some(x => x.off) ? 'off' : ''}`, ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${marks.map(x => x.name + ' ').join('')}${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
-        el('b', { textContent: i + 1 }), ...marks.map(x => el('small', { className: x.off ? 'hol off' : 'hol', textContent: x.name })), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
+        el('b', { textContent: i + 1 }), ...marks.map(x => el('small', { className: x.off ? 'hol off' : 'hol', textContent: x.name })), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k === 'day' && isLight(color) ? 'day light' : k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
     }));
   const count = d => [['기념일', days.filter(a => isOn(a, d))], ['내역', expenses.filter(e => e.date === d)]].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}건`), said = d => [...special(d).map(x => x.name), ...count(d)].join(' · ');
   $('calToday').hidden = !today().startsWith(month); say('calToday', `오늘 ${said(today()) || '기념일·내역 없음'}`);
@@ -531,7 +547,7 @@ function drawSearch() {
 $('q').oninput = async () => { if (cur === 'search') drawSearch(); else if ($('q').value.trim() && !await go('search')) $('q').value = ''; };
 
 // ---------- 지출 적기 ----------
-const radio = (name, value, text, color) => tint(el('label', {}, el('input', { type: 'radio', name, value }), el('span', { textContent: text })), color || '');
+const radio = (name, value, text, color) => tint(el('label', { className: isLight(color) ? 'light' : '' }, el('input', { type: 'radio', name, value }), el('span', { textContent: text })), color || '');
 const catNow = () => document.querySelector('[name=cat]:checked')?.value || '';
 const setRadio = (name, value) => { for (const r of document.querySelectorAll(`[name=${name}]`)) r.checked = r.value === value; };
 const rows = () => [...$('items').children];
@@ -592,24 +608,26 @@ async function saveCats(edit) {
 let renaming = '';   // 이름을 고치고 있는 분류. 비어 있으면 새 분류 추가
 function openCat(cat = '') {
   renaming = cat;
-  say('catTitle', cat ? `'${labelOf(cat)}' 이름 수정` : `${KINDS[kind]} 분류 추가`); say('catOk', cat ? '저장' : '추가'); $('catName').value = cat && labelOf(cat); sheet('catSheet');
+  say('catTitle', cat ? `'${labelOf(cat)}' 수정` : `${KINDS[kind]} 분류 추가`); say('catOk', cat ? '저장' : '추가'); $('catName').value = cat && labelOf(cat);
+  look.cat = { ...added.look[cat] }; showLook('cat', cat ? lookOf(cat) : [TAG, { in: '#0b7d52', save: '#6a4be0' }[kind] || TAG_COLORS[added.out.length % TAG_COLORS.length]]); sheet('catSheet'); toIcon('cat');
 }
 $('catAdd').onclick = () => openCat();
 $('catForm').onsubmit = e => submit(e, async () => {
   const name = $('catName').value.trim();
   let cat = renaming;
+  const looks = () => (Object.keys(look.cat).length ? { look: { ...added.look, [cat]: look.cat } } : {});
   await saveCats(() => {
     const known = Object.keys(KINDS).flatMap(k => [...CATS[k], ...added[k]]), same = known.find(c => c !== cat && labelOf(c) === name), no = say => { throw Object.assign(new Error(), { say }); };
     if (cat) {
       if (same) no('이미 쓰는 이름이에요. 다른 이름으로 적어 주세요.');
       const names = { ...added.names, [cat]: name };
       if (name === cat) delete names[cat];
-      return { ...added, names };
+      return { ...added, names, ...looks() };
     }
     if (same && (kindOf(same) !== kind || !added.hide.includes(same))) no(`${KINDS[kindOf(same)]} 분류에서 쓰는 이름이에요. 다른 이름으로 적어 주세요.`);
     if (!same && known.includes(name)) no(`'${labelOf(name)}'(으)로 이름을 고친 분류예요. 다른 이름으로 적어 주세요.`);
     cat = same || name;
-    return { ...added, hide: added.hide.filter(c => c !== cat), ...(!same && { [kind]: [...added[kind], name] }) };
+    return { ...added, hide: added.hide.filter(c => c !== cat), ...(!same && { [kind]: [...added[kind], name] }), ...looks() };
   });
   if (renaming) return setCat(catNow());
   setCat(cat); $('cat').onchange();
@@ -617,7 +635,7 @@ $('catForm').onsubmit = e => submit(e, async () => {
 $('catDel').onclick = async () => {
   const cat = catNow(), e = editing;
   if (!cat) return say('catNote', '수정하거나 뺄 분류를 먼저 골라 주세요.');
-  const what = await ask(`'${labelOf(cat)}' 분류`, '이름을 수정하면 이미 적은 내역도 새 이름으로 바뀝니다. 빼면 목록에서만 사라지고 이미 적은 내역은 그대로 남습니다.', '빼기', true, '수정');
+  const what = await ask(`'${labelOf(cat)}' 분류`, '이름·아이콘·색을 수정하면 이미 적은 내역에도 적용됩니다. 빼면 목록에서만 사라지고 이미 적은 내역은 그대로 남습니다.', '빼기', true, '수정');
   if (!what) return;
   if (what === 'alt') return openCat(cat);
   if (!catsOf(kind).some(c => c !== cat)) return say('catNote', '분류는 하나 이상 있어야 해요.');
@@ -928,7 +946,7 @@ async function submit(e, job, msg) {
 const put = (to, data) => limit(() => writeBatch(db).set(to, data).commit());
 
 const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() : '';
-  $('budgetCats').replaceChildren(...catsOf('out').map(c => tint(el('label', {}, el('input', { type: 'checkbox', value: c, checked: !skip.includes(c) }), el('span', { textContent: labelOf(c) })), colorOf(c))));
+  $('budgetCats').replaceChildren(...catsOf('out').map(c => tint(el('label', { className: isLight(colorOf(c)) ? 'light' : '' }, el('input', { type: 'checkbox', value: c, checked: !skip.includes(c) }), el('span', { textContent: labelOf(c) })), colorOf(c))));
   sheet('budgetSheet');
 };
 $('budgetRow').onclick = $('setBudget').onclick = openBudget;
