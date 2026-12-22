@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=34';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=35';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -77,10 +77,11 @@ async function limit(job, ms = 10000, tries = 2) {
 }
 
 // ---------- 화면 틀 ----------
-const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '리포트', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
+const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
 const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
-const SIDE = { assets: ['sideAssets', 'goAssets', 'openAssets'], gift: ['sideGift', 'goGift'], report: ['sideReport', 'goReport'] };   // 하단 탭이 없는 화면 → 여는 버튼들
+const SIDE = { assets: ['sideAssets', 'goAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들
+const tabOf = id => (id === 'report' ? 'stats' : id);   // 리포트는 통계 안의 탭
 let back = 'home';   // 그 화면을 닫으면 돌아갈 곳
 let homeScroll = 0, toastTimer;
 
@@ -89,15 +90,15 @@ window.show = id => {
   endPick();
   if (cur === 'home') homeScroll = scrollY;
   const toHome = id === 'home' && cur !== 'home', out = ['boot', 'login'].includes(id);
-  cur = document.body.dataset.page = id;
+  cur = document.body.dataset.page = id; const tab = tabOf(id);
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets', 'gift', 'report']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(id);
+  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
   if (TITLE[id]) say('title', TITLE[id]);
   for (const [page, [b]] of Object.entries(SIDE)) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
-  for (const [page, tab] of Object.entries(TAB)) $(tab).ariaCurrent = page === (TAB[id] ? id : SIDE[id] ? back : from) ? 'page' : null;
+  for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : SIDE[id] ? back : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
   if (id !== 'home' && !['boot', 'login'].includes(id) && !history.state?.inside) history.pushState({ inside: true }, '');
   scrollTo(0, toHome ? homeScroll : 0);
@@ -109,15 +110,16 @@ async function go(id) {
   return true;
 }
 for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = async () => { if (await go(b.dataset.go)) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };
 $('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
-for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[cur]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
+for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[tabOf(cur)]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
 addEventListener('popstate', async () => {
   const sheet = document.querySelector('dialog[open]');
   if (sheet) sheet.close();
   else if (picks) endPick();
   else if (cur === 'form') { if (await go(from)) return; }
   else if (SIDE[cur]) return go(back);
-  else if (TAB[cur] && cur !== 'home') return go('home');
+  else if (TAB[tabOf(cur)] && cur !== 'home') return go('home');
   if ((cur !== 'home' || picks) && cur !== 'login') history.pushState({ inside: true }, '');
 });
 
@@ -904,7 +906,7 @@ $('bookLogout').onclick = () => { $('bookMenu').hidePopover(); $('logout').click
 
 // ---------- 설정 ----------
 function drawSettings() {
-  $('payRow').hidden = !SHORTCUT || NAMES[ME] !== 'goosle';   // 봇이 지금은 goosle의 결제만 받는다
+  $('payRow').hidden = NAMES[ME] !== 'goosle';   // 봇이 지금은 goosle의 결제만 받는다
   say('budgetNow', budget ? fmt(budget) : '안 정함'); say('dayCount', days.length ? `${days.length}개` : '');
   $('dayList').replaceChildren(...days.map(a => [a, nextDay(a, today())]).sort((x, y) => (x[1]?.date || '9').localeCompare(y[1]?.date || '9')).map(([a, n]) => dayEntry(a, n, n ? REPEAT[a.repeat] : '지남')));
 }
@@ -927,21 +929,21 @@ $('budgetRow').onclick = $('setBudget').onclick = openBudget;
 const budgetSkip = () => { const boxes = [...$('budgetCats').querySelectorAll('input')]; return [...skip.filter(c => !boxes.some(b => b.value === c)), ...boxes.filter(b => !b.checked).map(b => b.value)]; };
 $('budgetForm').onsubmit = e => submit(e, () => put(ref('shared', 'budget'), { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
 
+// 휴대폰은 공유 창(파일에 저장·메일 등), PC는 바로 내려받기
+async function give(file) {
+  if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
+    try { return await navigator.share({ files: [file] }); } catch (err) { if (err.name === 'AbortError') return; }
+  }
+  const url = URL.createObjectURL(file);
+  el('a', { href: url, download: file.name }).click();
+  setTimeout(() => URL.revokeObjectURL(url), 60000);
+}
 $('export').onclick = async () => {
   const b = $('export');
   b.disabled = true; say('settingsError', '');
   try {
     const file = new File([csv(await loadAll())], `가계부_${today()}.csv`, { type: 'text/csv' });
-    let shared = false;
-    // 휴대폰은 공유 창(파일에 저장·메일 등), PC는 바로 내려받기
-    if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file] }); shared = true; } catch (err) { shared = err.name === 'AbortError'; }
-    }
-    if (!shared) {
-      const url = URL.createObjectURL(file);
-      el('a', { href: url, download: file.name }).click();
-      setTimeout(() => URL.revokeObjectURL(url), 60000);
-    }
+    await give(file);
   } catch (err) { say('settingsError', `파일을 만들지 못했어요. (${why(err)})`); }
   b.disabled = false;
 };
@@ -962,17 +964,21 @@ $('logout').onclick = async () => {
 };
 
 // ---------- 토스 결제 연결 ----------
-// 완성된 단축어의 iCloud 공유 링크. 공개되는 주소라 비밀 값은 단축어에 넣지 않고, 추가할 때 붙여넣는다. 비어 있으면 설정에 나오지 않는다
-const SHORTCUT = '';
-let payKey = '';
+// toss.shortcut은 누구나 받을 수 있는 파일이라 비밀 값이 없다. 값은 여기서 복사해 단축어를 추가할 때 붙여넣는다
+let payKey = '', payFile = null;
 $('payRow').onclick = async () => {
   sheet('paySheet'); $('payAdd').disabled = true; say('payError', '');
-  try { payKey = (await limit(() => getDoc(doc(db, 'personal', ME, 'shared', 'pay')))).data()?.key || ''; } catch (err) { return say('payError', loadFail(err)); }
+  try {
+    // 공유 창은 누른 직후에만 열리므로 미리 받아 둔다
+    const [d, r] = await limit(() => Promise.all([getDoc(doc(db, 'personal', ME, 'shared', 'pay')), fetch('toss.shortcut')]));
+    if (!r.ok) throw { code: r.status };
+    payKey = d.data()?.key || ''; payFile = new File([await r.blob()], '토스 결제.shortcut', { type: 'application/octet-stream' });
+  } catch (err) { return say('payError', loadFail(err)); }
   if (payKey) $('payAdd').disabled = false; else say('payError', '이 계정의 비밀 값이 아직 없어요.');
 };
 $('payAdd').onclick = async () => {
   try { await navigator.clipboard.writeText(payKey); } catch { return say('payError', '비밀 값을 복사하지 못했어요. 다시 눌러 주세요.'); }
-  location.href = SHORTCUT;
+  toast('비밀 값을 복사했습니다.'); await give(payFile);
 };
 
 // ---------- 알림 ----------

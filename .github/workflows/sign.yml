@@ -6,7 +6,7 @@ permissions:
   contents: write
 jobs:
   sign:
-    runs-on: macos-latest
+    runs-on: macos-15-intel   # 애플 칩 서버는 빈자리가 없어 취소될 때가 있다
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -19,4 +19,4 @@ jobs:
           test "$(head -c 4 toss.shortcut)" = AEA1
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
-          git add toss.shortcut && git commit -m "단축어 서명" && git push
+          git add toss.shortcut && git commit -m "단축어 서명" && git pull --rebase && git push
