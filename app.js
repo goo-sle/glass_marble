@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=46';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=47';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -9,8 +9,9 @@ if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사
 const fb = initializeApp({ projectId: 'uri-ledger-1f13d9', apiKey: 'AIzaSyB_ZHbL6JnS1YKexSnenOyPYbdfGqT1n-4', appId: '1:672181877975:web:a8befb53aad422d2b7c492' });
 const auth = initializeAuth(fb, { persistence: [indexedDBLocalPersistence, browserSessionPersistence] });
 const db = getFirestore(fb);
-// 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다
-const BOOKS = { us: ['우리집 가계부', '공동 · 2명'], me: ['내 가계부', '개인 · 나만 보기'] }, book = localStorage.book === 'me' ? 'me' : 'us', mine = book === 'me';
+// 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.
+// 개인은 지금 쓰지 않아 주석으로 꺼 두었다. 주석만 풀면 바꾸기 메뉴까지 함께 돌아온다(저장된 개인 내역은 그대로 있다)
+const BOOKS = { us: ['우리집 가계부', '공동 · 2명'], /* me: ['내 가계부', '개인 · 나만 보기'] */ }, book = localStorage.book in BOOKS ? localStorage.book : 'us', mine = book === 'me';
 const at = p => (mine ? ['personal', ME, ...p] : p), ref = (...p) => doc(db, ...at(p)), col = name => collection(db, ...at([name]));
 const NAMES = { icKXttirHJdlrKB44vOIH0m5VqB2: 'goosle', QvGB3fBVSmgsE7t0fRaO0LSnC1J2: 'yuri' };   // firestore.rules의 두 계정과 같아야 함
 const IDS = Object.keys(NAMES);
@@ -323,19 +324,20 @@ function entry(e) {
 
 // ---------- 여러 건 골라 분류 바꾸기 ----------
 let picks = null, held = false;   // 고른 내역(id → 내역, 고르는 중이 아니면 null), 방금 길게 눌러서 고른 것인지
-// 누르면 열리고, 길게 누르면(PC는 오른쪽 클릭) 고르기가 시작되는 내역 한 줄
+// 누르면 열리고, 길게 누르면 고르기가 시작되는 내역 한 줄. PC 화면(style.css의 1000px)에서는 고르기 없이 열기만 한다
+const wide = matchMedia('(min-width: 1000px)');
 function pickable(e, ...kids) {
   let timer, x, y;
   const b = el('button', { className: 'entry', onclick: () => {
     if (held) held = false;   // 길게 누른 손을 뗄 때의 클릭
     else if (!picks) openEntry(e);
     else if (picks.delete(e.id)) drawPicks(); else pick(e);
-  } }, el('span', { className: 'tick', ariaHidden: 'true', onclick: ev => { ev.stopPropagation(); if (picks?.delete(e.id)) drawPicks(); else pick(e); } }), ...kids);
+  } }, ...kids);
   b.dataset.id = e.id; if (picks) b.ariaPressed = String(picks.has(e.id));
-  b.onpointerdown = ev => { held = false; [x, y] = [ev.clientX, ev.clientY]; if (!ev.button) timer = setTimeout(() => { held = true; pick(e); }, 450); };
+  b.onpointerdown = ev => { held = false; [x, y] = [ev.clientX, ev.clientY]; if (!ev.button && !wide.matches) timer = setTimeout(() => { held = true; pick(e); }, 450); };
   b.onpointermove = ev => { if (Math.hypot(ev.clientX - x, ev.clientY - y) > 10) clearTimeout(timer); };
   b.onpointerup = b.onpointercancel = b.onpointerleave = () => clearTimeout(timer);
-  b.oncontextmenu = ev => { ev.preventDefault(); pick(e); };
+  b.oncontextmenu = ev => { if (wide.matches) return; ev.preventDefault(); pick(e); };
   return b;
 }
 const kindOfEntry = e => kindOf(e.items[0].cat);
@@ -350,6 +352,7 @@ function drawPicks() {
   for (const b of document.querySelectorAll('.entry[data-id]')) b.ariaPressed = picks && String(picks.has(b.dataset.id));
 }
 const endPick = () => { picks = null; drawPicks(); };
+wide.onchange = endPick;   // 고르는 중에 창을 넓히면 고르기를 끝낸다
 $('pickNo').onclick = endPick;
 $('pickCat').onclick = () => {
   const list = [...picks.values()], cats = [...new Set(list.flatMap(e => e.items.map(i => i.cat)))];
@@ -988,6 +991,7 @@ function drawReport(s) {
 
 // ---------- 가계부 바꾸기 ----------
 function drawBook() {
+  $('topBook').hidden = $('sideBook').disabled = Object.keys(BOOKS).length < 2;   // 하나뿐이면 바꿀 것이 없다
   for (const b of document.querySelectorAll('.bookName')) b.textContent = BOOKS[book][0];
   say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book; dress();
   $('bookList').replaceChildren(...Object.entries(BOOKS).map(([k, [name, sub]]) => el('button', { className: 'entry', ariaCurrent: k === book ? 'true' : null, onclick: () => changeBook(k) },

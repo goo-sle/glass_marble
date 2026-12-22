@@ -198,7 +198,7 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 [data-theme=dark] body { --hi: #93a7ff; --head: #1b2659; }
 [data-theme=dark] body[data-book=me] { --main: #525c9e; --deep: #12152a; --hi: #b3b9e6; --head: #262a47; }
 #topBook { display: flex; align-items: center; gap: 2px; width: auto; min-height: 36px; margin-right: auto; padding: 0 6px 0 12px; border-radius: 18px; background: var(--deep); color: #fff; font-size: 14px; }
-#appbar:has(#topBook) h1 { flex: 0 1 auto; white-space: nowrap; }
+#appbar:has(#topBook:not([hidden])) h1 { flex: 0 1 auto; white-space: nowrap; }
 .chev { width: 18px; height: 18px; }
 .mark { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: #2146e0; color: #fff; font-weight: 800; }
 .mark.me { background: #2b3160; }
@@ -377,7 +377,6 @@ summary .toggle { margin: 0 14px 0 auto; }
 #line:has(:focus-visible) { outline: 3px solid #8ea2ff; outline-offset: 2px; border-radius: 8px; }
 #lineMonths { display: flex; justify-content: space-between; margin-top: 8px; color: var(--sub); font-size: 13px; }
 #assetRow { margin-top: 14px; }
-#addDay { margin: 10px 0 6px; }
 
 /* 내역 적기 */
 #form .hero { padding-top: 4px; }
@@ -412,7 +411,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
 .chipset + .chipset { margin-top: 18px; }
 .chipset h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
-.side, .tick { display: none !important; }
+.side { display: none !important; }
 
 /* PC: 같은 화면을 넓게 배치. 왼쪽 메뉴, 두 칸, 가운데 창 */
 @media (min-width: 1000px) {
@@ -420,6 +419,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: var(--pc); }
   #nav { top: 0; right: auto; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border: 0; border-right: 1px solid var(--line); }
   #nav > #sideBook { min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
+  #sideBook:disabled { opacity: 1; cursor: default; } #sideBook:disabled .chev { display: none; }
   #sideBook .what strong { font-size: 14px; } #sideBook small { font-size: 12px; font-weight: 500; }
   #sideBook .mark { width: 34px; height: 34px; background: var(--main); }
   #sideBook .mark::before { content: "우"; } body[data-book=me] #sideBook .mark::before { content: "내"; }
@@ -436,8 +436,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #nav > #openSettings { order: 1; }
   #nav > button:hover { background: var(--field); }
   #nav > [aria-current] { background: var(--soft); }
-  #nav:has(~ #pickBar:not([hidden])) { visibility: visible; }
-  #pickBar { left: var(--side); min-height: 66px; }
   #appbar { max-width: none; padding: 14px 28px 6px; background: var(--pc); color: var(--ink); box-shadow: none; clip-path: none; }
   #logo, #openAssets, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
@@ -472,15 +470,20 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .savebar { margin: 0; background: linear-gradient(transparent, var(--pc) 14px); padding: 14px 0 24px; }
   .entry:not(.dday) { padding-left: 8px; padding-right: 8px; }
   .entry:not(.dday):hover { border-radius: 12px; background: var(--field); }
-  .tick { display: block !important; flex: none; width: 20px; height: 20px; border: 2px solid var(--edge); border-radius: 6px; }
-  [aria-pressed=true] > .tick { border-color: var(--main); background: var(--main); }
-  [aria-pressed=true] > .tick::after { content: ""; display: block; width: 5px; height: 10px; margin: 0 auto; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
-  .entry[aria-pressed=true] .cico { background: var(--card); }
-  .entry[aria-pressed=true] .cico .ico { display: block; }
-  .entry[aria-pressed=true] .cico::after { display: none; }
   :is(#assets, #gift, #report) .hero { margin-bottom: 18px; }
   :is(#assets, #gift) .hero { padding-top: 22px; }
   :is(#stats, #report) .hero { padding-top: 10px; }
+  /* 자산: 종류마다 카드 한 장, 금액은 이름 바로 아래(한 줄로 두면 화면 양 끝으로 벌어진다) */
+  #lineBox { margin-bottom: 18px; padding: 22px 24px; border-radius: 24px; background: var(--card); }
+  #assetList { columns: 3; column-gap: 18px; }
+  #assetList .days { break-inside: avoid; margin-bottom: 18px; padding: 18px 14px 10px; border-radius: 24px; background: var(--card); }
+  #assetList h3 { padding: 0 8px; }
+  #assetList h3 .won { color: var(--sub); font-size: 14px; font-weight: 600; }
+  #assetList .days:not(:has(.entry + .entry)) h3 .won { display: none; }   /* 하나뿐이면 바로 아래 금액과 같다 */
+  #assetList .entry { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 4px 12px; }
+  #assetList .cico { grid-row: 1 / span 2; }
+  #assetList .entry .won { grid-column: 2; justify-self: start; margin: 0; font-size: 18px; text-align: left; }
+  #addAsset { margin-top: 18px; background: var(--card); }
   .told .entry { pointer-events: none; }
   #reportCards { columns: 2; column-gap: 24px; }
   .told, .told + .told { break-inside: avoid; margin-bottom: 18px; padding: 22px 24px; border: 0; border-radius: 24px; background: var(--card); }
