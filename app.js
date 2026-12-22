@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=43';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=44';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -41,7 +41,7 @@ const MONTHLY = ['월세', '집대출', '공과금', '통신/구독', '보험비
 const BILLS = ['공과금', '집대출', '월세'], RENT = '월세';   // 월세는 절반씩 자동이체라 합계에만 넣고 절반에서는 뺀다(봇 정산도 같음)
 
 let ME, month = today().slice(0, 7);
-let assets = [], linked = null;               // 자산, 자산 id → 연결된 기록 합계(아직 못 불러왔으면 null)
+let assets = [], linked = null, flows = [];   // 자산, 자산 id → 연결된 기록 합계(아직 못 불러왔으면 null), 연결된 기록
 let days = [];                                // 기념일
 const SKIP = ['공과금'];   // 예산에 안 넣는 분류의 기본값
 let skip = SKIP;
@@ -464,7 +464,7 @@ function drawCalendar() {
   if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
   const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, sum(only(expenses, k))]);
-  say('calSum', sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · '));
+  $('calSum').replaceChildren(...whole(sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · ')));
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
       const d = dueDate(month, i + 1), marks = special(d), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
@@ -555,15 +555,15 @@ function drawSearch() {
   const q = $('q').value.trim().toLowerCase(), has = s => s.toLowerCase().includes(q);
   if (!q) { say('found', '지금까지 적은 모든 달에서 찾습니다.'); return $('results').replaceChildren(); }
   if (!all) { say('found', '불러오는 중'); return $('results').replaceChildren(...skeleton(2)); }
-  const items = e => e.items.filter(i => has(i.name) || has(labelOf(i.cat))), whole = e => has(e.store) || has(e.memo);
-  const list = recent(all.filter(e => whole(e) || items(e).length));
+  const items = e => e.items.filter(i => has(i.name) || has(labelOf(i.cat))), hit = e => has(e.store) || has(e.memo);
+  const list = recent(all.filter(e => hit(e) || items(e).length));
   // 상품으로 찾으면 그 상품만 한 줄씩, 상호·메모로 찾으면 지출 전체를 보여 주고 더한다
-  const part = e => (whole(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
+  const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
   // 여러 상품 중 하나만 보이는 줄은 고를 수 없다(고르면 안 보이는 상품의 분류까지 바뀐다)
   const line = e => i => (e.items.length > 1 ? (...kids) => el('button', { className: 'entry', onclick: () => { if (picks) toast('상품이 여러 개인 내역은 눌러서 열고 바꿔 주세요.'); else openEntry(e); } }, ...kids) : (...kids) => pickable(e, ...kids))(icon(i.cat),
     el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
-  say('found', list.length ? `${list.length}건 · ${sums.join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.');
-  $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (whole(e) ? [entry(e)] : items(e).map(line(e))), part));
+  $('found').replaceChildren(...whole(list.length ? `${list.length}건 · ${sums.join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.'));
+  $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (hit(e) ? [entry(e)] : items(e).map(line(e))), part));
 }
 // PC는 검색창이 늘 보이므로 적기 시작하면 결과 화면을 연다
 $('q').oninput = async () => { if (cur === 'search') drawSearch(); else if ($('q').value.trim() && !await go('search')) $('q').value = ''; };
@@ -656,15 +656,20 @@ $('catForm').onsubmit = e => submit(e, async () => {
   if (renaming) return setCat(catNow());
   setCat(cat); $('cat').onchange();
 }, '저장했습니다.');
-$('catDel').onclick = async () => {
-  const cat = catNow(), e = editing;
-  if (!cat) return say('catNote', '수정하거나 뺄 분류를 먼저 골라 주세요.');
+// 분류를 고치거나 뺀다. 뺐으면 true
+async function dropCat(cat) {
   const what = await ask(`'${labelOf(cat)}' 분류`, '이름·아이콘·색을 수정하면 이미 적은 내역에도 적용됩니다. 빼면 목록에서만 사라지고 이미 적은 내역은 그대로 남습니다.', '빼기', true, '수정');
   if (!what) return;
   if (what === 'alt') return openCat(cat);
-  if (!catsOf(kind).some(c => c !== cat)) return say('catNote', '분류는 하나 이상 있어야 해요.');
+  if (!catsOf(kind).some(c => c !== cat)) return toast('분류는 하나 이상 있어야 해요.');
   try { await saveCats(() => ({ ...added, hide: [...new Set([...added.hide, cat])] })); } catch (err) { return toast(`빼지 못했어요. (${why(err)})`); }
   toast('분류를 뺐습니다.');
+  return true;
+}
+$('catDel').onclick = async () => {
+  const cat = catNow(), e = editing;
+  if (!cat) return say('catNote', '수정하거나 뺄 분류를 먼저 골라 주세요.');
+  if (!await dropCat(cat)) return;
   if (editing !== e || catNow() !== cat) return;
   // 다른 분류로 몰래 바뀌어 저장되지 않게 비워 두고 다시 고르게 한다
   rows().forEach(li => { li.dataset.cat = ''; }); setCat(''); say('catNote', '분류를 다시 골라 주세요.');
@@ -807,7 +812,7 @@ async function loadAssets() {
   try {
     const [list] = await limit(() => Promise.all([getDocs(query(col('expenses'), where('asset', '>', ''))).then(read), loadShared()]));
     if (!auth.currentUser) return;
-    linked = {}; for (const e of list) linked[e.asset] = (linked[e.asset] || 0) + e.total;
+    flows = list; linked = {}; for (const e of list) linked[e.asset] = (linked[e.asset] || 0) + e.total;
     say('assetError', ''); drawAssets();
   } catch (err) { say('assetError', `자산을 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`); }
 }
@@ -816,19 +821,49 @@ const big = n => (n < 10000 ? fmt(n) : [n >= 1e8 && `${Math.floor(n / 1e8)}억`,
 // 아이폰은 5,000만·2021.01.01 중간에서 줄을 바꾸므로 숫자가 든 낱말은 묶는다
 const whole = s => s.split(' ').flatMap(w => [/^\S{0,3}\d[\d.,]*\S{0,3}$/.test(w) ? el('span', { className: 'nowrap', textContent: w }) : w, ' ']);
 function drawAssets() {
+  drawLine();
   if (!linked) { say('assetSum', '…'); return $('assetList').replaceChildren(...skeleton(2)); }
   const now = a => worth(a, linked[a.id]), add = l => l.reduce((s, a) => s + now(a), 0), all = add(assets);
   say('assetSum', fmt(all)); say('assetNote', assets.length ? '' : '통장, 적금, 집처럼 가진 것을 추가해 보세요.');
   const groups = Object.keys(ASSET).map(t => [t, assets.filter(a => a.type === t)]).filter(([, l]) => l.length).sort((x, y) => add(y[1]) - add(x[1]));
   $('assetList').replaceChildren(...groups.map(([t, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: t }), el('span', { className: 'won', textContent: fmt(add(l)) })),
     ...l.sort((x, y) => now(y) - now(x) || x.name.localeCompare(y.name)).map(a => {
-      const paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy, term = TERM.includes(t), end = t === '적금' && a.end, get = end && payout(a), dot = d => d.replaceAll('-', '.');
+      const paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy, term = TERM.includes(t), end = t === '적금' && a.end, get = end && payout(a);
       return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, bead(ASSET[t][0]),
         el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', {}, ...whole([a.place, paid && gain && `산 값보다 ${gain > 0 ? '+' : '-'}${big(Math.abs(gain))} (${Math.round(gain / a.buy * 100)}%)`, !term && a.date && `${dot(a.date)}부터`, a.note].filter(Boolean).join(' · '))),
           ...(term ? [a.date && `시작일 ${dot(a.date)}`, end && `만기일 ${dot(end)}`, a.rate && `연 ${a.rate}%`, get && `만기 예상 수령액 ${fmt(get)}`].filter(Boolean).map(s => el('small', {}, ...whole(s))) : [])),
         el('span', { className: 'won', textContent: fmt(now(a)) }));
     }))));
 }
+// 자산 변화 그래프
+let points = [];
+$('lineSize').replaceChildren(...[[6, '6개월'], [12, '1년'], [0, '전체']].map(([k, text]) => radio('lineSize', k, text))); setRadio('lineSize', '6');
+$('lineSize').onchange = drawLine;
+function drawLine() {
+  if ($('lineBox').hidden = !linked || !assets.length) return;
+  points = assetLine(assets, flows, today().slice(0, 7), +chosen('lineSize'));
+  const all = points.map(p => p.n), low = Math.min(...all), gap = Math.max(...all) - low, last = points.length - 1, diff = all[last] - all[0], name = ({ m }) => (last < 6 ? `${+m.slice(5)}월` : m.slice(2).replace('-', '.'));
+  // 0원부터 그리면 집값에 눌려 변화가 안 보이므로 가장 적은 달을 바닥으로 둔다. 변화가 없으면 가운데 한 줄
+  points.forEach((p, i) => { p.x = i / last * 100; p.y = gap ? 92 - (p.n - low) / gap * 84 : 50; });
+  const path = points.map(p => `${p.x} ${p.y}`).join('L');
+  $('linePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'under', d: `M0 100L${path}L100 100z` }), svg('path', { class: 'over', d: `M${path}` })), el('i'));
+  $('lineSum').replaceChildren(...whole(`${dot(points[0].m)}보다 ${diff ? `${big(Math.abs(diff))}${Math.abs(diff) < 1e4 ? '' : '원'} ${diff > 0 ? '늘었어요.' : '줄었어요.'}` : '달라지지 않았어요.'}`));
+  $('lineMonths').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => el('span', { textContent: name(points[Math.round(i / 5 * last)]) })));
+  $('linePick').max = last; pickMonth(last);
+}
+const dot = d => d.replaceAll('-', '.');
+function pickMonth(i) {
+  const p = points[i], [y, m] = p.m.split('-'), text = `${y}년 ${+m}월 · ${fmt(p.n)}`, mark = $('linePlot').querySelector('i'), tip = $('lineTip');
+  $('linePick').value = i; $('linePick').ariaValueText = text;
+  mark.style.left = `${p.x}%`; mark.style.setProperty('--y', `${p.y}%`);
+  tip.textContent = text; tip.style.left = `${p.x}%`; tip.style.transform = `translateX(-${p.x}%)`;   // 양 끝에서 화면 밖으로 나가지 않게
+}
+$('linePick').oninput = e => pickMonth(+e.target.value);
+$('line').onpointerdown = $('line').onpointermove = e => {
+  if (e.type === 'pointermove' && e.pointerType !== 'mouse' && !e.buttons) return;
+  const r = $('linePlot').getBoundingClientRect();
+  pickMonth(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (points.length - 1)));
+};
 const TERM = ['예금', '적금'];   // 이자율이 있는 종류. 만기는 적금만
 let assetId;   // 고치고 있는 자산의 id
 options($('assetType'), Object.keys(ASSET).map(t => [t, t]));
@@ -855,7 +890,8 @@ $('assetForm').onsubmit = e => submit(e, () => {
   const type = $('assetType').value, valued = VALUED.includes(type), now = won($('assetNow').value), term = TERM.includes(type), date = $('assetDate').value, end = type === '적금' ? $('assetEnd').value : '';
   if (date && end && end <= date) throw Object.assign(new Error(), { say: '만기일은 시작일보다 뒤여야 해요.' });
   // 계좌는 적은 잔액에서 연결된 기록을 뺀 값을 저장해, 뒤에 적는 저축이 그 위에 더해지게 한다
-  return put(ref('assets', assetId), { name: $('assetName').value.trim(), type, value: valued ? now : now - (linked[assetId] || 0), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim() });
+  const value = valued ? now : now - (linked[assetId] || 0);
+  return put(ref('assets', assetId), { name: $('assetName').value.trim(), type, value, hist: keepValue(assets.find(a => a.id === assetId), type, value, today().slice(0, 7)), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim() });
 }, '저장했습니다.');
 $('assetRemove').onclick = () => erase('assetSheet', '이 자산을 삭제할까요?', '연결된 저축 기록은 그대로 남습니다.', ref('assets', assetId));
 
@@ -930,7 +966,7 @@ function drawReport(s) {
 // ---------- 가계부 바꾸기 ----------
 function drawBook() {
   for (const b of document.querySelectorAll('.bookName')) b.textContent = BOOKS[book][0];
-  say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book;
+  say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book; dress();
   $('bookList').replaceChildren(...Object.entries(BOOKS).map(([k, [name, sub]]) => el('button', { className: 'entry', ariaCurrent: k === book ? 'true' : null, onclick: () => changeBook(k) },
     el('span', { className: `mark ${k}`, ariaHidden: 'true', textContent: name[0] }), el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', { textContent: sub })))));
   say('budgetNote', `${mine ? '' : '두 사람에게 똑같이 적용됩니다. '}비워 두면 예산을 쓰지 않습니다.`);
@@ -944,8 +980,8 @@ async function changeBook(k) {
 // 누른 버튼 바로 아래에 펼친다
 $('bookMenu').addEventListener('beforetoggle', e => {
   if (e.newState !== 'open') return;
-  const b = [$('topBook'), $('sideBook')].find(b => b.getClientRects().length), r = b.getBoundingClientRect();
-  $('bookMenu').style.top = `${r.bottom + 6}px`; $('bookMenu').style.left = `${Math.min(r.left, innerWidth - 232)}px`;
+  const b = [$('topBook'), $('sideBook')].find(b => b.getClientRects().length), r = b.getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z');   // z: 글자 크게의 배율
+  $('bookMenu').style.top = `${r.bottom / z + 6}px`; $('bookMenu').style.left = `${Math.min(r.left / z, innerWidth / z - 232)}px`;
 });
 $('bookSettings').onclick = () => { $('bookMenu').hidePopover(); go('settings'); };
 $('bookLogout').onclick = () => { $('bookMenu').hidePopover(); $('logout').click(); };
@@ -953,7 +989,7 @@ $('bookLogout').onclick = () => { $('bookMenu').hidePopover(); $('logout').click
 // ---------- 설정 ----------
 function drawSettings() {
   $('payRow').hidden = NAMES[ME] !== 'goosle';   // 봇이 지금은 goosle의 결제만 받는다
-  say('budgetNow', budget ? fmt(budget) : '안 정함'); say('dayCount', days.length ? `${days.length}개` : '');
+  say('budgetNow', budget ? fmt(budget) : '안 정함'); say('dayCount', days.length ? `${days.length}개` : '없음'); drawCats();
   $('dayList').replaceChildren(...days.map(a => [a, nextDay(a, today())]).sort((x, y) => (x[1]?.date || '9').localeCompare(y[1]?.date || '9')).map(([a, n]) => dayEntry(a, n, n ? REPEAT[a.repeat] : '지남')));
 }
 // 창의 저장 버튼: 보내는 동안 막고, 실패하면 창 안에 이유를 보여 준다
@@ -971,6 +1007,28 @@ const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() 
   sheet('budgetSheet');
 };
 $('budgetRow').onclick = $('setBudget').onclick = openBudget;
+$('dayRow').onclick = () => sheet('dayBox');
+$('pushOpen').onclick = () => sheet('pushBox');
+// 분류 목록. 고르고 있는 구분(kind)은 입력 화면과 함께 쓰며, 입력 화면은 열 때마다 새로 정한다
+$('catsKind').replaceChildren(...Object.entries(KINDS).map(([k, text]) => radio('catsKind', k, text)));
+$('catsKind').onchange = () => { setKind(chosen('catsKind')); drawCats(); };
+$('catsRow').onclick = () => { setRadio('catsKind', 'out'); setKind('out'); drawCats(); sheet('catsBox'); };
+$('catsAdd').onclick = () => openCat();
+function drawCats() {
+  say('catsCount', `${Object.keys(KINDS).flatMap(k => catsOf(k)).length}개`);
+  $('catsList').replaceChildren(...catsOf(kind).map(c => el('button', { className: 'entry', onclick: async () => { if (await dropCat(c)) drawCats(); } }, icon(c), el('span', { className: 'what' }, el('strong', { textContent: labelOf(c) })))));
+}
+// 화면 모드와 글자 크기는 휴대폰마다 따로 기억한다
+const night = matchMedia('(prefers-color-scheme: dark)');
+$('theme').replaceChildren(...[['light', '밝게'], ['dark', '어둡게'], ['auto', '기기 설정']].map(([k, text]) => radio('theme', k, text))); setRadio('theme', localStorage.theme || 'light');
+$('size').replaceChildren(...[['normal', '보통'], ['big', '크게']].map(([k, text]) => radio('size', k, text))); setRadio('size', localStorage.size || 'normal');
+function dress() {
+  const { dataset } = document.documentElement, theme = chosen('theme');
+  dataset.theme = theme === 'auto' ? (night.matches ? 'dark' : 'light') : theme; dataset.size = chosen('size');
+  document.querySelector('[name=theme-color]').content = getComputedStyle(document.body).getPropertyValue('--head').trim();
+}
+$('theme').onchange = $('size').onchange = () => { localStorage.theme = chosen('theme'); localStorage.size = chosen('size'); dress(); };
+night.onchange = dress; dress();
 // 지금 목록에 없는(뺀) 분류의 설정은 그대로 둔다
 const budgetSkip = () => { const boxes = [...$('budgetCats').querySelectorAll('input')]; return [...skip.filter(c => !boxes.some(b => b.value === c)), ...boxes.filter(b => !b.checked).map(b => b.value)]; };
 $('budgetForm').onsubmit = e => submit(e, () => put(ref('shared', 'budget'), { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
@@ -1052,7 +1110,7 @@ async function pushOn() {
 }
 async function drawPush() {
   const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
-  $('pushRow').checked = on;
+  $('pushRow').checked = on; say('pushNow', on ? '켜짐' : '꺼짐');
   $('pushKinds').replaceChildren(...PUSH_KINDS.map(([k, name]) => el('label', { className: 'switch' }, el('span', { textContent: name }), el('input', { className: 'toggle', type: 'checkbox', role: 'switch', value: k, checked: pushKinds().includes(k), disabled: !on }))));
 }
 $('pushKinds').onchange = async e => {
@@ -1065,7 +1123,7 @@ $('pushKinds').onchange = async e => {
 $('pushRow').onchange = async () => {
   const b = $('pushRow'), on = !b.checked;   // 누르기 전 상태
   b.disabled = true; say('pushError', '');
-  try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { $('pushBox').open = true; say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
+  try { if (on) await pushOff(await pushSub()); else await pushOn(); toast(on ? '알림을 껐습니다.' : '알림을 켰습니다.'); } catch (err) { say('pushError', err.say || `바꾸지 못했어요. 다시 해 주세요. (${why(err)})`); }
   await drawPush(); b.disabled = false;
 };
 // 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
@@ -1074,6 +1132,7 @@ async function openLink(link) {
   if (!id || !auth.currentUser || !await leave()) return;
   if (mine) { localStorage.book = 'us'; history.replaceState(history.state, '', link); return location.reload(); }   // 알림은 공동 가계부의 것
   history.replaceState(history.state, '', './');
+  for (const d of document.querySelectorAll('dialog[open]')) d.close();
   month = m; expenses = null; picked = ''; show(id); LOAD[id]();
 }
 if (canPush) navigator.serviceWorker.addEventListener('message', e => openLink(e.data));

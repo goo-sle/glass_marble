@@ -118,6 +118,34 @@ export function nextDay(a, from) {
 export const VALUED = ['부동산', '주식', '코인'];
 export const worth = (a, linked = 0) => (VALUED.includes(a.type) ? a.value || a.buy + linked : a.value + linked);
 
+// 자산의 value는 고칠 때마다 그달 값을 hist { 'YYYY-MM': value }에 남긴다. old는 고치기 전 자산(새로 만들면 없음)
+// hist가 없던 자산은 고치기 전 값을 지난달 값으로 남겨 이번 달부터 바뀐 것으로 보이게 한다
+export function keepValue(old, type, value, now) {
+  // 가치와 잔액 보정값은 뜻이 다르므로 종류가 그 사이로 바뀌면 새로 시작한다
+  if (!old || VALUED.includes(old.type) !== VALUED.includes(type)) return { [now]: value };
+  const hist = { ...old.hist };
+  if (old.value === value) return hist;
+  if (!Object.keys(hist).length) hist[addMonth(now, -1)] = old.value;
+  return { ...hist, [now]: value };
+}
+// 달마다 말일의 자산 합계 [{ m, n }]. list는 계좌에 연결된 저축 기록, size는 달 수(0이면 처음부터). 마지막 달은 지금 금액과 같다
+// 남긴 값이 없는 옛 달은 가장 이른 값으로 본다. 시작일이 있으면 시작일이나 첫 기록 가운데 이른 달부터 센다
+export function assetLine(assets, list, now, size) {
+  const rows = assets.map(a => {
+    const flow = list.filter(e => e.asset === a.id), hist = Object.entries(a.hist || {}).sort(), first = flow.map(e => e.date.slice(0, 7)).sort()[0], begin = a.date.slice(0, 7);
+    return { a, flow, hist, start: begin && first && first < begin ? first : begin, first };
+  });
+  const starts = rows.map(r => r.start || r.first).filter(Boolean).sort(), least = addMonth(now, -5), out = [];
+  const from = size ? addMonth(now, 1 - size) : starts[0] < least ? starts[0] : least;
+  for (let m = from; m <= now; m = addMonth(m, 1)) out.push({ m, n: rows.reduce((s, { a, flow, hist, start }) => {
+    if (m === now) return s + worth(a, sum(flow));
+    if (start > m) return s;
+    const value = (hist.findLast(([k]) => k <= m) || hist[0] || [0, a.value])[1];
+    return s + worth({ ...a, value }, sum(flow.filter(e => e.date.slice(0, 7) <= m)));
+  }, 0) });
+  return out;
+}
+
 // 적금의 만기 예상 수령액. 매달 넣는 돈(monthly)을 단리로 계산해 이자에서 세금 15.4%를 뺀다. 계산할 값이 모자라면 0
 // shortcut: 비과세·우대금리·정부 지원금·복리는 반영하지 않음, 그런 상품의 금액이 필요해지면 칸을 추가
 export function payout(a) {

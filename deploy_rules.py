@@ -58,6 +58,8 @@ CASES += [
     ("자산 정해지지 않은 종류", False, ME, "create", "assets/a", {**AST, "type": "차"}),
     ("자산 정해지지 않은 항목", False, ME, "create", "assets/a", {**AST, "x": 1}),
     ("자산 만기·이자율·매달 넣는 돈", True, ME, "create", "assets/a", {**AST, "end": "2027-01-05", "rate": 3.5, "monthly": 100000}),
+    ("자산 달마다 남긴 값", True, ME, "create", "assets/a", {**AST, "hist": {"2026-12": 5}}),
+    ("자산 달마다 남긴 값이 글자", False, ME, "create", "assets/a", {**AST, "hist": "x"}),
     ("자산 만기일 비움·이자율 정수", True, ME, "create", "assets/a", {**AST, "end": "", "rate": 3, "monthly": 0}),
     ("자산 잘못된 만기일", False, ME, "create", "assets/a", {**AST, "end": "내일"}),
     ("자산 이자율이 글자", False, ME, "create", "assets/a", {**AST, "rate": "3"}),

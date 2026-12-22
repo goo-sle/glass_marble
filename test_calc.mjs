@@ -92,4 +92,18 @@ assert.deepEqual([told.total, told.before, told.income, told.saved, told.steady,
 assert.deepEqual(told.cats, [{ cat: '월세', n: 500000, diff: 500000 }, { cat: '배달외식', n: 16000, diff: 6000 }]);
 assert.deepEqual([told.shop, told.week], [{ name: '카페', now: 8000, before: 5000 }, [0, 16000, 0, 0, 0, 0, 0]]);
 assert.equal(report([], span(12, '2026-05', '2026-05-10'), []).total, 0);
+// 자산 변화: 저축 기록으로 지난달을 되살리고, 값은 고친 달부터 바뀐다
+const { keepValue, assetLine } = await import('./calc.js');
+const bank = { id: 'b', type: '예금', value: 100, buy: 0, date: '2026-10-05' }, home = { id: 'h', type: '부동산', value: 0, buy: 1000, date: '' }, put1 = [{ asset: 'b', date: '2026-11-03', total: 10 }, { asset: 'b', date: '2026-12-01', total: 20 }];
+const line = (...a) => assetLine(...a).map(p => p.n);
+assert.deepEqual(line([bank, home], put1, '2026-12', 6), [1000, 1000, 1000, 1100, 1110, 1130]);
+assert.deepEqual(assetLine([bank], put1, '2026-12', 0).map(p => p.m)[0], '2026-07');
+assert.equal(assetLine([{ ...home, date: '2024-12-31' }], [], '2026-12', 0).length, 25);
+assert.deepEqual(line([{ ...bank, date: '2026-12-01' }], put1, '2026-12', 3), [0, 110, 130]);   // 시작일보다 먼저 적은 기록
+assert.deepEqual(keepValue(null, '주식', 5, '2026-12'), { '2026-12': 5 });
+assert.deepEqual(keepValue({ type: '주식', value: 5 }, '주식', 5, '2026-12'), {});
+assert.deepEqual(keepValue({ type: '주식', value: 5 }, '주식', 7, '2027-01'), { '2026-12': 5, '2027-01': 7 });
+assert.deepEqual(keepValue({ type: '주식', value: 5, hist: { '2026-10': 5 } }, '예금', 7, '2026-12'), { '2026-12': 7 });
+const stock = { id: 's', type: '주식', value: 9, buy: 1, date: '', hist: { '2026-09': 5, '2026-11': 7, '2026-12': 9 } };
+assert.deepEqual(line([stock], [], '2026-12', 6), [5, 5, 5, 5, 7, 9]);
 console.log('OK');
