@@ -250,7 +250,7 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #cal > :nth-child(7n+1) { color: var(--warn); }
 /* 분류 색은 이름 앞의 작은 점으로만 */
 #cal small { overflow: hidden; padding: 0 0 0 8px; background: radial-gradient(circle at 3px 50%, var(--c, var(--main)) 2.5px, transparent 3px); color: #454b5c; font-size: 11px; font-weight: 600; line-height: 17px; letter-spacing: -.6px; text-align: left; white-space: nowrap; }
-#cal .day { padding-left: 3px; border-radius: 5px; background: color-mix(in srgb, var(--main) 14%, #fff); color: var(--ink); }
+#cal .day { padding-left: 3px; border-radius: 5px; background: #ffc93c; color: var(--ink); }
 #cal .rest, #cal .total, #cal .hol { padding-left: 0; }
 #cal .rest, #cal .total { background: none; color: var(--sub); line-height: 14px; }
 #cal .total { margin-top: auto; padding: 0 1px; color: var(--ink); text-align: right; }
