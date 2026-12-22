@@ -86,6 +86,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 
 /* 아래에서 올라오는 창 */
 dialog { width: 100%; max-width: 600px; max-height: 90dvh; margin: auto auto 0; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); overflow: auto; }
+dialog:focus { outline: none; }
 dialog[open] { animation: up .22s cubic-bezier(.2, .8, .2, 1); }
 dialog::backdrop { background: rgb(10 14 25 / .45); animation: fade .2s; }
 @keyframes up { from { transform: translateY(100%); } }

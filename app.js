@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=37';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=38';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -110,7 +110,7 @@ async function go(id) {
   return true;
 }
 for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
-for (const b of document.querySelectorAll('.tabs button')) b.onclick = async () => { if (await go(b.dataset.go)) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };
+for (const b of document.querySelectorAll('.tabs button')) b.onclick = async e => { if (await go(b.dataset.go) && !e.detail) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };   // detail 0은 키보드로 누른 것
 $('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
 for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[tabOf(cur)]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
 addEventListener('popstate', async () => {
@@ -129,14 +129,16 @@ const ask = (title, body, ok, danger, alt) => new Promise(done => {
   const d = $('ask');
   say('askTitle', title); say('askBody', body); say('askOk', ok); $('askOk').className = danger ? 'danger' : 'primary';
   say('askAlt', alt || ''); $('askAlt').hidden = !alt;
-  d.returnValue = ''; d.onclose = () => done(d.returnValue === 'alt' ? 'alt' : d.returnValue === 'ok'); d.showModal();
+  d.returnValue = ''; d.onclose = () => done(d.returnValue === 'alt' ? 'alt' : d.returnValue === 'ok'); openSheet(d);
 });
 $('askOk').onclick = () => $('ask').close('ok');
 $('askAlt').onclick = () => $('ask').close('alt');
 $('askNo').onclick = () => $('ask').close();
 for (const d of document.querySelectorAll('dialog')) d.addEventListener('click', e => { if (e.target === d) d.close(); });
 for (const b of document.querySelectorAll('.closeSheet')) b.onclick = () => b.closest('dialog').close();
-function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; $(id).showModal(); }
+// 창을 열면 브라우저가 첫 버튼을 골라 테두리를 그린다 → 창 자체를 고른다(키보드는 그대로 Tab으로 들어감)
+function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
+function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
 function toast(msg) { say('saved', msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => say('saved', ''), 2500); }
 
