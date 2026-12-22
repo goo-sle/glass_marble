@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
-import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=42';
+import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=43';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -236,7 +236,17 @@ async function loadStats() {
   }
 }
 // ponytail: 전체를 받아 휴대폰에서 찾는다. 몇 년치(수천 건)까지 충분하고, 느려지면 기간을 나눠 받을 것
-const loadAll = async () => ([all] = await limit(() => Promise.all([getDocs(col('expenses')).then(read), loadCats()]), 20000))[0];
+// 한 번 받은 뒤에는 그 뒤에 바뀐 것만 받아 합친다(무료 읽기 한도). 지운 것은 바뀐 목록에 안 나오므로 전체 건수가 맞지 않으면 다시 다 받는다
+async function loadAll() {
+  const had = all && await limit(() => changes(all), 8000, 1).catch(() => null);
+  return all = had || (await limit(() => Promise.all([getDocs(col('expenses')).then(read), loadCats()]), 20000))[0];
+}
+async function changes(old) {
+  const since = new Date((Math.max(0, ...old.map(time)) - 60) * 1000);   // 거의 동시에 저장된 것을 놓치지 않게 1분 겹쳐 받는다
+  const [list, n] = await Promise.all([getDocs(query(col('expenses'), where('at', '>=', since))).then(read), getCount(col('expenses')), loadCats()]);
+  const map = new Map([...old, ...list].map(e => [e.id, e]));
+  return map.size === n.data().count ? [...map.values()] : null;
+}
 async function loadSearch() {
   drawSearch();
   try { await loadAll(); if (auth.currentUser) drawSearch(); } catch (err) { if (!all) say('found', `자료를 불러오지 못했어요. 검색 탭을 다시 눌러 주세요. (${why(err)})`); }

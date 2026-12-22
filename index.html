@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=42">
+<link rel="stylesheet" href="style.css?v=43">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -224,10 +224,10 @@
 <dialog id="paySheet" aria-labelledby="payTitle">
   <h2 id="payTitle">토스 결제 연결</h2>
   <ol class="steps">
-    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=42" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 토스를 고릅니다" loading="lazy"></li>
-    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=42" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
-    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=42" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
-    <li>한 번 실행하면 끝입니다.<img src="guide/4.png?v=42" alt="알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
+    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=43" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
+    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=43" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
+    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=43" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
+    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=43" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
   </ol>
   <p id="payError" class="error" role="alert"></p>
   <button type="button" class="ghost closeSheet">닫기</button>
@@ -335,8 +335,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=42"></script>
-<script src="scan.js?v=42"></script>
-<script type="module" src="app.js?v=42"></script>
+<script src="parse.js?v=43"></script>
+<script src="scan.js?v=43"></script>
+<script type="module" src="app.js?v=43"></script>
 </body>
 </html>
