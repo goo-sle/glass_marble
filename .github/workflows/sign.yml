@@ -6,7 +6,11 @@ permissions:
   contents: write
 jobs:
   sign:
-    runs-on: macos-15-intel   # 애플 칩 서버는 빈자리가 없어 취소될 때가 있다
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-15-intel, macos-26-intel, macos-14, macos-26]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
       - uses: actions/checkout@v4
@@ -14,9 +18,9 @@ jobs:
           cp toss.xml a.shortcut
           cp toss.xml b.shortcut
           plutil -convert binary1 b.shortcut
-          for f in a b a b; do
+          for f in a b; do
             log=$(shortcuts sign --mode anyone --input $f.shortcut --output toss.shortcut 2>&1) && [ -s toss.shortcut ] && break
-            echo "::error::$f $(sw_vers -productVersion) $(echo $log | head -c 600)"; sleep 5
+            echo "::error::$f $(sw_vers -productVersion) $(echo "$log" | grep -v "Unrecognized attribute" | tr "\n" " " | tail -c 600)"; sleep 5
           done
           test "$(head -c 4 toss.shortcut)" = AEA1
           git config user.name github-actions[bot]
