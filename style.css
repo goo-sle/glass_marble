@@ -189,7 +189,9 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #bookMenu .line button { width: auto; min-height: 44px; padding: 0 8px; background: none; color: var(--sub); font-size: 13px; }
 #bookList [aria-current]::after { content: ""; width: 8px; height: 14px; margin: -4px 8px 0 0; border: solid var(--main); border-width: 0 3px 3px 0; transform: rotate(45deg); }
 
-.steps { margin: 0; padding-left: 22px; line-height: 1.7; }
+.steps { margin: 0 0 16px; padding-left: 22px; line-height: 1.6; }
+.steps li + li { margin-top: 12px; }
+.steps :is(button, .button) { display: grid; place-items: center; width: 100%; min-height: 44px; margin-top: 6px; border-radius: 12px; background: var(--soft); color: var(--main); font-size: 15px; font-weight: 700; text-decoration: none; }
 
 /* 경조사 · 리포트 */
 .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 0; padding-top: 6px; }

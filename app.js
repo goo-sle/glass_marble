@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=35';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=36';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -964,22 +964,17 @@ $('logout').onclick = async () => {
 };
 
 // ---------- 토스 결제 연결 ----------
-// toss.shortcut은 누구나 받을 수 있는 파일이라 비밀 값이 없다. 값은 여기서 복사해 단축어를 추가할 때 붙여넣는다
-let payKey = '', payFile = null;
+// 웹앱은 단축어를 대신 만들 수 없다(파일은 iCloud에 로그인한 애플 기기만 서명할 수 있음). 넣을 값을 복사해 주고 새 단축어 화면을 연다
+const PAY_URL = 'https://notion-account-bot-4ahxjopqpq-an.a.run.app/pay';
+let payKey = '';
+const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); say('payError', ''); toast(`${what} 복사했습니다.`); } catch { say('payError', '복사하지 못했어요. 다시 눌러 주세요.'); } };
 $('payRow').onclick = async () => {
-  sheet('paySheet'); $('payAdd').disabled = true; say('payError', '');
-  try {
-    // 공유 창은 누른 직후에만 열리므로 미리 받아 둔다
-    const [d, r] = await limit(() => Promise.all([getDoc(doc(db, 'personal', ME, 'shared', 'pay')), fetch('toss.shortcut')]));
-    if (!r.ok) throw { code: r.status };
-    payKey = d.data()?.key || ''; payFile = new File([await r.blob()], '토스 결제.shortcut', { type: 'application/octet-stream' });
-  } catch (err) { return say('payError', loadFail(err)); }
-  if (payKey) $('payAdd').disabled = false; else say('payError', '이 계정의 비밀 값이 아직 없어요.');
+  sheet('paySheet'); $('payKey').disabled = true; say('payError', '');
+  try { payKey = (await limit(() => getDoc(doc(db, 'personal', ME, 'shared', 'pay')))).data()?.key || ''; } catch (err) { return say('payError', loadFail(err)); }
+  if (payKey) $('payKey').disabled = false; else say('payError', '이 계정의 비밀 값이 아직 없어요.');
 };
-$('payAdd').onclick = async () => {
-  try { await navigator.clipboard.writeText(payKey); } catch { return say('payError', '비밀 값을 복사하지 못했어요. 다시 눌러 주세요.'); }
-  toast('비밀 값을 복사했습니다.'); await give(payFile);
-};
+$('payUrl').onclick = () => copy(PAY_URL, '주소를');
+$('payKey').onclick = () => copy(payKey, '비밀 값을');
 
 // ---------- 알림 ----------
 // 보내는 쪽은 봇(notion-bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
