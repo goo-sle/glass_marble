@@ -96,11 +96,10 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 @keyframes fade { from { opacity: 0; } }
 
 /* 아래에서 올라오는 창 */
-dialog { width: 100%; max-width: 600px; max-height: calc(90dvh / var(--z)); margin: auto auto 0; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); overflow: auto; }
+dialog { width: 100%; max-width: 600px; max-height: calc(90dvh / var(--z)); margin: auto auto 0; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); overflow: auto; overscroll-behavior: contain; }
 dialog:focus { outline: none; }
 /* 창이 열려 있는 동안 뒤 화면은 움직이지 않는다. 창 끝까지 내려도 뒤로 이어지지 않게 */
 html:has(dialog[open]) { overflow: hidden; }
-dialog { overscroll-behavior: contain; }
 dialog[open] { animation: up .22s cubic-bezier(.2, .8, .2, 1); }
 dialog::backdrop { background: rgb(10 14 25 / .45); animation: fade .2s; }
 @keyframes up { from { transform: translateY(100%); } }
@@ -358,7 +357,6 @@ summary .toggle { margin: 0 14px 0 auto; }
 .four .ico { margin-bottom: 6px; color: var(--sub); }
 .menu h3 { margin: 14px 0 8px; font-size: 15px; font-weight: 600; }
 #pushLevelBox { margin: 6px 0 18px; }
-#pushLevelBox h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
 #pushLevels { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
 #pushLevels span { justify-content: center; padding: 9px 0; }
 #pushLevels span::before { display: none; }
@@ -477,7 +475,6 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   :is(#assets, #gift) .hero { padding-top: 22px; }
   :is(#stats, #report) .hero { padding-top: 10px; }
   /* 자산: 종류마다 카드 한 장, 금액은 이름 바로 아래(한 줄로 두면 화면 양 끝으로 벌어진다) */
-  #lineBox { margin-bottom: 18px; padding: 22px 24px; border-radius: 24px; background: var(--card); }
   #assetList { columns: 3; column-gap: 18px; }
   #assetList .days { break-inside: avoid; margin-bottom: 18px; padding: 18px 14px 10px; border-radius: 24px; background: var(--card); }
   #assetList h3 { padding: 0 8px; }
@@ -485,11 +482,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #assetList .days:not(:has(.entry + .entry)) h3 .won { display: none; }   /* 하나뿐이면 바로 아래 금액과 같다 */
   #assetList .entry { display: grid; grid-template-columns: 40px minmax(0, 1fr); align-items: start; gap: 4px 12px; }
   #assetList .cico { grid-row: 1 / span 2; }
-  #assetList .entry .won { grid-column: 2; justify-self: start; margin: 0; font-size: 18px; text-align: left; }
+  #assetList .entry .won { grid-column: 2; justify-self: start; font-size: 18px; }
   #addAsset { margin-top: 18px; background: var(--card); }
   .told .entry { pointer-events: none; }
   #reportCards { columns: 2; column-gap: 24px; }
-  .told, .told + .told { break-inside: avoid; margin-bottom: 18px; padding: 22px 24px; border: 0; border-radius: 24px; background: var(--card); }
+  .told, .told + .told, #lineBox { break-inside: avoid; margin-bottom: 18px; padding: 22px 24px; border: 0; border-radius: 24px; background: var(--card); }
   #reportCards > .empty { column-span: all; }
   .bars span { height: 110px; }
   #giftList:not(:empty) { margin-top: 14px; padding: 8px 20px; border-radius: 24px; background: var(--card); }
