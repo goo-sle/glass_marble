@@ -11,11 +11,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: |
-          sw_vers
-          mkdir out
-          cp toss.xml "토스 결제.shortcut"
-          plutil -convert binary1 "토스 결제.shortcut"
-          for i in 1 2 3; do shortcuts sign --mode anyone --input "토스 결제.shortcut" --output toss.shortcut && break; sleep 5; done
+          cp toss.xml a.shortcut
+          cp toss.xml b.shortcut
+          plutil -convert binary1 b.shortcut
+          for f in a b a b; do
+            log=$(shortcuts sign --mode anyone --input $f.shortcut --output toss.shortcut 2>&1) && [ -s toss.shortcut ] && break
+            echo "::error::$f $(sw_vers -productVersion) $(echo $log | head -c 600)"; sleep 5
+          done
           test "$(head -c 4 toss.shortcut)" = AEA1
           git config user.name github-actions[bot]
           git config user.email 41898282+github-actions[bot]@users.noreply.github.com
