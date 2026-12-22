@@ -173,6 +173,17 @@ small { color: var(--sub); font-size: 13px; font-weight: 500; }
 .entry.wrap small { white-space: normal; }
 .nowrap { white-space: nowrap; }
 
+/* 여러 건 고르기: 고르는 동안 하단 메뉴를 덮는다 */
+#pickBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--nav); padding: 7px var(--gut) calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+#pickBar b { flex: 0 1 260px; min-width: 0; text-align: center; }
+#pickBar button { flex: none; width: auto; }
+#nav:has(~ #pickBar:not([hidden])) { visibility: hidden; }
+.entry { -webkit-touch-callout: none; }
+.entry[aria-pressed=true] { border-radius: 14px; background: var(--soft); }
+.entry[aria-pressed=true] .cico { background: var(--main); }
+.entry[aria-pressed=true] .cico .ico { display: none; }
+.entry[aria-pressed=true] .cico::after { content: ""; width: 9px; height: 16px; margin-top: -4px; border: solid #fff; border-width: 0 3px 3px 0; transform: rotate(45deg); }
+
 /* 캘린더 */
 #calendar { --gut: 6px; }
 #calendar .hero { padding-left: 20px; padding-right: 20px; }
@@ -295,5 +306,71 @@ summary .toggle { margin: 0 14px 0 auto; }
 #rawBox summary { min-height: 44px; padding: 10px 0; color: var(--sub); cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .savebar { position: sticky; bottom: var(--nav); z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) 34px; background: linear-gradient(transparent, var(--bg) 14px); }
+
+/* 내역 아이콘은 글자보다 튀지 않게 연한 원 + 진한 선 */
+.cico { background: color-mix(in srgb, var(--c) 13%, #fff); color: var(--c); box-shadow: none; }
+.entry[aria-pressed=true] .cico { background: var(--main); }
+.daily { display: block; padding: 16px 0 4px; border: 0; }
+.daily h3 { display: flex; justify-content: space-between; padding: 0 0 6px; border-bottom: 1px solid var(--line); color: var(--sub); font-size: 13px; font-weight: 600; }
+.chipset + .chipset { margin-top: 18px; }
+.chipset h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
+.side, .tick { display: none !important; }
+
+/* PC: 같은 화면을 넓게 배치. 왼쪽 메뉴, 두 칸, 가운데 창 */
+@media (min-width: 1000px) {
+  :root { --nav: 0px; --side: 208px; }
+  body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: #f6f7fc; }
+  #nav { top: 0; right: auto; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border: 0; border-right: 1px solid var(--line); }
+  #nav::before { content: "우리집 가계부"; padding: 0 12px 18px; font-size: 18px; font-weight: 800; }
+  #nav > button { flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
+  #nav > #start { display: none !important; }
+  #nav > #openSettings { order: 1; }
+  #nav > button:hover { background: var(--field); }
+  #nav > [aria-current] { background: var(--soft); }
+  #nav:has(~ #pickBar:not([hidden])) { visibility: visible; }
+  #pickBar { left: var(--side); min-height: 66px; }
+  #appbar { max-width: 1080px; padding: 14px 28px 6px; background: #f6f7fc; color: var(--ink); box-shadow: none; clip-path: none; }
+  #logo, #openAssets, #goSearch { display: none; }
+  .page { max-width: 1080px; padding: 0 28px 90px; }
+  :is(#form, #search, #settings, #assets) { max-width: 720px; }
+  .hero, #calendar .hero { margin: 0; padding: 14px 26px 26px; border-radius: 24px; box-shadow: none; clip-path: none; }
+  :is(#home, #calendar, #stats):not([hidden]) { display: grid; gap: 18px 24px; align-items: start; }
+  :is(#home, #calendar, #stats) > .error:empty { display: none; }
+  #home { grid-template-columns: 380px minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; }
+  #home > * { grid-column: 1; margin: 0; }
+  #home > .bar { grid-column: 2; grid-row: 1; padding: 20px 24px 0; }
+  #home > #list { grid-column: 2; grid-row: 1 / span 7; padding: 58px 24px 20px; }
+  #home > .bar { z-index: 1; }
+  #home > #list, #cal, #stats > .card, #form > .card, .menu, .menu + .menu { border: 0; border-radius: 24px; background: #fff; }
+  #calendar { --gut: 0px; grid-template-columns: minmax(0, 1fr) 340px; padding: 0 28px 90px; }
+  #calendar .hero, #calendar > .error { grid-column: 1 / -1; }
+  #cal { padding: 14px; grid-auto-rows: minmax(104px, auto); }
+  #cal small { font-size: 12px; line-height: 19px; }
+  #cal .hol { font-size: 11px; line-height: 14px; }
+  #calDayBox { position: sticky; top: 80px; margin: 0; padding: 22px; background: #fff; }
+  #calDayBox .two button { background: var(--soft); }
+  #stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #stats .hero, #stats > .error { grid-column: 1 / -1; }
+  #stats > .card { padding: 24px; }
+  #stats > .card { grid-column: 2; }
+  #stats > .card:nth-of-type(2) { grid-column: 1; grid-row: 2 / span 6; }
+  #trend .col { height: 130px; }
+  #trend { max-width: 760px; }
+  #trend i { width: 64px; margin: auto; }
+  #form > .card { margin-top: 14px; padding: 22px 24px; }
+  .menu, .menu + .menu { margin: 0 0 14px; padding: 18px 24px; }
+  .savebar { margin: 0; background: linear-gradient(transparent, #f6f7fc 14px); padding: 14px 0 24px; }
+  .entry:not(.dday) { padding-left: 8px; padding-right: 8px; }
+  .entry:not(.dday):hover { border-radius: 12px; background: var(--field); }
+  .tick { display: block !important; flex: none; width: 20px; height: 20px; border: 2px solid #c3c9da; border-radius: 6px; }
+  [aria-pressed=true] > .tick { border-color: var(--main); background: var(--main); }
+  [aria-pressed=true] > .tick::after { content: ""; display: block; width: 5px; height: 10px; margin: 0 auto; border: solid #fff; border-width: 0 2px 2px 0; transform: rotate(45deg); }
+  .entry[aria-pressed=true] .cico { background: color-mix(in srgb, var(--c) 13%, #fff); }
+  .entry[aria-pressed=true] .cico .ico { display: block; }
+  .entry[aria-pressed=true] .cico::after { display: none; }
+  #assets .hero { margin-bottom: 18px; }
+  dialog { max-width: 480px; margin: auto; padding: 26px; border-radius: 24px; }
+  dialog[open] { animation-name: fade; }
+}
 
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }

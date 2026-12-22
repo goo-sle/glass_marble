@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=31">
+<link rel="stylesheet" href="style.css?v=33">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -125,7 +125,7 @@
   </div>
   <div class="card">
     <div id="catBar" class="bar"><h2 id="catLabel">분류</h2><button id="catAdd" class="iconbtn" aria-label="분류 추가"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button><button id="catDel" class="iconbtn" aria-label="고른 분류 수정·빼기"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14"/></svg></button></div>
-    <div id="cat" class="chips" role="radiogroup" aria-labelledby="catLabel"></div>
+    <div id="cat" role="radiogroup" aria-labelledby="catLabel"></div>
     <p id="catNote" class="note" role="status"></p>
     <label id="assetRow" class="field"><span>계좌</span><select id="asset"></select></label>
     <label id="takeRow" class="checks"><input id="take" type="checkbox">저축에서 꺼낸 돈</label>
@@ -183,7 +183,10 @@
   <button id="start"><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></i>영수증</button>
   <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>통계</button>
   <button id="openSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>설정</button>
+  <button id="sideAssets" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg>자산</button>
+  <button id="sideSearch" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>검색</button>
 </nav>
+<div id="pickBar" role="group" aria-label="고른 내역" hidden><button id="pickNo" class="ghost">취소</button><b id="pickCount" role="status"></b><button id="pickCat" class="primary">분류 바꾸기</button></div>
 <p id="saved" role="status"></p>
 
 <dialog id="ask" aria-labelledby="askTitle">
@@ -220,6 +223,16 @@
     <div class="fields"><label>이름<input id="catName" maxlength="12" required pattern=".*\S.*" placeholder="예: 반려동물" autocomplete="off"></label></div>
     <p class="error sheetError" role="alert"></p>
     <div class="two"><button type="button" class="ghost closeSheet">취소</button><button id="catOk" class="primary"></button></div>
+  </form>
+</dialog>
+
+<dialog id="pickSheet" aria-labelledby="pickTitle">
+  <form id="pickForm">
+    <h2 id="pickTitle"></h2>
+    <p id="pickNote" class="note"></p>
+    <div id="pickCats" role="radiogroup" aria-labelledby="pickTitle"></div>
+    <p class="error sheetError" role="alert"></p>
+    <div class="two"><button type="button" class="ghost closeSheet">취소</button><button class="primary">바꾸기</button></div>
   </form>
 </dialog>
 
@@ -277,8 +290,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=31"></script>
-<script src="scan.js?v=31"></script>
-<script type="module" src="app.js?v=31"></script>
+<script src="parse.js?v=33"></script>
+<script src="scan.js?v=33"></script>
+<script type="module" src="app.js?v=33"></script>
 </body>
 </html>
