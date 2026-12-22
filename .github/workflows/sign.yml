@@ -1,0 +1,22 @@
+# toss.xml(단축어 내용)을 고치면 맥에서 서명해 toss.shortcut으로 올린다. 서명이 없는 단축어는 아이폰이 받지 않고, 서명은 맥에서만 된다
+on:
+  push:
+    paths: [toss.xml, .github/workflows/sign.yml]
+permissions:
+  contents: write
+jobs:
+  sign:
+    runs-on: macos-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          sw_vers
+          mkdir out
+          cp toss.xml "토스 결제.shortcut"
+          plutil -convert binary1 "토스 결제.shortcut"
+          for i in 1 2 3; do shortcuts sign --mode anyone --input "토스 결제.shortcut" --output toss.shortcut && break; sleep 5; done
+          test "$(head -c 4 toss.shortcut)" = AEA1
+          git config user.name github-actions[bot]
+          git config user.email 41898282+github-actions[bot]@users.noreply.github.com
+          git add toss.shortcut && git commit -m "단축어 서명" && git push
