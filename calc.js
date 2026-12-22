@@ -1,7 +1,7 @@
 // 화면과 무관한 계산. 확인: node test_calc.mjs
 const z = n => String(n).padStart(2, '0');
 // 수입(in)·저축(save) 분류. 나머지는 모두 지출(out). 저축에서 꺼낸 돈은 금액이 음수다
-export const CATS_IN = ['고정수입', '부수입'], CATS_SAVE = ['예적금', '연금저축', '주식코인', '청약', '현금이체'];
+export const CATS_IN = ['고정수입', '부수입', '받은 경조사'], CATS_SAVE = ['예적금', '연금저축', '주식코인', '청약', '현금이체'];
 // 앱에서 추가한 분류(out·in·save)와 뺀 분류(hide). 뺀 것도 이미 적은 기록의 구분을 알아야 하므로 앞의 목록에는 남아 있다
 export const added = {};
 export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {} }, c);
@@ -150,4 +150,49 @@ export function splitVol(name, qty) {
 export function joinVol(name, text) {
   const m = text.match(/\d+(?:\.\d+)?\s?(?:ml|l|kg|g)/i), n = parseInt((m ? text.replace(m[0], '') : text).replace(/\D/g, ''), 10);
   return { name: m && name ? `${name} ${m[0]}` : name, qty: n || 1 };
+}
+
+// ---------- 경조사 ----------
+export const GIFT_OUT = '경조사비', GIFT_IN = '받은 경조사';
+const EVENT = /^(결혼|축의|조의|부의|장례|부고|돌|백일|생일|환갑|칠순|개업|집들이|화환|선물)(식|잔치|금|비|선물|축하)*$/;
+// 제목 '김철수 결혼 축의금' → { name: '김철수', event: '결혼 축의금' }
+export function person(store) {
+  const words = store.trim().split(/\s+/).filter(Boolean), isEvent = w => EVENT.test(w);
+  return { name: words.filter(w => !isEvent(w)).join(' '), event: words.filter(isEvent).join(' ') };
+}
+// 사람마다 보낸 돈(given)·받은 돈(got). 이름이 없는 기록은 name이 ''인 한 묶음
+export function gifts(list) {
+  const map = {};
+  for (const e of [...list].sort((a, b) => b.date.localeCompare(a.date))) for (const [cat, key] of [[GIFT_OUT, 'given'], [GIFT_IN, 'got']]) {
+    const part = e.items.filter(i => i.cat === cat);
+    if (!part.length) continue;
+    const { name, event } = person(e.store), amount = part.reduce((s, i) => s + i.amount, 0), p = map[name] ||= { name, given: 0, got: 0, list: [] };
+    p[key] += amount; p.list.push({ e, key, amount, event });
+  }
+  return Object.values(map);
+}
+
+// ---------- 리포트 ----------
+// size달(1·3·6·12)짜리 기간. 진행 중이면 직전 기간은 같은 날수까지만 비교한다
+export function span(size, month, today) {
+  const [y, k] = month.split('-').map(Number), at = Math.floor((k - 1) / size), start = `${y}-${z(at * size + 1)}`, last = addMonth(start, size - 1), before = addMonth(start, -size);
+  const from = start + '-01', end = dueDate(last, 31), now = from <= today && today < end, to = now ? today : end, prevEnd = dueDate(addMonth(start, -1), 31), same = plus(before + '-01', (Date.parse(to) - Date.parse(from)) / DAY);
+  return { name: `${y}년${{ 1: ` ${k}월`, 3: ` ${at + 1}분기`, 6: at ? ' 하반기' : ' 상반기', 12: '' }[size]}`, start, last, before, from, to, now, prevTo: now && same < prevEnd ? same : prevEnd };
+}
+// list는 직전 기간의 첫 달(before)부터 이번 기간 끝까지의 내역, fixed는 매달 나가는 돈의 분류
+export function report(list, s, fixed) {
+  const now = list.filter(e => e.date >= s.from), prev = only(list.filter(e => e.date < s.from && e.date <= s.prevTo), 'out'), out = only(now, 'out'), total = sum(out), add = (map, key, n) => { map[key] = (map[key] || 0) + n; };
+  const old = Object.fromEntries(byCat(prev)), day = {}, week = Array(7).fill(0), count = Array(7).fill(0), months = {};
+  let steady = 0;
+  for (const e of out) {
+    add(day, e.date, e.total); add(months, e.date.slice(0, 7), e.total);
+    for (const i of e.items) if (fixed.includes(i.cat)) steady += i.amount; else if (e.date <= s.to) week[new Date(e.date).getUTCDay()] += i.amount;
+  }
+  for (let d = s.from; d <= s.to; d = plus(d, 1)) count[new Date(d).getUTCDay()]++;
+  // 같은 곳에서 쓴 1회 평균: 두 기간 모두 두 번 이상 간 곳 중 가장 많이 달라진 곳
+  const shops = l => { const m = {}; for (const e of l) if (e.store && e.total > 0) (m[e.store] ||= []).push(e.total); return m; }, mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length), was = shops(prev);
+  const shop = Object.entries(shops(out)).filter(([k, a]) => a.length > 1 && was[k]?.length > 1).map(([name, a]) => ({ name, now: mean(a), before: mean(was[name]) })).sort((a, b) => Math.abs(b.now - b.before) - Math.abs(a.now - a.before))[0];
+  const few = out.filter(e => e.total > 0 && e.total < 10000);
+  return { total, before: sum(prev), hasPrev: prev.length > 0, income: sum(only(now, 'in')), saved: sum(only(now, 'save')), steady, cats: byCat(out).map(([cat, n]) => ({ cat, n, diff: n - (old[cat] || 0) })),
+    top: Object.entries(day).sort((a, b) => b[1] - a[1])[0], week: week.map((n, i) => (count[i] ? Math.round(n / count[i]) : 0)), few: { n: few.length, sum: sum(few) }, months: Object.entries(months).sort(), shop: shop && shop.now !== shop.before ? shop : null };
 }

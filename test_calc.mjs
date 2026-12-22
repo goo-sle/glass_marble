@@ -75,4 +75,21 @@ assert.equal(kindOf('용돈'), 'out');
 const term = { date: '2026-01-15', end: '2027-01-15', rate: 3 };
 assert.equal(payout({ ...term, monthly: 1e5 }), 1216497);
 for (const miss of [{ rate: 0 }, { date: '' }, { end: '' }, { end: '2025-01-01' }, { monthly: 0 }]) assert.equal(payout({ ...term, monthly: 1e5, ...miss }), 0);
+// 경조사: 제목에서 이름과 종류를 나누고 사람마다 모은다
+const { person, gifts, GIFT_IN, GIFT_OUT, span, report } = await import('./calc.js');
+assert.deepEqual(person('김철수 결혼 축의금'), { name: '김철수', event: '결혼 축의금' });
+assert.deepEqual(['돌쇠', '이모 돌잔치', '집들이 선물', ' 박영희  장례식 '].map(x => person(x).name), ['돌쇠', '이모', '', '박영희']);
+const rec = (date, store, ...items) => ({ date, store, memo: '', total: items.reduce((x, [, n]) => x + n, 0), items: items.map(([cat, amount]) => ({ cat, amount })) });
+const people = gifts([rec('2026-01-01', '김철수 결혼', [GIFT_OUT, 50000]), rec('2026-03-01', '김철수 돌', [GIFT_IN, 30000]), rec('2026-02-01', '선물', [GIFT_OUT, 1000], ['식료품', 9000]), rec('2026-02-02', '마트', ['식료품', 1])]);
+assert.deepEqual(people.map(p => [p.name, p.given, p.got, p.list.length]), [['김철수', 50000, 30000, 2], ['', 1000, 0, 1]]);
+// 리포트 기간: 진행 중이면 직전 기간은 같은 날수까지만
+assert.deepEqual(span(1, '2026-03', '2026-03-31'), { name: '2026년 3월', start: '2026-03', last: '2026-03', before: '2026-02', from: '2026-03-01', to: '2026-03-31', now: false, prevTo: '2026-02-28' });
+assert.deepEqual([1, 3, 6, 12].map(n => { const x = span(n, '2026-05', '2026-05-10'); return [x.name, x.from, x.to, x.before, x.prevTo].join(' '); }),
+  ['2026년 5월 2026-05-01 2026-05-10 2026-04 2026-04-10', '2026년 2분기 2026-04-01 2026-05-10 2026-01 2026-02-09', '2026년 상반기 2026-01-01 2026-05-10 2025-07 2025-11-07', '2026년 2026-01-01 2026-05-10 2025-01 2025-05-10']);
+const told = report([rec('2026-04-05', '카페', ['배달외식', 4000]), rec('2026-04-06', '카페', ['배달외식', 6000]), rec('2026-04-20', '비교에서 빠짐', ['식료품', 99999]),
+  rec('2026-05-01', '월세', ['월세', 500000]), rec('2026-05-04', '카페', ['배달외식', 7000]), rec('2026-05-04', '카페', ['배달외식', 9000]), rec('2026-05-05', '월급', ['고정수입', 1000000]), rec('2026-05-06', '적금', ['예적금', 100000])], span(1, '2026-05', '2026-05-10'), ['월세']);
+assert.deepEqual([told.total, told.before, told.income, told.saved, told.steady, told.top, told.few], [516000, 10000, 1000000, 100000, 500000, ['2026-05-01', 500000], { n: 2, sum: 16000 }]);
+assert.deepEqual(told.cats, [{ cat: '월세', n: 500000, diff: 500000 }, { cat: '배달외식', n: 16000, diff: 6000 }]);
+assert.deepEqual([told.shop, told.week], [{ name: '카페', now: 8000, before: 5000 }, [0, 16000, 0, 0, 0, 0, 0]]);
+assert.equal(report([], span(12, '2026-05', '2026-05-10'), []).total, 0);
 console.log('OK');

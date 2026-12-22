@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol } from './calc.js?v=33';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=34';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -9,6 +9,9 @@ if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사
 const fb = initializeApp({ projectId: 'uri-ledger-1f13d9', apiKey: 'AIzaSyB_ZHbL6JnS1YKexSnenOyPYbdfGqT1n-4', appId: '1:672181877975:web:a8befb53aad422d2b7c492' });
 const auth = initializeAuth(fb, { persistence: [indexedDBLocalPersistence, browserSessionPersistence] });
 const db = getFirestore(fb);
+// 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다
+const BOOKS = { us: ['우리집 가계부', '공동 · 2명'], me: ['내 가계부', '개인 · 나만 보기'] }, book = localStorage.book === 'me' ? 'me' : 'us', mine = book === 'me';
+const at = p => (mine ? ['personal', ME, ...p] : p), ref = (...p) => doc(db, ...at(p)), col = name => collection(db, ...at([name]));
 const NAMES = { icKXttirHJdlrKB44vOIH0m5VqB2: 'goosle', QvGB3fBVSmgsE7t0fRaO0LSnC1J2: 'yuri' };   // firestore.rules의 두 계정과 같아야 함
 const IDS = Object.keys(NAMES);
 // 분류 → [아이콘 선, 색]. 색은 흰 글자가 읽히는 진하기로 고를 것(캘린더 칸·구슬 위에 흰 글자를 얹는다)
@@ -18,7 +21,7 @@ const ICON = {
   꾸밈비: ['M12 3l2 7 7 2-7 2-2 7-2-7-7-2 7-2z', '#c2307a'], 의료비: ['M12 5v14M5 12h14', '#b3264a'], 교통비: ['M4 16v-4l2-6h12l2 6v4zM4 12h16M7 16v3M17 16v3', '#0b78a0'], '여행/자기계발': ['M3 12l18-8-6 16-3-7z', '#0a7a80'],
   경조사비: ['M3 6h18v12H3zM3 7l9 7 9-7', '#98409b'], 공과금: ['M13 3L5 14h6l-1 7 8-11h-6z', '#a86000'], '통신/구독': ['M7 3h10v18H7zM11 18h2', '#4b5bb5'], 월세: [HOUSE, '#5a6378'], 보험비: ['M12 3l8 3v6c0 5-4 8-8 9-4-1-8-4-8-9V6z', '#3f6f3a'],
   계모임: ['M9 11a3 3 0 1 0 0-6 3 3 0 0 0 0 6M3 20c0-4 2-6 6-6s6 2 6 6M16 5a3 3 0 0 1 0 6M17 14c3 0 4 3 4 6', '#8a5a00'], 집대출: [BANK, '#2146e0'],
-  고정수입: ['M4 6l4 12 4-12 4 12 4-12M3 11h18', '#0b7d52'], 부수입: [COIN, '#0b7d52'], 예적금: [PIG, '#6a4be0'], 연금저축: [SPROUT, '#6a4be0'], 주식코인: [CHART, '#6a4be0'], 청약: [KEY, '#6a4be0'], 현금이체: [SWAP, '#6a4be0'] };
+  고정수입: ['M4 6l4 12 4-12 4 12 4-12M3 11h18', '#0b7d52'], 부수입: [COIN, '#0b7d52'], [GIFT_IN]: ['M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5', '#0b7d52'], 예적금: [PIG, '#6a4be0'], 연금저축: [SPROUT, '#6a4be0'], 주식코인: [CHART, '#6a4be0'], 청약: [KEY, '#6a4be0'], 현금이체: [SWAP, '#6a4be0'] };
 const RECEIPT = ['M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6', '#5a6378'];
 // 앱에서 추가한 분류의 모양. 수입·저축은 구분마다 한 색, 지출은 추가한 순서대로 색을 돌려 쓴다
 const TAG = 'M4 4h8l8 8-8 8-8-8zM8 8v0', TAG_COLORS = ['#9c4221', '#1f6f6a', '#7b3fa0', '#4a6b1f', '#345a8a', '#a03050'];
@@ -74,27 +77,30 @@ async function limit(job, ms = 10000, tries = 2) {
 }
 
 // ---------- 화면 틀 ----------
-const TITLE = { home: '우리집 가계부', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
+const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '리포트', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
-const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets };
+const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
+const SIDE = { assets: ['sideAssets', 'goAssets', 'openAssets'], gift: ['sideGift', 'goGift'], report: ['sideReport', 'goReport'] };   // 하단 탭이 없는 화면 → 여는 버튼들
+let back = 'home';   // 그 화면을 닫으면 돌아갈 곳
 let homeScroll = 0, toastTimer;
 
 window.say = (id, msg) => { $(id).textContent = msg; };
 window.show = id => {
   endPick();
   if (cur === 'home') homeScroll = scrollY;
-  const back = id === 'home' && cur !== 'home', out = ['boot', 'login'].includes(id);
+  const toHome = id === 'home' && cur !== 'home', out = ['boot', 'login'].includes(id);
   cur = document.body.dataset.page = id;
-  for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets']) $(s).hidden = s !== id;
+  for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets', 'gift', 'report']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'assets', 'search'].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', 'assets'].includes(id);
+  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(id); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(id); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(id);
   if (TITLE[id]) say('title', TITLE[id]);
-  $('sideAssets').ariaCurrent = id === 'assets' ? 'page' : null; $('sideSearch').ariaCurrent = id === 'search' ? 'page' : null;
-  for (const [page, tab] of Object.entries(TAB)) $(tab).ariaCurrent = page === (TAB[id] ? id : from) ? 'page' : null;
+  for (const [page, [b]] of Object.entries(SIDE)) $(b).ariaCurrent = id === page ? 'page' : null;
+  if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
+  for (const [page, tab] of Object.entries(TAB)) $(tab).ariaCurrent = page === (TAB[id] ? id : SIDE[id] ? back : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
   if (id !== 'home' && !['boot', 'login'].includes(id) && !history.state?.inside) history.pushState({ inside: true }, '');
-  scrollTo(0, back ? homeScroll : 0);
+  scrollTo(0, toHome ? homeScroll : 0);
 };
 async function go(id) {
   if (!await leave()) return false;
@@ -103,13 +109,14 @@ async function go(id) {
   return true;
 }
 for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
-$('sideSearch').onclick = () => go('search');
+$('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
+for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[cur]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
 addEventListener('popstate', async () => {
   const sheet = document.querySelector('dialog[open]');
   if (sheet) sheet.close();
   else if (picks) endPick();
   else if (cur === 'form') { if (await go(from)) return; }
-  else if (cur === 'assets') return go(from);
+  else if (SIDE[cur]) return go(back);
   else if (TAB[cur] && cur !== 'home') return go('home');
   if ((cur !== 'home' || picks) && cur !== 'login') history.pushState({ inside: true }, '');
 });
@@ -149,13 +156,13 @@ document.addEventListener('input', ({ target: t }) => {
 // ---------- 로그인 ----------
 onAuthStateChanged(auth, user => {
   expenses = half = all = null; setCats(); days = []; assets = []; linked = null; budget = 0; skip = SKIP; known = {}; editing = null; picked = ''; from = 'home'; homeScroll = 0;
-  for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList', 'billList']) $(id).replaceChildren();
+  for (const id of ['list', 'cal', 'calList', 'items', 'cats', 'saves', 'trend', 'results', 'soon', 'dayList', 'assetList', 'billList', 'giftList', 'reportCards']) $(id).replaceChildren();
   for (const id of ['raw', 'statSum', 'statDiff', 'billSum', 'billRest', 'billHalf', 'billListSum', 'billListRest', 'billListHalf', 'found', 'assetSum', 'assetNote']) say(id, '');
   $('q').value = ''; document.querySelectorAll('dialog[open]').forEach(d => d.close()); Scan.reset();
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
   month = today().slice(0, 7);
-  show('home'); loadMonth(); openLink(location.hash);
+  drawBook(); show('home'); loadMonth(); openLink(location.hash);
 });
 
 // 아이디만 기억한다. 비밀번호는 앱이 저장하지 않고 휴대폰의 암호 저장 기능에 맡긴다
@@ -177,11 +184,12 @@ $('loginForm').onsubmit = async e => {
 };
 
 // ---------- 불러오기 ----------
-const between = (a, b) => getDocs(query(collection(db, 'expenses'), where('date', '>=', a + '-01'), where('date', '<=', b + '-31'))).then(read);
+const between = (a, b) => getDocs(query(col('expenses'), where('date', '>=', a + '-01'), where('date', '<=', b + '-31'))).then(read);
 // 추가한 분류를 모르면 수입·저축이 지출로 세어지므로 내역과 늘 함께 불러온다
-const loadCats = () => getDoc(doc(db, 'shared', 'cats')).then(d => setCats(d.data()));
+// 개인 가계부는 분류를 처음 고치기 전까지 공동 가계부의 분류를 그대로 쓴다
+const loadCats = async () => setCats((await getDoc(ref('shared', 'cats'))).data() || (mine ? (await getDoc(doc(db, 'shared', 'cats'))).data() : undefined));
 async function loadShared() {
-  const [a, b, s] = await Promise.all([getDocs(collection(db, 'days')), getDoc(doc(db, 'shared', 'budget')), getDocs(collection(db, 'assets')), loadCats()]);
+  const [a, b, s] = await Promise.all([getDocs(col('days')), getDoc(ref('shared', 'budget')), getDocs(col('assets')), loadCats()]);
   assets = read(s);
   days = read(a);
   budget = b.data()?.total || 0; skip = b.data()?.skip || SKIP;
@@ -210,7 +218,7 @@ async function loadStats() {
   }
 }
 // ponytail: 전체를 받아 휴대폰에서 찾는다. 몇 년치(수천 건)까지 충분하고, 느려지면 기간을 나눠 받을 것
-const loadAll = async () => ([all] = await limit(() => Promise.all([getDocs(collection(db, 'expenses')).then(read), loadCats()]), 20000))[0];
+const loadAll = async () => ([all] = await limit(() => Promise.all([getDocs(col('expenses')).then(read), loadCats()]), 20000))[0];
 async function loadSearch() {
   drawSearch();
   try { await loadAll(); if (auth.currentUser) drawSearch(); } catch (err) { if (!all) say('found', `자료를 불러오지 못했어요. 검색 탭을 다시 눌러 주세요. (${why(err)})`); }
@@ -225,7 +233,7 @@ function move(m) {
   endPick(); month = m; expenses = null; picked = ''; homeScroll = 0;
   LOAD[cur]();
 }
-for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, +b.dataset.move));
+for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, b.dataset.move * (cur === 'report' ? size : 1)));
 // 내역을 다시 불러오고, 새 버전이 배포돼 있으면(index.html의 app.js?v= 숫자가 다르면) 앱도 새로 연다
 $('reload').onclick = async () => {
   const b = $('reload');
@@ -297,7 +305,7 @@ $('pickForm').onsubmit = e => submit(e, async () => {
   // 배우자가 그사이 고치거나 지운 내역을 되돌리지 않도록 지금 저장된 것을 읽어 분류만 바꾼다
   await limit(async () => {
     const batch = writeBatch(db);
-    for (const d of await Promise.all(ids.map(id => getDoc(doc(db, 'expenses', id))))) {
+    for (const d of await Promise.all(ids.map(id => getDoc(ref('expenses', id))))) {
       if (d.exists() && kindOfEntry(d.data()) === kindOf(cat)) stage(batch, d.id, { ...d.data(), items: d.data().items.map(i => ({ ...i, cat })) });
     }
     return batch.commit();
@@ -335,7 +343,7 @@ const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onc
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
 let dayId;   // 고치고 있는 기념일의 id
 function openDay(a) {
-  dayId = a?.id || doc(collection(db, 'days')).id;
+  dayId = a?.id || doc(col('days')).id;
   say('dayTitle', a ? '기념일 고치기' : '기념일 추가'); $('dayRemove').hidden = !a;
   const base = a?.date || onDay() || today();
   $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
@@ -367,11 +375,11 @@ function drawDay(e) {
 }
 $('dayForm').oninput = drawDay;
 $('addDay').onclick = () => openDay();
-$('dayForm').onsubmit = e => submit(e, () => put(['days', dayId], dayData()), '저장했습니다.');
+$('dayForm').onsubmit = e => submit(e, () => put(ref('days', dayId), dayData()), '저장했습니다.');
 $('dayRemove').onclick = async () => {
   $('daySheet').close();
-  if (!await ask('이 기념일을 삭제할까요?', '두 사람 모두에게서 사라집니다.', '삭제', true)) return;
-  try { await limit(() => writeBatch(db).delete(doc(db, 'days', dayId)).commit()); toast('삭제했습니다.'); } catch (err) { toast(`삭제하지 못했어요. (${why(err)})`); return; }
+  if (!await ask('이 기념일을 삭제할까요?', mine ? '되돌릴 수 없습니다.' : '두 사람 모두에게서 사라집니다.', '삭제', true)) return;
+  try { await limit(() => writeBatch(db).delete(ref('days', dayId)).commit()); toast('삭제했습니다.'); } catch (err) { toast(`삭제하지 못했어요. (${why(err)})`); return; }
   LOAD[cur]?.();
 };
 
@@ -479,7 +487,7 @@ function drawStats() {
   const rest = bill(BILLS.filter(c => c !== RENT));
   say('billSum', fmt(bill(BILLS))); say('billRest', fmt(rest)); say('billHalf', fmt(Math.round(rest / 2)));
   const others = half.list.filter(e => e.date.startsWith(month) && kindOf(e.items[0].cat) !== 'out');
-  $('saveBox').hidden = !others.length;
+  $('saveBox').hidden = !others.length; $('billBox').hidden = mine;
   $('saves').replaceChildren(...recent(others).map(entry));
 }
 
@@ -510,7 +518,8 @@ function drawSearch() {
   say('found', list.length ? `${list.length}건 · ${sums.join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.');
   $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (whole(e) ? [entry(e)] : items(e).map(line(e))), part));
 }
-$('q').oninput = drawSearch;
+// PC는 검색창이 늘 보이므로 적기 시작하면 결과 화면을 연다
+$('q').oninput = async () => { if (cur === 'search') drawSearch(); else if ($('q').value.trim() && !await go('search')) $('q').value = ''; };
 
 // ---------- 지출 적기 ----------
 const radio = (name, value, text, color) => tint(el('label', {}, el('input', { type: 'radio', name, value }), el('span', { textContent: text })), color || '');
@@ -527,8 +536,10 @@ function chipSets(name, list) {
   return [['생활', living], ['매달 나가는 돈', monthly]].filter(([, l]) => l.length).map(([title, l]) => el('div', { className: 'chipset', role: 'group', ariaLabel: title }, el('h3', { textContent: title }), chips(l)));
 }
 function setCat(cat) {
-  $('cat').replaceChildren(...chipSets('cat', catsOf(kind, cat))); setRadio('cat', cat);
+  $('cat').replaceChildren(...chipSets('cat', catsOf(kind, cat))); setRadio('cat', cat); giftHint();
 }
+// 경조사는 제목의 이름으로 사람마다 모인다
+const giftHint = () => { $('store').placeholder = [GIFT_OUT, GIFT_IN].includes(catNow()) ? '이름과 종류 (예: 김철수 결혼)' : ''; };
 function setKind(k, cat) {
   kind = k; setRadio('kind', k); setCat(cat ?? catsOf(k)[0]);
   $('itemBox').hidden = k !== 'out'; $('takeRow').hidden = $('assetRow').hidden = k !== 'save';
@@ -562,12 +573,12 @@ function refreshCommon() {
   if (list.length) setCat(common(list));
   say('catNote', list.length && !common(list) ? '상품마다 분류가 다릅니다. 여기서 고르면 모두 바뀝니다.' : '');
 }
-$('cat').onchange = () => { rows().forEach(li => { li.dataset.cat = catNow(); }); refreshCommon(); };
+$('cat').onchange = () => { rows().forEach(li => { li.dataset.cat = catNow(); }); refreshCommon(); giftHint(); };
 // 배우자가 방금 고친 분류를 덮어쓰지 않도록 새로 읽은 목록을 고친다
 async function saveCats(edit) {
   await limit(loadCats);
   const next = edit();
-  await put(['shared', 'cats'], next); setCats(next);
+  await put(ref('shared', 'cats'), next); setCats(next);
 }
 let renaming = '';   // 이름을 고치고 있는 분류. 비어 있으면 새 분류 추가
 function openCat(cat = '') {
@@ -624,7 +635,7 @@ $('total').oninput = check;
 
 function openForm(e, title) {
   for (const id of ['formError', 'homeError']) say(id, '');
-  $('date').value = e.date; $('store').value = e.store; $('memo').value = e.memo; const first = e.items[0]?.cat || catsOf('out')[0], k = kindOf(first), minus = k === 'save' && e.total < 0;
+  $('date').value = e.date; $('store').value = e.store; $('memo').value = e.memo; const first = e.items[0]?.cat || e.cat || catsOf('out')[0], k = kindOf(first), minus = k === 'save' && e.total < 0;
   $('total').value = e.total ? (minus ? -e.total : e.total).toLocaleString() : '';
   // 품목 없이 금액만 적은 지출은 이름 없는 품목 하나로 저장돼 있다 → 다시 열 때도 금액 칸만 보여 준다
   const plain = e.items.length === 1 && !e.items[0].name && !e.items[0].code;
@@ -637,7 +648,7 @@ function openForm(e, title) {
   refreshCommon(); check(); say('title', title); show('form');
   clean = Scan.active ? '' : snap();   // 방금 읽은 영수증은 손대지 않았어도 나갈 때 물어본다
 }
-const newEntry = () => { from = cur === 'calendar' ? cur : 'home'; return { id: doc(collection(db, 'expenses')).id, isNew: true }; };
+const newEntry = () => { from = ['calendar', 'gift'].includes(cur) ? cur : 'home'; return { id: doc(col('expenses')).id, isNew: true }; };
 
 $('start').onclick = async () => {
   if (!await leave()) return;
@@ -658,7 +669,7 @@ window.onScan = async (r, info) => {
   const keep = editing?.isNew && rows().length;   // 이어 찍은 경우 이미 고른 값을 유지
   const codes = [...new Set(r.items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
   // 전에 고친 이름을 불러온다. 늦으면 읽은 이름 그대로 보여 준다
-  await limit(() => Promise.all(codes.map(async c => { const d = await getDoc(doc(db, 'products', c)); if (d.exists()) known[c] = d.data(); })), 4000, 1).catch(() => {});
+  await limit(() => Promise.all(codes.map(async c => { const d = await getDoc(ref('products', c)); if (d.exists()) known[c] = d.data(); })), 4000, 1).catch(() => {});
   // 분류는 영수증 전체에 하나. 전에 기억한 상품들의 분류가 모두 같으면 그것으로 시작한다
   const cat = (keep && catNow()) || common(r.items.map(i => known[i.code]).filter(Boolean)) || catsOf('out')[0];
   editing ||= newEntry();
@@ -670,13 +681,13 @@ window.onScan = async (r, info) => {
   if (!r.date) say('formError', '날짜를 못 읽었어요. 맞는지 확인해 주세요.');
 };
 
-const sameDay = async (id, date, total) => read(await getDocs(query(collection(db, 'expenses'), where('date', '==', date)))).find(e => e.id !== id && e.total === total);
+const sameDay = async (id, date, total) => read(await getDocs(query(col('expenses'), where('date', '==', date)))).find(e => e.id !== id && e.total === total);
 // 바코드가 있고 이름이나 분류가 기억과 다르면 새로 기억한다
 const learn = i => /^\d{12,14}$/.test(i.code) && i.name && (known[i.code]?.name !== i.name || known[i.code]?.cat !== i.cat);
 // 내역 하나와 그 상품들의 기억을 함께 저장할 목록에 넣는다
 function stage(batch, id, data) {
-  batch.set(doc(db, 'expenses', id), { ...data, by: ME, at: serverTimestamp() });
-  for (const i of data.items) if (learn(i)) batch.set(doc(db, 'products', i.code), { name: i.name, cat: i.cat });
+  batch.set(ref('expenses', id), { ...data, by: ME, at: serverTimestamp() });
+  for (const i of data.items) if (learn(i)) batch.set(ref('products', i.code), { name: i.name, cat: i.cat });
 }
 const saving = on => { $('save').disabled = $('remove').disabled = on; say('save', on ? '저장하는 중' : '저장'); };
 
@@ -714,7 +725,7 @@ $('remove').onclick = async () => {
   if (!await ask('이 내역을 삭제할까요?', `${nameOf(e)} ${fmt(e.total)}. 되돌릴 수 없습니다.`, '삭제', true)) return;
   saving(true); say('save', '삭제하는 중');
   try {
-    await limit(() => writeBatch(db).delete(doc(db, 'expenses', e.id)).commit());
+    await limit(() => writeBatch(db).delete(ref('expenses', e.id)).commit());
     done(e.date, '삭제했습니다.');
   } catch (err) { trouble(err, '삭제'); }
 };
@@ -731,7 +742,7 @@ function trouble(err, what) {
 }
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || catsOf('out')[0] }).focus(); refreshCommon(); check(); };
-$('cancel').onclick = () => go(cur === 'search' ? 'home' : from);
+$('cancel').onclick = () => go(cur === 'search' ? 'home' : SIDE[cur] ? back : from);
 $('copy').onclick = async () => {
   try { await navigator.clipboard.writeText([$('info').textContent, $('check').textContent, $('raw').textContent].join('\n')); toast('복사했습니다.'); } catch { toast('복사하지 못했어요. 글자를 직접 선택해 주세요.'); }
 };
@@ -740,11 +751,10 @@ $('copy').onclick = async () => {
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
 const ASSET = { 예금: [[BANK, '#0b78a0'], '예적금'], 적금: [[PIG, '#6a4be0'], '예적금'], 현금: [[SWAP, '#0b7d52'], '현금이체'], 청약: [[KEY, '#a86000'], '청약'], 연금: [[SPROUT, '#3f6f3a'], '연금저축'], 주식: [[CHART, '#d03f1b'], '주식코인'], 코인: [[COIN, '#8a5a00'], '주식코인'], 부동산: [[HOUSE, '#2146e0'], ''] };
 $('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a) setCat(ASSET[a.type][1]); };
-$('goAssets').onclick = $('openAssets').onclick = $('sideAssets').onclick = () => { from = cur; go('assets'); };
 async function loadAssets() {
   drawAssets();
   try {
-    const [list] = await limit(() => Promise.all([getDocs(query(collection(db, 'expenses'), where('asset', '>', ''))).then(read), loadShared()]));
+    const [list] = await limit(() => Promise.all([getDocs(query(col('expenses'), where('asset', '>', ''))).then(read), loadShared()]));
     if (!auth.currentUser) return;
     linked = {}; for (const e of list) linked[e.asset] = (linked[e.asset] || 0) + e.total;
     say('assetError', ''); drawAssets();
@@ -782,7 +792,7 @@ function assetFields() {
 $('assetType').onchange = assetFields;
 function openAsset(a) {
   if (!linked) return;
-  assetId = a?.id || doc(collection(db, 'assets')).id;
+  assetId = a?.id || doc(col('assets')).id;
   const n = x => (x ? x.toLocaleString() : '');
   say('assetTitle', a ? '자산 고치기' : '자산 추가'); $('assetRemove').hidden = !a;
   $('assetName').value = a?.name || ''; $('assetType').value = a?.type || '예금'; $('assetNow').value = n(a && (VALUED.includes(a.type) ? a.value : worth(a, linked[a.id]))); $('assetBuy').value = n(a?.buy);
@@ -794,17 +804,107 @@ $('assetForm').onsubmit = e => submit(e, () => {
   const type = $('assetType').value, valued = VALUED.includes(type), now = won($('assetNow').value), term = TERM.includes(type), date = $('assetDate').value, end = type === '적금' ? $('assetEnd').value : '';
   if (date && end && end <= date) throw Object.assign(new Error(), { say: '만기일은 시작일보다 뒤여야 해요.' });
   // 계좌는 적은 잔액에서 연결된 기록을 뺀 값을 저장해, 뒤에 적는 저축이 그 위에 더해지게 한다
-  return put(['assets', assetId], { name: $('assetName').value.trim(), type, value: valued ? now : now - (linked[assetId] || 0), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim() });
+  return put(ref('assets', assetId), { name: $('assetName').value.trim(), type, value: valued ? now : now - (linked[assetId] || 0), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim() });
 }, '저장했습니다.');
 $('assetRemove').onclick = async () => {
   $('assetSheet').close();
   if (!await ask('이 자산을 삭제할까요?', '연결된 저축 기록은 그대로 남습니다.', '삭제', true)) return;
-  try { await limit(() => writeBatch(db).delete(doc(db, 'assets', assetId)).commit()); toast('삭제했습니다.'); } catch (err) { return toast(`삭제하지 못했어요. (${why(err)})`); }
+  try { await limit(() => writeBatch(db).delete(ref('assets', assetId)).commit()); toast('삭제했습니다.'); } catch (err) { return toast(`삭제하지 못했어요. (${why(err)})`); }
   loadAssets();
 };
 
+// ---------- 경조사 ----------
+let giftShow = '';   // 전체, 보냄(given), 받음(got)
+$('giftKind').replaceChildren(...[['', '전체'], ['given', '보냄'], ['got', '받음']].map(([k, text]) => radio('giftKind', k, text))); setRadio('giftKind', '');
+$('giftKind').onchange = () => { giftShow = document.querySelector('[name=giftKind]:checked').value; drawGift(); };
+$('giftQ').oninput = drawGift;
+async function loadGift() {
+  drawGift();
+  try { await loadAll(); say('giftError', ''); if (auth.currentUser) drawGift(); } catch (err) { say('giftError', loadFail(err)); }
+}
+function drawGift() {
+  if (!all) { say('giftGiven', '…'); say('giftGot', '…'); return $('giftList').replaceChildren(...skeleton(2)); }
+  const everyone = gifts(all), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
+  const list = everyone.filter(p => (!giftShow || p[giftShow]) && named(p).toLowerCase().includes(q));
+  say('giftGiven', fmt(add('given'))); say('giftGot', fmt(add('got')));
+  const open = new Set([...$('giftList').querySelectorAll('details[open]')].map(d => d.dataset.name));
+  $('giftList').replaceChildren(...(list.length ? list.map(p => {
+    const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].key === 'got' ? GIFT_IN : GIFT_OUT),
+      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
+      el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
+    ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [x.e.date.replaceAll('-', '.'), x.event, x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
+    d.dataset.name = p.name;
+    return d;
+  }) : [everyone.length ? el('p', { className: 'note', textContent: '해당하는 기록이 없습니다.' }) : empty('경조사 기록이 없습니다', '제목에 이름을 적으면 사람마다 모입니다.')]));
+}
+for (const [id, cat] of [['giftOut', GIFT_OUT], ['giftIn', GIFT_IN]]) $(id).onclick = () => {
+  Scan.reset(); editing = newEntry();
+  openForm({ date: today(), store: '', memo: '', total: 0, items: [], cat }, cat === GIFT_IN ? '받은 돈 적기' : '보낸 돈 적기');
+};
+
+// ---------- 리포트 ----------
+let size = 1, told = null;   // 몇 달짜리 리포트인지, 불러온 자료
+$('reportSize').replaceChildren(...[[1, '월간'], [3, '분기'], [6, '반기'], [12, '연간']].map(([n, text]) => radio('reportSize', String(n), text))); setRadio('reportSize', '1');
+$('reportSize').onchange = () => { size = +document.querySelector('[name=reportSize]:checked').value; loadReport(); };
+async function loadReport() {
+  const s = span(size, month, today()), stale = () => s.name !== span(size, month, today()).name || !auth.currentUser;
+  if (told?.name !== s.name) told = null;
+  drawReport(s);
+  try {
+    const [list] = await limit(() => Promise.all([between(s.before, s.last), loadCats()]), 20000);
+    if (stale()) return;
+    told = { name: s.name, list }; say('reportError', ''); drawReport(s);
+  } catch (err) { if (!stale()) say('reportError', loadFail(err)); }
+}
+function drawReport(s) {
+  say('reportName', s.name);
+  if (!told) { say('reportHead', '…'); say('reportSub', ''); return $('reportCards').replaceChildren(...skeleton(3)); }
+  const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}보다`;
+  $('reportHead').replaceChildren(...whole(r.total ? `${fmt(r.total)} 썼습니다.` : '적은 지출이 없습니다.'));
+  $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than} ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : '같아요.'}`));
+  const card = (title, text, ...kids) => el('section', { className: 'card told' }, el('h2', { textContent: title }), el('p', {}, ...whole(text)), ...kids);
+  // [이름, 금액, 막대 위에 적을 글자]
+  const bars = list => { const max = Math.max(1, ...list.map(([, n]) => n)); return el('div', { className: 'bars' }, ...list.map(([name, n]) => { const i = el('i', { className: n === max ? 'max' : '' }); i.style.height = `${Math.max(0, n) / max * 100}%`; return el('div', {}, el('small', { textContent: n ? short(n) : '' }), el('span', {}, i), el('small', { textContent: name })); })); };
+  const line = (look, name, note, n) => el('div', { className: 'entry' }, look, el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', {}, ...whole(note))), el('span', { className: 'won', textContent: fmt(n) }));
+  const DAYS = '일월화수목금토', best = r.week.indexOf(Math.max(...r.week)), [first] = r.cats, cards = [];
+  if (r.total > 0) {
+    if (size > 1 && r.months.length > 1) cards.push(card('달별 지출', `한 달 평균 ${fmt(Math.round(r.total / r.months.length))} 썼습니다.`, bars(r.months.map(([m, n]) => [`${+m.slice(5)}월`, n]))));
+    cards.push(card('많이 쓴 분류', `${labelOf(first.cat)}에 가장 많이 썼습니다. 전체의 ${pct(first.n, r.total)}%예요.`, ...r.cats.filter(c => c.n > 0).slice(0, 5).map(c => line(icon(c.cat), labelOf(c.cat), !r.hasPrev ? `${pct(c.n, r.total)}%` : c.diff ? `${than} ${short(Math.abs(c.diff))}${Math.abs(c.diff) < 1e4 ? '원' : ' 원'} ${c.diff > 0 ? '늘었어요' : '줄었어요'}` : '그대로예요', c.n))));
+    if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.`, el('dl', { className: 'tiles' }, ...[['수입', r.income], ['저축', r.saved], ['남은 돈', r.income - r.saved - r.total]].map(([k, n]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: fmt(n) }))))));
+    if (r.steady > 0) cards.push(card('매달 나가는 돈', `월세·공과금처럼 매달 나가는 돈이 전체의 ${pct(r.steady, r.total)}%입니다.`, el('dl', { className: 'tiles' }, ...[['매달 나가는 돈', r.steady], ['생활에 쓴 돈', r.total - r.steady]].map(([k, n]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: fmt(n) }))))));
+    if (r.week[best] > 0) cards.push(card('요일별 하루 평균', `${DAYS[best]}요일에 가장 많이 썼습니다. 매달 나가는 돈은 뺀 금액이에요.`, bars(r.week.map((n, i) => [DAYS[i], n]))));
+    cards.push(card('가장 많이 쓴 날', `${dayName(r.top[0])}에 ${fmt(r.top[1])} 썼습니다.`));
+    if (r.shop) cards.push(card('자주 간 곳', `${r.shop.name}에서 한 번에 쓰는 돈이 ${fmt(Math.abs(r.shop.now - r.shop.before))} ${r.shop.now > r.shop.before ? '늘었습니다' : '줄었습니다'}. 1회 평균 ${fmt(r.shop.now)}이에요.`));
+    if (r.few.n) cards.push(card('1만 원 미만 결제', `${r.few.n}건을 모으면 ${fmt(r.few.sum)}입니다.`));
+  }
+  $('reportCards').replaceChildren(...(cards.length ? cards : [empty('보여 줄 기록이 없습니다', '지출을 적으면 여기에 정리됩니다.')]));
+}
+
+// ---------- 가계부 바꾸기 ----------
+function drawBook() {
+  for (const b of document.querySelectorAll('.bookName')) b.textContent = BOOKS[book][0];
+  say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book;
+  $('bookList').replaceChildren(...Object.entries(BOOKS).map(([k, [name, sub]]) => el('button', { className: 'entry', ariaCurrent: k === book ? 'true' : null, onclick: () => changeBook(k) },
+    el('span', { className: `mark ${k}`, ariaHidden: 'true', textContent: name[0] }), el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', { textContent: sub })))));
+  say('budgetNote', `${mine ? '' : '두 사람에게 똑같이 적용됩니다. '}비워 두면 예산을 쓰지 않습니다.`);
+  say('dayNote', `등록하면 캘린더에 나오고, 30일 전부터 홈에 뜹니다.${mine ? ' 휴대폰 알림은 공동 가계부의 기념일만 옵니다.' : ''}`);
+}
+async function changeBook(k) {
+  $('bookMenu').hidePopover();
+  if (k === book || !await leave()) return;
+  localStorage.book = k; location.reload();
+}
+// 누른 버튼 바로 아래에 펼친다
+$('bookMenu').addEventListener('beforetoggle', e => {
+  const b = [$('topBook'), $('sideBook')].find(b => b.getClientRects().length), r = b.getBoundingClientRect();
+  if (e.newState === 'open') { $('bookMenu').style.top = `${r.bottom + 6}px`; $('bookMenu').style.left = `${Math.min(r.left, innerWidth - 232)}px`; }
+});
+$('bookSettings').onclick = () => { $('bookMenu').hidePopover(); go('settings'); };
+$('bookLogout').onclick = () => { $('bookMenu').hidePopover(); $('logout').click(); };
+
 // ---------- 설정 ----------
 function drawSettings() {
+  $('payRow').hidden = !SHORTCUT || NAMES[ME] !== 'goosle';   // 봇이 지금은 goosle의 결제만 받는다
   say('budgetNow', budget ? fmt(budget) : '안 정함'); say('dayCount', days.length ? `${days.length}개` : '');
   $('dayList').replaceChildren(...days.map(a => [a, nextDay(a, today())]).sort((x, y) => (x[1]?.date || '9').localeCompare(y[1]?.date || '9')).map(([a, n]) => dayEntry(a, n, n ? REPEAT[a.repeat] : '지남')));
 }
@@ -816,7 +916,7 @@ async function submit(e, job, msg) {
   try { await job(); form.closest('dialog').close(); toast(msg); LOAD[cur]?.(); } catch (err) { error.textContent = err.say || `저장하지 못했어요. 다시 해 주세요. (${why(err)})`; }
   b.disabled = false;
 }
-const put = (path, data) => limit(() => writeBatch(db).set(doc(db, ...path), data).commit());
+const put = (to, data) => limit(() => writeBatch(db).set(to, data).commit());
 
 const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() : '';
   $('budgetCats').replaceChildren(...catsOf('out').map(c => tint(el('label', {}, el('input', { type: 'checkbox', value: c, checked: !skip.includes(c) }), el('span', { textContent: labelOf(c) })), colorOf(c))));
@@ -825,7 +925,7 @@ const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() 
 $('budgetRow').onclick = $('setBudget').onclick = openBudget;
 // 지금 목록에 없는(뺀) 분류의 설정은 그대로 둔다
 const budgetSkip = () => { const boxes = [...$('budgetCats').querySelectorAll('input')]; return [...skip.filter(c => !boxes.some(b => b.value === c)), ...boxes.filter(b => !b.checked).map(b => b.value)]; };
-$('budgetForm').onsubmit = e => submit(e, () => put(['shared', 'budget'], { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
+$('budgetForm').onsubmit = e => submit(e, () => put(ref('shared', 'budget'), { total: Math.max(0, won($('budget').value)), skip: budgetSkip() }), '예산을 저장했습니다.');
 
 $('export').onclick = async () => {
   const b = $('export');
@@ -861,6 +961,20 @@ $('logout').onclick = async () => {
   signOut(auth);
 };
 
+// ---------- 토스 결제 연결 ----------
+// 완성된 단축어의 iCloud 공유 링크. 공개되는 주소라 비밀 값은 단축어에 넣지 않고, 추가할 때 붙여넣는다. 비어 있으면 설정에 나오지 않는다
+const SHORTCUT = '';
+let payKey = '';
+$('payRow').onclick = async () => {
+  sheet('paySheet'); $('payAdd').disabled = true; say('payError', '');
+  try { payKey = (await limit(() => getDoc(doc(db, 'personal', ME, 'shared', 'pay')))).data()?.key || ''; } catch (err) { return say('payError', loadFail(err)); }
+  if (payKey) $('payAdd').disabled = false; else say('payError', '이 계정의 비밀 값이 아직 없어요.');
+};
+$('payAdd').onclick = async () => {
+  try { await navigator.clipboard.writeText(payKey); } catch { return say('payError', '비밀 값을 복사하지 못했어요. 다시 눌러 주세요.'); }
+  location.href = SHORTCUT;
+};
+
 // ---------- 알림 ----------
 // 보내는 쪽은 봇(notion-bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
 const PUSH_KEY = 'BIoKc7nvfBZeiPVE2MaiW6hHZXRT_dCpZbfJXFHrYU-9eYxcndeVTipJ5yQBGe8HCkpZhCle7yHGMjt-_CgHCFc';
@@ -878,7 +992,7 @@ const PUSH_KINDS = [['bill', '매달 1일 정산'], ['1', '기념일 1일 전'],
 const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
 async function pushSave(s, kinds) {
   const { endpoint, keys } = s.toJSON();
-  await put((await pushRef(s)).path.split('/'), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds });
+  await put(await pushRef(s), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds });
   localStorage.pushKinds = kinds.join();
 }
 async function pushOn() {
@@ -910,6 +1024,7 @@ $('pushRow').onchange = async () => {
 async function openLink(link) {
   const [, id, m] = /^#(stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
   if (!id || !auth.currentUser || !await leave()) return;
+  if (mine) { localStorage.book = 'us'; history.replaceState(history.state, '', link); return location.reload(); }   // 알림은 공동 가계부의 것
   history.replaceState(history.state, '', './');
   month = m; expenses = null; picked = ''; show(id); LOAD[id]();
 }
