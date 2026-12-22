@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=44';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=45';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -149,10 +149,26 @@ function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
 function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
 // 열린 창(dialog)보다 앞에 보이려면 popover를 매번 다시 띄워야 한다
-function toast(msg) {
+// undo를 주면 '되돌리기' 버튼이 붙고 조금 더 오래 떠 있다
+function toast(msg, undo) {
   const box = $('saved');
-  say('saved', msg); clearTimeout(toastTimer); box.hidePopover?.(); box.showPopover?.();
-  toastTimer = setTimeout(() => { say('saved', ''); box.hidePopover?.(); }, 2500);
+  (document.querySelector('dialog[open]') || document.body).append(box);   // 창이 열려 있으면 그 바깥의 버튼은 눌리지 않는다
+  say('saved', msg); if (undo) box.append(el('button', { textContent: '되돌리기', onclick: undo })); clearTimeout(toastTimer); box.hidePopover?.(); box.showPopover?.();
+  toastTimer = setTimeout(() => { say('saved', ''); box.hidePopover?.(); }, undo ? 7000 : 2500);
+}
+// 지우면서 그 순간 저장돼 있던 것을 돌려준다(배우자가 그사이 고친 내용까지). 응답이 늦어 두 번 실행돼도 처음 읽은 것을 지킨다
+async function wipe(target) {
+  let kept;
+  await limit(async () => { const d = await getDoc(target); if (d.exists()) kept = d.data(); await writeBatch(db).delete(target).commit(); });
+  return kept;
+}
+// 같은 id로 다시 저장한다. more는 저장 규칙이 요구하는 칸(내역의 적은 사람·시각)
+function toastWiped(target, kept, more) {
+  const undo = async () => {
+    toast('되돌리는 중');
+    try { await put(target, { ...kept, ...more?.() }); half = null; toast('되돌렸습니다.'); LOAD[cur]?.(); } catch (err) { toast(`되돌리지 못했어요. (${why(err)})`, undo); }
+  };
+  toast('삭제했습니다.', kept && undo);
 }
 
 // 적던 내용이 있으면 물어보고 입력 화면을 닫는다
@@ -425,10 +441,10 @@ $('dayForm').onsubmit = e => submit(e, () => put(ref('days', dayId), dayData()),
 async function erase(id, title, body, target) {
   $(id).close();
   if (!await ask(title, body, '삭제', true)) return;
-  try { await limit(() => writeBatch(db).delete(target).commit()); toast('삭제했습니다.'); } catch (err) { return toast(`삭제하지 못했어요. (${why(err)})`); }
+  try { toastWiped(target, await wipe(target)); } catch (err) { return toast(`삭제하지 못했어요. (${why(err)})`); }
   LOAD[cur]?.();
 }
-$('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까요?', mine ? '되돌릴 수 없습니다.' : '두 사람 모두에게서 사라집니다.', ref('days', dayId));
+$('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까요?', mine ? '' : '두 사람 모두에게서 사라집니다.', ref('days', dayId));
 
 function draw() {
   const [y, m] = month.split('-'), now = month === today().slice(0, 7);
@@ -778,11 +794,11 @@ $('save').onclick = async () => {
 
 $('remove').onclick = async () => {
   const e = editing;
-  if (!await ask('이 내역을 삭제할까요?', `${nameOf(e)} ${fmt(e.total)}. 되돌릴 수 없습니다.`, '삭제', true)) return;
+  if (!await ask('이 내역을 삭제할까요?', `${nameOf(e)} ${fmt(e.total)}`, '삭제', true)) return;
   saving(true); say('save', '삭제하는 중');
   try {
-    await limit(() => writeBatch(db).delete(ref('expenses', e.id)).commit());
-    done(e.date, '삭제했습니다.');
+    const target = ref('expenses', e.id), kept = await wipe(target);
+    done(e.date); toastWiped(target, kept, () => ({ by: ME, at: serverTimestamp() }));
   } catch (err) { trouble(err, '삭제'); }
 };
 
@@ -790,7 +806,7 @@ function done(date, msg) {
   Scan.reset(); editing = null; saving(false); half = null;
   if (['home', 'calendar'].includes(from) && month !== date.slice(0, 7)) { month = date.slice(0, 7); expenses = null; picked = ''; homeScroll = 0; }
   if (from === 'calendar') picked = date;
-  toast(msg); show(from); LOAD[from]();
+  if (msg) toast(msg); show(from); LOAD[from]();
 }
 function trouble(err, what) {
   saving(false);
@@ -1094,7 +1110,7 @@ async function pushOff(s) {
   await limit(() => writeBatch(db).delete(ref).commit());
 }
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
-const PUSH_KINDS = [['bill', '매달 1일 정산'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
+const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산 80%·100% 넘을 때'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
 const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
 async function pushSave(s, kinds) {
   const { endpoint, keys } = s.toJSON();
@@ -1128,7 +1144,7 @@ $('pushRow').onchange = async () => {
 };
 // 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
 async function openLink(link) {
-  const [, id, m] = /^#(stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
+  const [, id, m] = /^#(home|stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
   if (!id || !auth.currentUser || !await leave()) return;
   if (mine) { localStorage.book = 'us'; history.replaceState(history.state, '', link); return location.reload(); }   // 알림은 공동 가계부의 것
   history.replaceState(history.state, '', './');

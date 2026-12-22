@@ -81,7 +81,7 @@ service cloud.firestore {
       allow delete: if member();
       allow create, update: if member() && id.matches('^[0-9a-f]{64}$')
         && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'kinds'])
-        && request.resource.data.kinds is list && request.resource.data.kinds.hasOnly(['bill', '7', '1'])
+        && request.resource.data.kinds is list && request.resource.data.kinds.hasOnly(['bill', 'budget', '7', '1'])
         && text(request.resource.data.endpoint, 1000)
         && request.resource.data.endpoint.matches('^https://(fcm[.]googleapis[.]com|web[.]push[.]apple[.]com|updates[.]push[.]services[.]mozilla[.]com|[a-z0-9-]+[.]notify[.]windows[.]com)/.*')
         && text(request.resource.data.p256dh, 200) && text(request.resource.data.auth, 100);

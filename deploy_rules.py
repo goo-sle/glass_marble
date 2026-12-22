@@ -33,7 +33,7 @@ CASES += [("본인 비공개 영역", u == ME, u, m, f"personal/{ME}/{p}", {"x":
 AST = {"name": "시험", "type": "적금", "value": -5, "buy": 0, "date": "", "place": "", "note": ""}
 DAY = {"name": "시험", "date": "2020-02-29", "repeat": "year", "lunar": True}
 CAT = {"out": ["반려동물"], "in": [], "save": [], "hide": ["월세"]}
-PUSH, PID = {"endpoint": "https://web.push.apple.com/abc", "p256dh": "x", "auth": "y", "kinds": ["bill", "7", "1"]}, "push/" + "a1" * 32
+PUSH, PID = {"endpoint": "https://web.push.apple.com/abc", "p256dh": "x", "auth": "y", "kinds": ["bill", "budget", "7", "1"]}, "push/" + "a1" * 32
 FIX = {"name": "월세", "amount": 0, "day": 31, "cat": "월세", "paidBy": ME}
 CASES += [
     ("남의 이름으로 저장", False, ME, "create", "expenses/a", expense(YOU)),

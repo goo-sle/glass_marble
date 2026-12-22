@@ -92,6 +92,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 #nav i { display: grid; place-items: center; width: 60px; height: 60px; margin-top: -30px; border-radius: 50%; background: var(--main); color: #fff; box-shadow: 0 0 0 5px var(--card); }
 #nav #start { color: var(--hi); }
 #saved:not(:empty) { position: fixed; inset: auto auto calc(var(--nav) + 40px) 50%; border: 0; z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--z) - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--tip); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: in .18s ease-out; animation-name: fade; }
+#saved button { display: inline-block; width: auto; min-height: 44px; margin: -10px -14px -10px 6px; padding: 0 14px; background: none; color: #b3c0ff; font-size: 15px; pointer-events: auto; }
 @keyframes fade { from { opacity: 0; } }
 
 /* 아래에서 올라오는 창 */
