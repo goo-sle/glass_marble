@@ -36,7 +36,12 @@ export function toSolar(lunar) {
   let map = lunarYears[y];
   if (!map) {
     map = lunarYears[y] = {};
-    for (let i = 0, d = `${y}-01-20`; i < 400; i++, d = plus(d, 1)) { const p = lunarParts(d); if (p.y === y && !p.leap) map[`${z(p.m)}-${z(p.d)}`] = d; }
+    // 한 달은 29일이나 30일 → 매달 1일만 찾아 채운다(날마다 계산하면 휴대폰에서 첫 화면이 늦어진다)
+    for (let d = plus(`${y}-01-20`, 1 - lunarParts(`${y}-01-20`).d), p; (p = lunarParts(d)).y <= y;) {
+      const n = lunarParts(plus(d, 29)).d === 1 ? 29 : 30;
+      if (p.y === y && !p.leap) for (let i = 0; i < n; i++) map[`${z(p.m)}-${z(i + 1)}`] = plus(d, i);
+      d = plus(d, n);
+    }
   }
   const key = lunar.slice(5);
   return map[key] || map[key.slice(0, 3) + '29'];
