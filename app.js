@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=38';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=39';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -140,7 +140,12 @@ for (const b of document.querySelectorAll('.closeSheet')) b.onclick = () => b.cl
 function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
 function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
-function toast(msg) { say('saved', msg); clearTimeout(toastTimer); toastTimer = setTimeout(() => say('saved', ''), 2500); }
+// 열린 창(dialog)보다 앞에 보이려면 popover를 매번 다시 띄워야 한다
+function toast(msg) {
+  const box = $('saved');
+  say('saved', msg); clearTimeout(toastTimer); box.hidePopover?.(); box.showPopover?.();
+  toastTimer = setTimeout(() => { say('saved', ''); box.hidePopover?.(); }, 2500);
+}
 
 // 적던 내용이 있으면 물어보고 입력 화면을 닫는다
 const snap = () => JSON.stringify([$('date').value, $('store').value, $('memo').value, won($('total').value), kind, $('take').checked, $('asset').value, catNow(), formItems()]);
@@ -969,7 +974,7 @@ $('logout').onclick = async () => {
 // 웹앱은 단축어를 대신 만들 수 없다(파일은 iCloud에 로그인한 애플 기기만 서명할 수 있음). 넣을 값을 복사해 주고 새 단축어 화면을 연다
 const PAY_URL = 'https://notion-account-bot-4ahxjopqpq-an.a.run.app/pay';
 let payKey = '';
-const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); say('payError', ''); toast(`${what} 복사했습니다.`); } catch { say('payError', '복사하지 못했어요. 다시 눌러 주세요.'); } };
+const copy = async (text, what) => { try { await navigator.clipboard.writeText(text); say('payError', ''); toast(`${what} 복사했습니다.`); } catch { toast('복사하지 못했어요. 다시 눌러 주세요.'); } };
 $('payRow').onclick = async () => {
   sheet('paySheet'); $('payKey').disabled = true; say('payError', '');
   try { payKey = (await limit(() => getDoc(doc(db, 'personal', ME, 'shared', 'pay')))).data()?.key || ''; } catch (err) { return say('payError', loadFail(err)); }

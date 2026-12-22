@@ -81,7 +81,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 #nav > [aria-current] .ico { fill: #d5ddff; }
 #nav i { display: grid; place-items: center; width: 60px; height: 60px; margin-top: -30px; border-radius: 50%; background: var(--main); color: #fff; box-shadow: 0 0 0 5px var(--card); }
 #nav #start { color: var(--main); }
-#saved:not(:empty) { position: fixed; left: 50%; bottom: calc(var(--nav) + 40px); z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: in .18s ease-out; animation-name: fade; }
+#saved:not(:empty) { position: fixed; inset: auto auto calc(var(--nav) + 40px) 50%; border: 0; z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--ink); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: in .18s ease-out; animation-name: fade; }
 @keyframes fade { from { opacity: 0; } }
 
 /* 아래에서 올라오는 창 */
