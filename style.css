@@ -98,6 +98,9 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 /* 아래에서 올라오는 창 */
 dialog { width: 100%; max-width: 600px; max-height: calc(90dvh / var(--z)); margin: auto auto 0; padding: 24px 20px calc(20px + env(safe-area-inset-bottom)); border: 0; border-radius: 26px 26px 0 0; background: var(--card); color: var(--ink); overflow: auto; }
 dialog:focus { outline: none; }
+/* 창이 열려 있는 동안 뒤 화면은 움직이지 않는다. 창 끝까지 내려도 뒤로 이어지지 않게 */
+html:has(dialog[open]) { overflow: hidden; }
+dialog { overscroll-behavior: contain; }
 dialog[open] { animation: up .22s cubic-bezier(.2, .8, .2, 1); }
 dialog::backdrop { background: rgb(10 14 25 / .45); animation: fade .2s; }
 @keyframes up { from { transform: translateY(100%); } }
@@ -415,7 +418,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 
 /* PC: 같은 화면을 넓게 배치. 왼쪽 메뉴, 두 칸, 가운데 창 */
 @media (min-width: 1000px) {
-  :root { --nav: 0px; --side: 208px; }
+  :root { --nav: 0px; --side: 208px; scrollbar-gutter: stable; }   /* 창을 열어 스크롤 막대가 사라져도 화면이 옆으로 밀리지 않게 */
   body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: var(--pc); }
   #nav { top: 0; right: auto; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border: 0; border-right: 1px solid var(--line); }
   #nav > #sideBook { min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
