@@ -15,7 +15,12 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=52">
+<link rel="preload" as="image" href="img/boot-back.webp">
+<link rel="preload" as="image" href="img/boot-road.webp">
+<link rel="preload" as="image" href="img/boot-lawn.webp">
+<link rel="preload" as="image" href="img/boot-hedge.webp">
+<script src="boot.js?v=53"></script>
+<link rel="stylesheet" href="style.css?v=53">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -30,11 +35,34 @@
 </header>
 
 <div id="boot" class="page">
-  <svg viewBox="0 0 200 84" aria-hidden="true">
-    <path class="road" d="M4 76H196"/>
-    <path class="house" d="M136 44l26-22 26 22v28a2 2 0 0 1-2 2h-48a2 2 0 0 1-2-2z"/><path class="door" d="M155 74V57a7 7 0 0 1 14 0v17z"/>
-    <ellipse class="shade" cx="60" cy="76" rx="15" ry="2.5"/>
-    <g class="slip"><path fill="#fff" d="M43 26h34v46l-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4z"/><path stroke="#b9c5fa" stroke-width="3" d="M50 35h20M50 42h14"/><path stroke="#ffc93c" stroke-width="5" d="M51 53h18"/></g>
+  <div class="scene" aria-hidden="true"><i class="back"></i><i class="road"></i><i class="lawn"></i></div><i class="hedge" aria-hidden="true"></i><i class="night" aria-hidden="true"></i>
+  <svg viewBox="0 0 400 300" aria-hidden="true">
+    <defs><linearGradient id="shell" x1="0" y1="0" x2=".25" y2="1"><stop stop-color="#cbe5fc"/><stop offset=".55" stop-color="#c0dcf8"/><stop offset="1" stop-color="#b9d8f8"/></linearGradient><linearGradient id="ankle" x1="-8" y1="-8" x2="0" y2="2" gradientUnits="userSpaceOnUse"><stop stop-color="#a9ccf3"/><stop offset="1" stop-color="#d3e5fa"/></linearGradient><radialGradient id="step"><stop stop-color="#7a3f2c" stop-opacity=".5"/><stop offset=".55" stop-color="#8a4a34" stop-opacity=".26"/><stop offset="1" stop-color="#a05a40" stop-opacity="0"/></radialGradient><radialGradient id="puff"><stop stop-color="#fff" stop-opacity=".95"/><stop offset=".6" stop-color="#fbeee6" stop-opacity=".7"/><stop offset="1" stop-color="#f3ddd2" stop-opacity="0"/></radialGradient><radialGradient id="glow"><stop stop-color="#ffe48a" stop-opacity=".85"/><stop offset="1" stop-color="#ffd76a" stop-opacity="0"/></radialGradient></defs>
+    <g class="stars"><path d="M60 -60v6M57 -57h6M330 -30v6M327 -27h6M130 -10v5M127.5 -7.5h5M250 -90v6M247 -87h6M20 20v4M18 22h4"/><path class="moon" d="M318 -112a26 26 0 1 0 22 38a22 22 0 0 1-22-38z"/></g>
+    <g class="smoke"><circle cx="324" cy="84" r="8"/><circle cx="324" cy="84" r="8"/><circle cx="324" cy="84" r="8"/><circle cx="324" cy="84" r="8"/></g>
+    <circle class="pane" fill="url(#glow)" cx="331" cy="147" r="21"/>
+    <ellipse class="shade" data-p="shade" rx="60" ry="8"/>
+    <ellipse fill="url(#step)" data-p="farStep" rx="20" ry="4.6"/><ellipse fill="url(#step)" data-p="nearStep" rx="20" ry="4.6"/>
+    <g data-p="far"><path fill="#fff" d="M-10.5 -26V2.5C-10.5 7.3 -8.6 9.2 -4.6 9.4C1 9.8 7 9.7 11.5 8.9C16.4 7.9 18.4 5 17.5 1.4C16.7 -1.7 14 -3 10 -3.1V-26z"/><path fill="url(#ankle)" d="M-10.5 -26V5.5C-7.5 5.2 -6.5 1.2 -3 -.8C.5 -2.9 5 -3.2 10 -3.100V-26z"/><path class="ink" stroke-width="4" d="M-10.5 -26V2.5C-10.5 7.3 -8.6 9.2 -4.6 9.4C1 9.8 7 9.7 11.5 8.9C16.4 7.9 18.4 5 17.5 1.4C16.7 -1.7 14 -3 10 -3.1V-26z"/></g>
+    <g data-p="near"><path fill="#fff" d="M-10.5 -26V2.5C-10.5 7.3 -8.6 9.2 -4.6 9.4C1 9.8 7 9.7 11.5 8.9C16.4 7.9 18.4 5 17.5 1.4C16.7 -1.7 14 -3 10 -3.1V-26z"/><path fill="url(#ankle)" d="M-10.5 -26V5.5C-7.5 5.2 -6.5 1.2 -3 -.8C.5 -2.9 5 -3.2 10 -3.100V-26z"/><path class="ink" stroke-width="4" d="M-10.5 -26V2.5C-10.5 7.3 -8.6 9.2 -4.6 9.4C1 9.8 7 9.7 11.5 8.9C16.4 7.9 18.4 5 17.5 1.4C16.7 -1.7 14 -3 10 -3.1V-26z"/></g>
+    <g data-p="body">
+      <path class="ink" stroke-width="25" data-p="left"/><path stroke="#cbe0f7" stroke-width="17" data-p="left2"/><path stroke="#fff" stroke-width="12.5" data-p="left3"/><path class="ink" stroke-width="25" data-p="right"/><path stroke="#cbe0f7" stroke-width="17" data-p="right2"/><path stroke="#fff" stroke-width="12.5" data-p="right3"/>
+      <g class="art">
+        <path fill="url(#shell)" d="M590 132C625 132 659 131 694 132C716 133 738 133 760 136C775 138 791 140 805 146C819 152 831 161 842 171C853 181 863 194 870 207C878 221 883 236 886 252C890 271 891 291 893 310C895 333 897 357 898 380C900 417 902 453 904 490C906 527 907 563 908 600C909 623 909 647 909 670C909 696 909 722 907 748C906 766 904 784 899 802C895 817 889 832 880 844C872 856 860 866 848 873C835 881 819 886 804 890C782 895 759 898 737 900C708 903 680 903 651 904C621 905 590 906 560 906C528 907 496 907 464 907C440 907 417 907 393 905C376 903 359 902 344 896C329 890 316 881 305 870C294 858 286 843 280 828C274 811 273 794 271 776C269 747 269 719 268 690C267 657 266 623 266 590C266 553 266 517 266 480C266 451 266 423 267 394C268 374 268 354 270 334C271 319 274 303 277 288C280 273 284 257 290 243C296 229 302 215 311 203C319 191 330 180 341 171C352 162 365 155 378 150C392 145 407 142 422 140C444 137 465 135 487 134C521 132 556 132 590 132z"/>
+        <path fill="#97c1f1" d="M782 146C862 150 866 262 870 380L878 640C880 800 858 868 782 893L850 885C900 850 912 800 912 700L900 380C894 240 870 150 782 146z"/>
+        <path fill="#9dc5f3" d="M304 480C298 350 326 176 420 173L760 172C826 176 836 300 834 420C834 560 840 640 760 645L380 646C320 642 310 580 304 480z"/>
+        <path fill="#dceefd" d="M340 300C340 240 365 196 440 195L740 194C785 196 791 225 791 265C791 310 785 328 740 330L385 340C350 340 338 325 340 300z"/><ellipse fill="#fff" opacity=".65" cx="382" cy="240" rx="30" ry="14" transform="rotate(-42 382 240)"/>
+        <path fill="#9dc9f6" d="M452 276h18q8 0 8 8v20q0 8-8 8h-18q-8 0-8-8v-20q0-8 8-8zM506 243h10q12 0 12 12v43q0 12-12 12h-12q-12 0-12-12v-41q0-14 14-14zM556 216h12q11 0 11 12l-2 69q0 12-11 12h-13q-12 0-12-12l2-68q0-13 13-13z"/>
+        <path fill="#fff" d="M316 480C316 390 350 358 440 354L720 352C800 354 820 400 820 480C822 590 810 624 740 626L400 629C330 626 318 570 316 480z"/>
+        <rect fill="#6390cb" x="340" y="663" width="454" height="199" rx="42"/><path fill="#7ba4d9" opacity=".6" d="M382 663H752q30 0 40 28q-20-14-46-14H388q-26 0-42 12q8-26 36-26z"/>
+        <g fill="#bbdbfa"><rect x="372" y="687" width="109" height="67" rx="17"/><rect x="520" y="686" width="110" height="67" rx="17"/><rect x="372" y="773" width="109" height="65" rx="17"/><rect x="519" y="771" width="109" height="66" rx="17"/></g>
+        <rect fill="#f0a53b" x="665" y="680" width="104" height="156" rx="17"/><rect fill="#fdc75f" x="665" y="682" width="96" height="152" rx="16"/>
+      <path class="ink" stroke-width="23" d="M590 132C625 132 659 131 694 132C716 133 738 133 760 136C775 138 791 140 805 146C819 152 831 161 842 171C853 181 863 194 870 207C878 221 883 236 886 252C890 271 891 291 893 310C895 333 897 357 898 380C900 417 902 453 904 490C906 527 907 563 908 600C909 623 909 647 909 670C909 696 909 722 907 748C906 766 904 784 899 802C895 817 889 832 880 844C872 856 860 866 848 873C835 881 819 886 804 890C782 895 759 898 737 900C708 903 680 903 651 904C621 905 590 906 560 906C528 907 496 907 464 907C440 907 417 907 393 905C376 903 359 902 344 896C329 890 316 881 305 870C294 858 286 843 280 828C274 811 273 794 271 776C269 747 269 719 268 690C267 657 266 623 266 590C266 553 266 517 266 480C266 451 266 423 267 394C268 374 268 354 270 334C271 319 274 303 277 288C280 273 284 257 290 243C296 229 302 215 311 203C319 191 330 180 341 171C352 162 365 155 378 150C392 145 407 142 422 140C444 137 465 135 487 134C521 132 556 132 590 132z"/></g>
+      <g data-p="face"><g class="art"><g fill="#fbaaa0"><ellipse cx="378" cy="562" rx="45" ry="33"/><ellipse cx="757" cy="559" rx="44" ry="32"/></g></g><g data-p="eyes"><g class="art" fill="#3b302f"><ellipse cx="442" cy="480" rx="41" ry="57"/><ellipse cx="693" cy="477" rx="43" ry="59"/></g></g><path class="ink" stroke-width="4.3" data-p="mouth"/></g>
+      <g data-p="coin"><g transform="scale(.17) translate(-175 -520)"><circle class="ink" fill="#fdc655" stroke-width="24" cx="175" cy="520" r="126"/><path fill="#f3a743" d="M232 421A114 114 0 0 1 214 627A128 128 0 0 0 232 421z"/><circle stroke="#f0a640" stroke-width="10" cx="172" cy="520" r="84"/><path stroke="#fff3c4" stroke-width="22" d="M100 474q8-12 18-20"/><g transform="translate(-4 7) rotate(-5 172 520)"><path stroke="#bf7d2a" stroke-width="23" d="M136 498L160 562L176 508L200 552L206 484"/><path stroke="#bf7d2a" stroke-width="17" d="M126 526L220 508"/></g></g></g>
+      <g data-p="leftHand"><g transform="scale(.17) translate(-165 -660)"><path fill="#fff" d="M168 594C120 596 100 640 106 680C112 715 135 735 160 738L215 715C238 660 224 594 168 594z"/><path fill="#cfe3f8" d="M222 640C222 690 200 716 176 734L214 716C232 690 230 660 222 640z"/><path class="ink" stroke-width="24" d="M213 702C234 668 230 594 168 594C120 596 100 640 106 680C112 715 135 735 160 742"/></g></g>
+      <g data-p="rightHand"><g data-p="bill"><g transform="scale(.17) translate(-1068 -585)"><path class="ink" stroke-width="22" fill="#fff" d="M915 268C918 250 930 247 945 249L1120 268C1135 270 1139 280 1137 293L1096 600L1000 602L965 576L944 594L915 572L884 583C876 584 875 578 876 570z"/><path stroke="#5a90ce" stroke-width="25" d="M978 328L1000 402L1026 332L1044 408L1072 338"/><path stroke="#5a90ce" stroke-width="18" d="M968 355L1078 364"/><path stroke="#c3cbd1" stroke-width="21" d="M937 448L1068 462M930 490L1014 498M926 530L990 537"/></g></g><g transform="scale(.17) translate(-1068 -585)"><path fill="#fff" d="M1036 640C1000 620 996 575 1020 545C1045 512 1110 512 1122 560C1132 610 1100 650 1055 645z"/><path fill="#cfe3f8" d="M1112 560C1112 610 1080 636 1046 640Q1108 652 1122 590z"/><path class="ink" stroke-width="24" d="M1032 638C1000 612 996 575 1020 545C1045 512 1110 512 1122 560C1132 610 1096 652 1052 646"/></g></g>
+    </g>
   </svg>
   <p class="note">우리집 가계부로 가는 중<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
 </div>
@@ -242,10 +270,10 @@
 <dialog id="paySheet" aria-labelledby="payTitle">
   <h2 id="payTitle">토스 결제 연결</h2>
   <ol class="steps">
-    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=52" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
-    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=52" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
-    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=52" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
-    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=52" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
+    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=53" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
+    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=53" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
+    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=53" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
+    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=53" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
   </ol>
   <p id="payError" class="error" role="alert"></p>
   <button type="button" class="ghost closeSheet">닫기</button>
@@ -378,8 +406,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=52"></script>
-<script src="scan.js?v=52"></script>
-<script type="module" src="app.js?v=52"></script>
+<script src="parse.js?v=53"></script>
+<script src="scan.js?v=53"></script>
+<script type="module" src="app.js?v=53"></script>
 </body>
 </html>
