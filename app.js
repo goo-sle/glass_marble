@@ -447,7 +447,7 @@ function entry(e) {
 
 // ---------- 여러 건 골라 분류 바꾸기 ----------
 let picks = null, held = false;   // 고른 내역(id → 내역, 고르는 중이 아니면 null), 방금 길게 눌러서 고른 것인지
-// 누르면 열리고, 길게 누르면 고르기가 시작되는 내역 한 줄. PC 화면(style.css의 1000px)에서는 고르기 없이 열기만 한다
+// 누르면 열리고, 길게 누르면 고르기가 시작되는 내역 한 줄. PC 화면(style.css의 1000px)에서는 "여러 건 선택" 버튼으로만 시작한다
 const wide = matchMedia('(min-width: 1000px)');
 wide.addEventListener('change', () => moveLens(false));
 function pickable(e, ...kids) {
@@ -467,17 +467,23 @@ function pickable(e, ...kids) {
 const kindOfEntry = e => kindOf(e.items[0].cat);
 function pick(e) {
   if (picks?.size && kindOfEntry([...picks.values()][0]) !== kindOfEntry(e)) return toast('지출·수입·저축은 따로 골라 주세요.');
+  startPick(); picks.set(e.id, e); drawPicks();
+}
+function startPick() {
   if (!picks && !history.state?.inside) history.pushState({ inside: true }, '');   // 뒤로 가기가 앱을 닫지 않고 고르기만 끝내게
-  (picks ||= new Map()).set(e.id, e); drawPicks();
+  picks ||= new Map();
 }
 function drawPicks() {
-  if (!picks?.size) picks = null;
-  $('pickBar').hidden = !picks; say('pickCount', picks ? `${picks.size}건 선택` : '');
+  if (!picks?.size && !wide.matches) picks = null;   // PC는 버튼으로 시작하므로 고른 것이 없어도 이어진다
+  $('pickBar').hidden = !picks; say('pickCount', !picks ? '' : picks.size ? `${picks.size}건 선택` : '내역을 눌러 고르세요'); $('pickCat').disabled = !picks?.size;
+  for (const b of document.querySelectorAll('.pickStart')) b.textContent = picks ? '선택 취소' : '여러 건 선택';
   for (const b of document.querySelectorAll('.entry[data-id]')) b.ariaPressed = picks && String(picks.has(b.dataset.id));
 }
 const endPick = () => { picks = null; drawPicks(); };
 wide.onchange = endPick;   // 고르는 중에 창을 넓히면 고르기를 끝낸다
 $('pickNo').onclick = endPick;
+for (const b of document.querySelectorAll('.pickStart')) b.onclick = () => { if (picks) return endPick(); startPick(); drawPicks(); };
+addEventListener('keydown', e => { if (e.key === 'Escape' && picks && !document.querySelector('dialog[open]')) endPick(); });
 $('pickCat').onclick = () => {
   const list = [...picks.values()], cats = [...new Set(list.flatMap(e => e.items.map(i => i.cat)))];
   say('pickTitle', `${list.length}건의 분류 바꾸기`);

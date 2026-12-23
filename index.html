@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=58"></script>
-<link rel="stylesheet" href="style.css?v=58">
+<script src="boot.js?v=59"></script>
+<link rel="stylesheet" href="style.css?v=59">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -95,7 +95,7 @@
   <div id="mixBox" aria-hidden="true"><div id="mix"></div><div id="mixKey"></div></div>
   <p id="leftRow" class="note">수입에서 저축과 지출을 빼고 <b id="sumLeft"></b> 남았어요</p>
   <section id="soonBox" aria-label="다가오는 기념일" hidden><div id="soon"></div></section>
-  <div class="bar"><h2>내역</h2></div>
+  <div class="bar"><h2>내역</h2><button type="button" class="pickStart">여러 건 선택</button></div>
   <div id="list"></div>
 </main>
 
@@ -109,7 +109,7 @@
   <div id="cal" class="card"></div>
   <section id="calDayBox" class="card days" hidden>
     <h3><span id="calDate"></span><span id="calOut" class="won"></span></h3>
-    <p id="calCount" class="note"></p>
+    <div class="pickRow"><p id="calCount" class="note"></p><button type="button" class="pickStart">여러 건 선택</button></div>
     <div id="calList"></div>
     <div class="two"><button id="calAdd">+ 내역</button><button id="calAddDay">+ 기념일</button></div>
   </section>
@@ -133,7 +133,7 @@
 </main>
 
 <main id="search" class="page" hidden>
-  <p id="found" class="note" role="status"></p>
+  <div class="pickRow"><p id="found" class="note" role="status"></p><button type="button" class="pickStart">여러 건 선택</button></div>
   <div id="results"></div>
 </main>
 
@@ -412,8 +412,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=58"></script>
-<script src="scan.js?v=58"></script>
-<script type="module" src="app.js?v=58"></script>
+<script src="parse.js?v=59"></script>
+<script src="scan.js?v=59"></script>
+<script type="module" src="app.js?v=59"></script>
 </body>
 </html>

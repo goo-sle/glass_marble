@@ -319,6 +319,7 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #pickBar b { flex: 0 1 260px; min-width: 0; text-align: center; }
 #pickBar button { flex: none; width: auto; border-radius: 24px; }
 #nav:has(~ #pickBar:not([hidden])) { visibility: hidden; }
+.pickStart { display: none; }
 .entry { -webkit-touch-callout: none; }
 .entry[aria-pressed=true] { border-radius: 14px; background: var(--soft); }
 .entry[aria-pressed=true] .cico { background: var(--main); }
@@ -539,6 +540,11 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #home > .bar { grid-column: 2; grid-row: 1; padding: 20px 24px 0; }
   #home > #list { grid-column: 2; grid-row: 1 / span 6; padding: 58px 24px 20px; }
   #home > .bar { z-index: 1; }
+  .pickStart { display: block; flex: none; width: auto; min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; }
+  :is(#home, #search, #calDayBox):not(:has(.entry[data-id])) .pickStart { display: none; }
+  .pickRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  #pickBar { left: var(--side); bottom: 28px; }
+  #nav:has(~ #pickBar:not([hidden])) { visibility: visible; }
   #home > #list, #cal, #stats > .card, #form > .card, .menu, .menu + .menu { border: 0; border-radius: 24px; background: var(--card); }
   #calendar { --gut: 0px; grid-template-columns: minmax(0, 1fr) clamp(320px, 24%, 460px); padding: 0 28px 90px; }
   #calendar .hero, #calendar > .error { grid-column: 1 / -1; }
