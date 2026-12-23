@@ -160,6 +160,49 @@ addEventListener('popstate', async () => {
   if ((cur !== 'home' || picks) && cur !== 'login') history.pushState({ inside: true }, '');
 });
 
+// ---------- 본문 효과 ----------
+// 등장 효과는 앱을 켠 뒤 화면마다 처음 한 번만 나온다. 자료를 다시 받아 그리면 지난 시간만큼 건너뛰어 이어지고, 끝난 뒤에는 움직이지 않는다
+const began = {};   // 화면 → 등장 효과를 시작한 때
+let slid = 0, fresh = null;   // 달을 넘긴 방향(1 다음 달, -1 이전 달), 방금 저장한 내역
+const EASE = 'cubic-bezier(.2, .8, .2, 1)', ago = t => `${Math.round(t - performance.now())}ms`;
+// 화면(id)에 자료를 그릴 때 부른다. parts는 style.css에서 --t를 쓰는 칸. 처음이면 참
+function enter(id, ...parts) {
+  if (cur !== id) return false;   // 다른 화면을 보는 동안 뒤늦게 그려진 것은 본 것으로 치지 않는다
+  const first = !began[id]; began[id] ||= performance.now();
+  for (const p of parts) $(p).style.setProperty('--t', ago(began[id]));
+  if (slid && !still.matches) for (const e of [$(id).querySelector('.month h2'), ...$(id).querySelectorAll(':scope > :not(.hero)')]) e.animate([{ opacity: 0, transform: `translateX(${slid * 18}px)` }, {}], { duration: 340, easing: EASE });
+  slid = 0;
+  return first && !still.matches;
+}
+// 0에서 1까지 ms 동안 부르는 되풀이. 마지막은 늘 1
+function run(ms, start, job) {
+  const step = () => { const k = still.matches || document.hidden ? 1 : Math.min(1, (performance.now() - start) / ms); job(1 - (1 - k) ** 4); if (k < 1) requestAnimationFrame(step); };
+  step();
+}
+// 앞서 보이던 값에서 새 값으로 굴러간다. 값이 그대로면 움직이지 않는다
+const rolls = {};
+function roll(id, to, put = n => say(id, fmt(n))) {
+  const r = rolls[id] ||= { now: 0 };
+  if (r.to === to) return put(r.now);
+  const from = r.now; r.to = to;
+  run(750, performance.now(), k => { if (r.to === to) put(r.now = Math.round(from + (to - from) * k)); });
+}
+// 불러오는 동안의 '…'. 굴러가던 숫자를 멈춰 새 달 제목 아래에 앞 달의 금액이 나오지 않게 한다
+const hold = id => { if (rolls[id]) rolls[id].to = null; say(id, '…'); };
+// 고른 자리의 바탕(::before)이 앞 자리(from)에서 미끄러져 온다
+function glide(e, from) {
+  if (!e || !from?.width || still.matches) return;
+  const to = e.getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z'), x = (from.left + from.width / 2 - to.left - to.width / 2) / z, y = (from.top + from.height / 2 - to.top - to.height / 2) / z;
+  if (Math.hypot(x, y) < 2) return;
+  const flat = Math.abs(x) > Math.abs(y), at = (n, a = 1, b = 1) => `translate(${x * n}px, ${y * n}px) scale(${flat ? a : b}, ${flat ? b : a})`;
+  e.animate([{ transform: at(1) }, { transform: at(.45, 1.22, .9), offset: .4 }, { transform: at(-.04, .97, 1.02), offset: .76 }, { transform: 'none' }], { duration: 420, easing: 'ease-out', pseudoElement: '::before' });
+}
+let segFrom;
+for (const type of ['pointerdown', 'keydown']) addEventListener(type, e => { segFrom = e.target.closest?.('.seg')?.querySelector(':checked + span')?.getBoundingClientRect(); }, true);
+addEventListener('change', e => glide(e.target.closest('.seg')?.querySelector(':checked + span'), segFrom));
+addEventListener('click', e => { const s = e.target.closest?.('.folds summary'); if (s) s.parentElement.classList.add('opened'); });
+addEventListener('touchstart', () => {}, { passive: true });   // 아이폰은 이것이 있어야 누르는 동안 :active가 켜진다
+
 // 아래에서 올라오는 확인 창
 // alt를 주면 가운데 버튼이 생기고, 그걸 누르면 'alt'
 const ask = (title, body, ok, danger, alt) => new Promise(done => {
@@ -312,7 +355,7 @@ async function loadSettings() {
 
 function move(m) {
   if (m > '2099-12' || m < '2000-01') return;
-  endPick(); month = m; expenses = null; picked = ''; homeScroll = 0;
+  endPick(); slid = m > month ? 1 : -1; month = m; expenses = null; picked = ''; homeScroll = 0;
   LOAD[cur]();
 }
 for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, b.dataset.move * (cur === 'report' ? size : 1)));
@@ -348,8 +391,10 @@ const nameOf = e => e.store || e.memo || (e.items[0].name && e.items[0].name + (
 const money = (n, cat) => el('span', { className: `won ${kindOf(cat)}`, textContent: (kindOf(cat) === 'in' ? '+' : '') + fmt(n) });
 function entry(e) {
   const cats = byCat([e]), more = cats.length - 1;
-  return pickable(e, icon(cats[0][0]),
+  const b = pickable(e, icon(cats[0][0]),
     el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
+  if (e.id === fresh?.id) { b.classList.add('fresh'); b.style.setProperty('--t', ago(fresh.at ||= performance.now())); }
+  return b;
 }
 
 // ---------- 여러 건 골라 분류 바꾸기 ----------
@@ -492,11 +537,13 @@ function draw() {
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
   if (cur === 'calendar') drawCalendar();
   $('budgetBox').hidden = !expenses || !budget; $('setBudget').hidden = !expenses || !!budget;
-  if (!expenses) { say('sumLabel', ''); say('sumMain', '…'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
+  if (!expenses) { say('sumLabel', ''); hold('sumMain'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
+  // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
+  if (enter('home', 'list', 'mix')) ['flow', 'mixBox', 'leftRow', 'soonBox'].forEach((id, n) => $(id).animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 550, delay: n * 80, easing: EASE, fill: 'backwards' }));
   const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
   say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
   const when = now ? '이번 달' : `${+m}월`;
-  say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); say('sumMain', fmt(budget ? Math.abs(left) : total));
+  say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); roll('sumMain', budget ? Math.abs(left) : total);
   $('flow').hidden = !budget && !income && !saved; $('sumIn').parentElement.hidden = $('leftRow').hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
   $('sumSave').parentElement.hidden = !saved;
   const mix = byCat(only(expenses, 'out')).filter(([, n]) => n > 0);
@@ -505,12 +552,14 @@ function draw() {
   $('mixKey').replaceChildren(...mix.slice(0, 4).map(([c]) => tint(el('span', { textContent: labelOf(c) }), colorOf(c))));
   if (budget) {
     const days = daysIn(month) - +today().slice(8) + 1;
-    $('budgetBar').value = Math.min(1, Math.max(0, used / budget)); $('budgetBar').className = left < 0 ? 'over' : '';
+    roll('budgetBar', Math.round(Math.min(1, Math.max(0, used / budget)) * 1000), n => { $('budgetBar').value = n / 1000; }); $('budgetBar').className = left < 0 ? 'over' : '';
     say('budgetText', (now && left >= 0 ? `하루 ${short(Math.floor(left / days))}${left / days < 10000 ? '원' : ' 원'}씩 쓸 수 있어요\n` : '') + `예산 ${fmt(budget)} 중 ${Math.round(used / budget * 100)}% 사용`);
   }
-  const soon = now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)).sort((x, y) => x[1].left - y[1].left) : [];
+  // 이번 달은 다가오는 기념일, 다른 달은 그 달에 있는 기념일
+  const soon = (now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)) : days.map(a => [a, nextDay(a, month + '-01')]).filter(([, n]) => n?.date.startsWith(month))).sort((x, y) => x[1].left - y[1].left);
+  $('soonBox').ariaLabel = now ? '다가오는 기념일' : `${+m}월 기념일`;
   $('soonBox').hidden = !soon.length;
-  $('soon').replaceChildren(...soon.map(([a, n]) => el('button', { className: 'entry dday', onclick: () => openDay(a) }, el('b', { textContent: n.left ? `D-${n.left}` : '오늘' }), el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: dayName(n.date) + nth(a, n.n) })))));
+  $('soon').replaceChildren(...soon.map(([a, n]) => el('button', { className: 'entry dday', onclick: () => openDay(a) }, el('b', { textContent: !now ? `${+n.date.slice(8)}일` : n.left ? `D-${n.left}` : '오늘' }), el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: dayName(n.date) + nth(a, n.n) })))));
   $('list').replaceChildren(...(expenses.length ? groups(expenses) : [empty('아직 적은 내역이 없습니다', '직접 적거나 영수증 사진을 골라 보세요.')]));
 }
 
@@ -519,6 +568,7 @@ const special = d => holidays(+d.slice(0, 4))[d] || [];   // 그 날의 공휴�
 const CELL = 3;   // 한 칸에 이름을 보여 줄 개수. 나머지는 +몇으로 줄인다
 function drawCalendar() {
   if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
+  enter('calendar');
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
   const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, sum(only(expenses, k))]);
   $('calSum').replaceChildren(...whole(sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · ')));
@@ -526,7 +576,11 @@ function drawCalendar() {
     ...Array.from({ length: daysIn(month) }, (_, i) => {
       const d = dueDate(month, i + 1), marks = special(d), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
       const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name, '', dayIcon(a)[1]]), ...list.map(e => [kindOfEntry(e), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])])];
-      return el('button', { className: `${d === today() ? 'today' : ''} ${marks.some(x => x.off) ? 'off' : ''}`, ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${marks.map(x => x.name + ' ').join('')}${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => { picked = d; drawCalendar(); } },
+      return el('button', { className: `${d === today() ? 'today' : ''} ${marks.some(x => x.off) ? 'off' : ''}`, ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${marks.map(x => x.name + ' ').join('')}${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => {
+        const from = $('cal').querySelector('[aria-pressed=true]')?.getBoundingClientRect();
+        picked = d; drawCalendar(); glide($('cal').querySelector('[aria-pressed=true]'), from);
+        if (!still.matches) [...$('calList').children].forEach((x, n) => x.animate([{ opacity: 0, transform: 'translateY(10px)' }, {}], { duration: 300, delay: n * 45, easing: EASE, fill: 'backwards' }));
+      } },
         el('b', { textContent: i + 1 }), ...marks.map(x => el('small', { className: x.off ? 'hol off' : 'hol', textContent: x.name })), ...rows.slice(0, CELL).map(([k, name, , color]) => tint(el('small', { className: k === 'day' && isLight(color) ? 'day light' : k, textContent: name }), color || '')), ...(rows.length > CELL ? [el('small', { className: 'rest', textContent: `+${rows.length - CELL}` })] : []), ...(out ? [el('small', { className: 'total', textContent: short(out) })] : []));
     }));
   const count = d => [['기념일', days.filter(a => isOn(a, d))], ['내역', expenses.filter(e => e.date === d)]].filter(([, l]) => l.length).map(([k, l]) => `${k} ${l.length}건`), said = d => [...special(d).map(x => x.name), ...count(d)].join(' · ');
@@ -548,20 +602,21 @@ function drawJar(list) {
   const balls = list.map(([cat, n]) => { const r = Math.sqrt(n / list[0][1]); x += prev ? 2 * Math.sqrt(r * prev) : r; prev = r; return { cat, r, x }; });
   const k = Math.min(62, 346 / Math.max(1, ...balls.map(b => b.x + b.r)));
   $('jar').toggleAttribute('hidden', !list.length); $('jar').setAttribute('viewBox', `0 0 350 ${2 * k + 2}`);
-  $('jar').replaceChildren(...balls.flatMap((b, i) => {
+  $('jar').replaceChildren(...balls.map((b, i) => {
     const r = b.r * k, cx = b.x * k + 2, cy = 2 * k + 1 - r;
-    return [svg('circle', { cx, cy, r, 'fill-opacity': [1, .85, .72, .5, .38][i] || .28 }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
-      ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : [])];
+    return svg('g', {}, svg('circle', { cx, cy, r, 'fill-opacity': [1, .85, .72, .5, .38][i] || .28 }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
+      ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
   }));
 }
 function drawStats() {
   const [y, m] = month.split('-');
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
-  if (half?.m !== month) { say('statSum', '…'); say('statDiff', ''); return; }
+  if (half?.m !== month) { hold('statSum'); say('statDiff', ''); return; }
+  enter('stats', 'trend', 'jar');
   const out = only(half.list, 'out'), of = k => out.filter(e => e.date.startsWith(k)), list = of(month), total = sum(list), prev = addMonth(month, -1);
   // 이번 달은 아직 안 끝났으므로 지난달 같은 날까지와 비교한다
   const now = month === today().slice(0, 7), before = sum(of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8)))), diff = total - before;
-  say('statSum', fmt(total));
+  roll('statSum', total);
   $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 기간' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`));
 
   const months = Array.from({ length: 6 }, (_, i) => addMonth(month, i - 5)), sums = months.map(k => sum(of(k))), max = Math.max(1, ...sums);
@@ -586,6 +641,9 @@ function drawStats() {
     }
     return d;
   }) : [el('p', { className: 'note', textContent: '이 달에 적은 지출이 없습니다.' })]));
+
+  const bars = [...$('cats').querySelectorAll('progress')].map(b => [b, b.value]);
+  run(800, began.stats || 0, k => { for (const [b, n] of bars) b.value = n * k; });
 
   const bill = names => cats.reduce((s, [c, n]) => s + (names.includes(c) ? n : 0), 0);
   const rest = bill(BILLS.filter(c => c !== RENT));
@@ -832,7 +890,7 @@ $('save').onclick = async () => {
       return batch.commit();
     });
     for (const i of items) if (learn(i)) known[i.code] = { name: i.name, cat: i.cat };
-    done(date); toast('저장했습니다.');
+    fresh = { id: e.id }; done(date); toast('저장했습니다.');
   } catch (err) { trouble(err, '저장'); }
 };
 
@@ -882,9 +940,9 @@ const big = n => (n < 10000 ? fmt(n) : [n >= 1e8 && `${Math.floor(n / 1e8)}억`,
 const whole = s => s.split(' ').flatMap(w => [/^\S{0,3}\d[\d.,]*\S{0,3}$/.test(w) ? el('span', { className: 'nowrap', textContent: w }) : w, ' ']);
 function drawAssets() {
   drawLine();
-  if (!linked) { say('assetSum', '…'); return $('assetList').replaceChildren(...skeleton(2)); }
+  if (!linked) { hold('assetSum'); return $('assetList').replaceChildren(...skeleton(2)); }
   const now = a => worth(a, linked[a.id]), add = l => l.reduce((s, a) => s + now(a), 0), all = add(assets);
-  say('assetSum', fmt(all)); say('assetNote', assets.length ? '' : '통장, 적금, 집처럼 가진 것을 추가해 보세요.');
+  roll('assetSum', all); say('assetNote', assets.length ? '' : '통장, 적금, 집처럼 가진 것을 추가해 보세요.');
   const groups = Object.keys(ASSET).map(t => [t, assets.filter(a => a.type === t)]).filter(([, l]) => l.length).sort((x, y) => add(y[1]) - add(x[1]));
   $('assetList').replaceChildren(...groups.map(([t, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: t }), el('span', { className: 'won', textContent: fmt(add(l)) })),
     ...l.sort((x, y) => now(y) - now(x) || x.name.localeCompare(y.name)).map(a => {
@@ -905,6 +963,7 @@ function drawLine() {
   const all = points.map(p => p.n), low = Math.min(...all), gap = Math.max(...all) - low, last = points.length - 1, diff = all[last] - all[0], name = ({ m }) => (last < 6 ? `${+m.slice(5)}월` : m.slice(2).replace('-', '.'));
   // 0원부터 그리면 집값에 눌려 변화가 안 보이므로 가장 적은 달을 바닥으로 둔다. 변화가 없으면 가운데 한 줄
   points.forEach((p, i) => { p.x = i / last * 100; p.y = gap ? 92 - (p.n - low) / gap * 84 : 50; });
+  enter('assets', 'linePlot');
   const path = points.map(p => `${p.x} ${p.y}`).join('L');
   $('linePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'under', d: `M0 100L${path}L100 100z` }), svg('path', { class: 'over', d: `M${path}` })), el('i'));
   $('lineSum').replaceChildren(...whole(`${dot(points[0].m)}보다 ${diff ? `${big(Math.abs(diff))}${Math.abs(diff) < 1e4 ? '' : '원'} ${diff > 0 ? '늘었어요.' : '줄었어요.'}` : '달라지지 않았어요.'}`));
@@ -1001,6 +1060,7 @@ async function loadReport() {
 function drawReport(s) {
   say('reportName', s.name);
   if (!told) { say('reportHead', '…'); say('reportSub', ''); return $('reportCards').replaceChildren(...skeleton(3)); }
+  enter('report', 'reportCards');
   const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}보다`;
   $('reportHead').replaceChildren(...whole(r.total ? `${fmt(r.total)} 썼습니다.` : '적은 지출이 없습니다.'));
   $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than} ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : '같아요.'}`));
