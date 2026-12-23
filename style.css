@@ -191,8 +191,7 @@ body[data-page=boot] { background: #cbd08c; } [data-theme=dark] body[data-page=b
 .hero .note { margin: 0; color: var(--on-main); font-size: 15px; font-weight: 600; }
 .month { display: flex; align-items: center; margin-left: -12px; }
 .month h2 { margin: 0; font-size: 18px; }
-.month .pickMonth { display: flex; align-items: center; gap: 5px; width: auto; min-height: 44px; padding: 0; background: none; color: inherit; font: inherit; }
-.pickMonth::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid; border-width: 0 1.8px 1.8px 0; rotate: 45deg; opacity: .75; }
+.month .pickMonth { width: auto; min-height: 44px; padding: 0; background: none; color: inherit; font: inherit; }
 .now { position: relative; width: auto; min-height: 30px; padding: 0 11px; border-radius: 15px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
 .now::after { content: ""; position: absolute; inset: -7px 0; }   /* 보이는 것보다 넓게 눌린다(44px) */
 #monthMenu { position: fixed; inset: auto; width: 260px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); box-shadow: 0 8px 28px rgb(10 14 25 / .22); }
