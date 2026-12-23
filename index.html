@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=51">
+<link rel="stylesheet" href="style.css?v=52">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -29,7 +29,15 @@
   <button id="reload" class="iconbtn" aria-label="새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
 </header>
 
-<div id="boot" class="page"><img class="logo" src="icon.png" alt=""><p class="note">불러오는 중</p></div>
+<div id="boot" class="page">
+  <svg viewBox="0 0 200 84" aria-hidden="true">
+    <path class="road" d="M4 76H196"/>
+    <path class="house" d="M136 44l26-22 26 22v28a2 2 0 0 1-2 2h-48a2 2 0 0 1-2-2z"/><path class="door" d="M155 74V57a7 7 0 0 1 14 0v17z"/>
+    <ellipse class="shade" cx="60" cy="76" rx="15" ry="2.5"/>
+    <g class="slip"><path fill="#fff" d="M43 26h34v46l-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4-4.25-4-4.25 4z"/><path stroke="#b9c5fa" stroke-width="3" d="M50 35h20M50 42h14"/><path stroke="#ffc93c" stroke-width="5" d="M51 53h18"/></g>
+  </svg>
+  <p class="note">우리집 가계부로 가는 중<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
+</div>
 
 <main id="login" class="page" hidden>
   <img class="logo" src="icon.png" alt="">
@@ -234,10 +242,10 @@
 <dialog id="paySheet" aria-labelledby="payTitle">
   <h2 id="payTitle">토스 결제 연결</h2>
   <ol class="steps">
-    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=51" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
-    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=51" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
-    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=51" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
-    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=51" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
+    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=52" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
+    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=52" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
+    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=52" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
+    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=52" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
   </ol>
   <p id="payError" class="error" role="alert"></p>
   <button type="button" class="ghost closeSheet">닫기</button>
@@ -370,8 +378,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=51"></script>
-<script src="scan.js?v=51"></script>
-<script type="module" src="app.js?v=51"></script>
+<script src="parse.js?v=52"></script>
+<script src="scan.js?v=52"></script>
+<script type="module" src="app.js?v=52"></script>
 </body>
 </html>
