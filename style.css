@@ -465,7 +465,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #lens { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; background: var(--soft); pointer-events: none; }
   #nav button:not([aria-current]):hover { background: var(--field); }
   #nav .ico { transition: transform .35s cubic-bezier(.34, 1.6, .5, 1); }
-  :is(#navTabs button, .side):hover .ico:not(.chev) { transform: scale(1.14) rotate(-5deg); }
+  :is(#navTabs button, .side):hover .ico:not(.chev) { transform: scale(1.14); }
   :is(#navTabs button, .side):active .ico:not(.chev) { transform: scale(.85); }
   #nav [aria-current] .ico { fill: var(--tint); }
   #nav:has(.side[aria-current]) #navTabs [aria-current] { color: var(--sub); }
