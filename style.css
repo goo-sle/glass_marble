@@ -130,15 +130,21 @@ dialog[open] { animation: up .22s cubic-bezier(.2, .8, .2, 1); }
 dialog::backdrop { background: rgb(10 14 25 / .45); animation: fade .2s; }
 @keyframes up { from { transform: translateY(100%); } }
 dialog h2 { margin-bottom: 8px; font-size: 19px; }
-.sheetTop { display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px; }
-.sheetTop h2 { margin: 0; }
+.sheetTop { display: flex; align-items: center; gap: 18px; margin-bottom: 8px; }
+.sheetTop h2 { flex: 1; margin: 0; }
+.named { display: flex; justify-content: space-between; align-items: center; padding-right: 10px; }
+.named .cico { width: 34px; height: 34px; border-radius: 12px; }
 .icons { display: grid; grid-auto-flow: column; grid-template-rows: auto auto; justify-content: start; gap: 8px; margin: 0 -20px 12px; padding: 4px 20px; overflow-x: auto; scrollbar-width: none; }
 .icons label { position: relative; cursor: pointer; }
 .icons :checked + .cico { background: var(--main); color: #fff; }
 /* 색 고르기 칸은 브라우저마다 모양이 달라 투명하게 덮고, 동그라미는 직접 그린다 */
-.dot { flex: none; width: 32px; height: 32px; border-radius: 50%; background: var(--c); }
+.dot { flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--c); }
+.shapes { position: relative; display: grid; place-items: center; min-height: 0; padding: 0; background: var(--chip); color: var(--sub); }
+.shapes::after { content: ""; position: absolute; inset: -9px; }
+.shapes .ico { width: 16px; height: 16px; }
+.shapes[aria-expanded=true] { background: var(--main); color: #fff; }
 .dot:focus-within:has(:focus-visible) { outline: 3px solid #8ea2ff; outline-offset: 2px; }
-.dot input { width: 44px; height: 44px; min-height: 0; margin: -6px; padding: 0; opacity: 0; cursor: pointer; }
+.dot input { width: 44px; height: 44px; min-height: 0; margin: -9px; padding: 0; opacity: 0; cursor: pointer; }
 dialog .two { margin-top: 18px; }
 .two:has(#askAlt:not([hidden])) { grid-template-columns: repeat(3, 1fr); }
 dialog .text { margin-top: 8px; }

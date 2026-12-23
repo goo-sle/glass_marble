@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=57"></script>
-<link rel="stylesheet" href="style.css?v=57">
+<script src="boot.js?v=58"></script>
+<link rel="stylesheet" href="style.css?v=58">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -313,9 +313,9 @@
 
 <dialog id="catSheet" aria-labelledby="catTitle">
   <form id="catForm">
-    <div class="sheetTop"><h2 id="catTitle"></h2><span id="catDot" class="dot"><input id="catColor" type="color" aria-label="분류 색"></span></div>
-    <div id="catIcons" class="icons" role="radiogroup" aria-label="아이콘"></div>
-    <div class="fields"><label>이름<input id="catName" maxlength="12" required pattern=".*\S.*" placeholder="예: 반려동물" autocomplete="off"></label></div>
+    <div class="sheetTop"><h2 id="catTitle"></h2><button type="button" id="catLook" class="dot shapes" aria-label="아이콘 고르기" aria-expanded="false" aria-controls="catIcons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 7H4zM14 4h6v6h-6zM8 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M17 14l3.5 3.5L17 21l-3.5-3.5z"/></svg></button><span id="catDot" class="dot"><input id="catColor" type="color" aria-label="분류 색"></span></div>
+    <div id="catIcons" class="icons" role="radiogroup" aria-label="아이콘" hidden></div>
+    <div class="fields"><label><span class="named">이름<span id="catBead"></span></span><input id="catName" maxlength="12" required pattern=".*\S.*" placeholder="예: 반려동물" autocomplete="off"></label></div>
     <p class="error sheetError" role="alert"></p>
     <div class="two"><button type="button" class="ghost closeSheet">취소</button><button id="catOk" class="primary"></button></div>
   </form>
@@ -333,9 +333,10 @@
 
 <dialog id="assetSheet" aria-labelledby="assetTitle">
   <form id="assetForm">
-    <h2 id="assetTitle"></h2>
+    <div class="sheetTop"><h2 id="assetTitle"></h2><button type="button" id="assetLook" class="dot shapes" aria-label="아이콘 고르기" aria-expanded="false" aria-controls="assetIcons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 7H4zM14 4h6v6h-6zM8 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M17 14l3.5 3.5L17 21l-3.5-3.5z"/></svg></button><span id="assetDot" class="dot"><input id="assetColor" type="color" aria-label="자산 색"></span></div>
+    <div id="assetIcons" class="icons" role="radiogroup" aria-label="아이콘" hidden></div>
     <div class="fields">
-      <label>이름<input id="assetName" maxlength="40" required pattern=".*\S.*" placeholder="예: 비상금 통장" autocomplete="off"></label>
+      <label><span class="named">이름<span id="assetBead"></span></span><input id="assetName" maxlength="40" required pattern=".*\S.*" placeholder="예: 비상금 통장" autocomplete="off"></label>
       <label>종류<select id="assetType"></select></label>
       <label><span id="assetNowName"></span><input id="assetNow" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></label>
       <label id="assetBuyRow">산 값<input id="assetBuy" class="money" inputmode="numeric" placeholder="0" autocomplete="off"></label>
@@ -355,10 +356,10 @@
 
 <dialog id="daySheet" aria-labelledby="dayTitle">
   <form id="dayForm">
-    <div class="sheetTop"><h2 id="dayTitle"></h2><span id="dayDot" class="dot"><input id="dayColor" type="color" aria-label="기념일 색"></span></div>
-    <div id="dayIcons" class="icons" role="radiogroup" aria-label="아이콘"></div>
+    <div class="sheetTop"><h2 id="dayTitle"></h2><button type="button" id="dayLook" class="dot shapes" aria-label="아이콘 고르기" aria-expanded="false" aria-controls="dayIcons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 7H4zM14 4h6v6h-6zM8 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M17 14l3.5 3.5L17 21l-3.5-3.5z"/></svg></button><span id="dayDot" class="dot"><input id="dayColor" type="color" aria-label="기념일 색"></span></div>
+    <div id="dayIcons" class="icons" role="radiogroup" aria-label="아이콘" hidden></div>
     <div class="fields">
-      <label>이름<input id="dayName" maxlength="40" required pattern=".*\S.*" placeholder="예: 결혼기념일" autocomplete="off"></label>
+      <label><span class="named">이름<span id="dayBead"></span></span><input id="dayName" maxlength="40" required pattern=".*\S.*" placeholder="예: 결혼기념일" autocomplete="off"></label>
       <label>반복<select id="dayRepeat"></select></label>
       <div class="field" role="group" aria-labelledby="dayKind"><span id="dayKind">양력 날짜</span><div class="ymd"><input id="dayY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="dayM" aria-label="달"></select><select id="dayD" aria-label="일"></select></div></div>
       <div class="field" role="group" aria-labelledby="lunKind"><span id="lunKind">음력 날짜</span><div class="ymd"><input id="lunY" inputmode="numeric" pattern="(19|20)[0-9]{2}" maxlength="4" required aria-label="연도"><select id="lunM" aria-label="달"></select><select id="lunD" aria-label="일"></select></div></div>
@@ -411,8 +412,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=57"></script>
-<script src="scan.js?v=57"></script>
-<script type="module" src="app.js?v=57"></script>
+<script src="parse.js?v=58"></script>
+<script src="scan.js?v=58"></script>
+<script type="module" src="app.js?v=58"></script>
 </body>
 </html>

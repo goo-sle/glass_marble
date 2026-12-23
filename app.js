@@ -527,23 +527,29 @@ const dayIcon = a => [GLYPH[a.icon] || GLYPH[isBirth(a) ? '케이크' : { month:
 const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) : dayName(a.date, true) }), el('small', {}, ...whole(bothDates(a).join(' · ')))), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
-// 아이콘·색 고르기(분류 cat, 기념일 day 공용). look에는 직접 고른 것만 담고, 안 고른 것은 이름·반복·순서에 따라 정해진다
-const look = { day: {}, cat: {} };
+// 아이콘·색 고르기(분류 cat, 기념일 day, 자산 asset 공용). look에는 직접 고른 것만 담고, 안 고른 것은 이름·반복·순서·종류에 따라 정해진다
+const look = { day: {}, cat: {}, asset: {} };
 for (const k of Object.keys(look)) {
   $(k + 'Icons').replaceChildren(...Object.entries(GLYPH).map(([n, d]) => el('label', {}, el('input', { type: 'radio', name: k + 'Icon', value: n, ariaLabel: `${n} 모양` }), bead([d, '']))));
-  $(k + 'Icons').oninput = e => { look[k].icon = e.target.value; };
-  $(k + 'Color').oninput = e => { look[k].color = e.target.value; tint($(k + 'Sheet'), e.target.value); };
+  $(k + 'Icons').oninput = e => { look[k].icon = e.target.value; showLook(k, [GLYPH[e.target.value], $(k + 'Color').value]); };
+  $(k + 'Icons').onclick = e => { if (e.detail && e.target.closest('label')) openIcons(k, false); };   // 눌러서 고르면 접는다. 화살표 키로 옮기는 중(detail 0)에는 그대로 둔다
+  $(k + 'Color').oninput = e => { look[k].color = e.target.value; showLook(k, [GLYPH[chosen(k + 'Icon')], e.target.value]); };
+  $(k + 'Look').onclick = () => openIcons(k, $(k + 'Icons').hidden);
 }
-function showLook(k, [d, color]) { setRadio(k + 'Icon', Object.keys(GLYPH).find(n => GLYPH[n] === d)); $(k + 'Color').value = color; tint($(k + 'Sheet'), color); }
-const toIcon = k => $(k + 'Icons').querySelector(':checked')?.parentElement.scrollIntoView({ block: 'nearest', inline: 'center' });
+function showLook(k, [d, color]) { setRadio(k + 'Icon', Object.keys(GLYPH).find(n => GLYPH[n] === d)); $(k + 'Color').value = color; tint($(k + 'Sheet'), color); $(k + 'Bead').replaceChildren(bead([d, color])); }
+function openIcons(k, on) {
+  $(k + 'Icons').hidden = !on; $(k + 'Look').ariaExpanded = on;
+  if (on) $(k + 'Icons').querySelector(':checked')?.parentElement.scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+const ownLook = a => ({ ...(a?.icon && { icon: a.icon }), ...(a?.color && { color: a.color }) });
 let dayId;   // 고치고 있는 기념일의 id
 function openDay(a) {
   dayId = a?.id || doc(col('days')).id;
   say('dayTitle', a ? '기념일 고치기' : '기념일 추가'); $('dayRemove').hidden = !a;
   const base = a?.date || onDay() || today();
-  look.day = { ...(a?.icon && { icon: a.icon }), ...(a?.color && { color: a.color }) }; $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
+  look.day = ownLook(a); $('dayName').value = a?.name || ''; $('dayRepeat').value = a?.repeat || 'year'; $('dayLunar').checked = !!a?.lunar;
   setYmd('day', a?.lunar ? toSolar(base) : base); setYmd('lun', a?.lunar ? base : toLunar(base));
-  drawDay(); sheet('daySheet'); toIcon('day');
+  drawDay(); openIcons('day', false); sheet('daySheet');
 }
 options($('dayRepeat'), ['year', 'month', '100', 'once'].map(k => [k, REPEAT[k]])); $('dayRepeat').value = 'year';
 // 날짜 칸은 양력(day)과 음력(lun) 두 벌
@@ -813,7 +819,7 @@ let renaming = '';   // 이름을 고치고 있는 분류. 비어 있으면 새 
 function openCat(cat = '') {
   renaming = cat;
   say('catTitle', cat ? `'${labelOf(cat)}' 수정` : `${KINDS[kind]} 분류 추가`); say('catOk', cat ? '저장' : '추가'); $('catName').value = cat && labelOf(cat);
-  look.cat = { ...added.look[cat] }; showLook('cat', cat ? lookOf(cat) : tagLook(kind, added.out.length)); sheet('catSheet'); toIcon('cat');
+  look.cat = { ...added.look[cat] }; showLook('cat', cat ? lookOf(cat) : tagLook(kind, added.out.length)); openIcons('cat', false); sheet('catSheet');
 }
 $('catAdd').onclick = () => openCat();
 $('catForm').onsubmit = e => submit(e, async () => {
@@ -989,6 +995,7 @@ $('copy').onclick = async () => {
 // ---------- 자산 ----------
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
 const ASSET = { 예금: [[BANK, '#0b78a0'], '예적금'], 적금: [[PIG, '#6a4be0'], '예적금'], 현금: [[SWAP, '#0b7d52'], '현금이체'], 청약: [[KEY, '#a86000'], '청약'], 연금: [[SPROUT, '#3f6f3a'], '연금저축'], 주식: [[CHART, '#d03f1b'], '주식코인'], 코인: [[COIN, '#8a5a00'], '주식코인'], 부동산: [[HOUSE, '#2146e0'], ''] };
+const assetLook = a => { const [d, c] = ASSET[a.type][0]; return [GLYPH[a.icon] || d, a.color || c]; };
 $('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a) setCat(ASSET[a.type][1]); };
 async function loadAssets() {
   drawAssets();
@@ -1012,7 +1019,7 @@ function drawAssets() {
   $('assetList').replaceChildren(...groups.map(([t, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: t }), el('span', { className: 'won', textContent: fmt(add(l)) })),
     ...l.sort((x, y) => now(y) - now(x) || x.name.localeCompare(y.name)).map(a => {
       const paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy, term = TERM.includes(t), end = t === '적금' && a.end, get = end && payout(a);
-      return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, bead(ASSET[t][0]),
+      return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, bead(assetLook(a)),
         el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', {}, ...whole([a.place, paid && gain && `산 값보다 ${gain > 0 ? '+' : '-'}${big(Math.abs(gain))} (${Math.round(gain / a.buy * 100)}%)`, !term && a.date && `${dot(a.date)}부터`, a.note].filter(Boolean).join(' · '))),
           ...(term ? [a.date && `시작일 ${dot(a.date)}`, end && `만기일 ${dot(end)}`, a.rate && `연 ${a.rate}%`, get && `만기 예상 수령액 ${fmt(get)}`].filter(Boolean).map(s => el('small', {}, ...whole(s))) : [])),
         el('span', { className: 'won', textContent: fmt(now(a)) }));
@@ -1053,6 +1060,7 @@ let assetId;   // 고치고 있는 자산의 id
 options($('assetType'), Object.keys(ASSET).map(t => [t, t]));
 function assetFields() {
   const t = $('assetType').value, valued = VALUED.includes(t);
+  showLook('asset', assetLook({ type: t, ...look.asset }));
   say('assetNowName', valued ? '지금 가치' : '지금 잔액'); $('assetBuyRow').hidden = !valued; $('assetPlaceRow').hidden = t !== '부동산';
   $('assetRateRow').hidden = $('assetRate').disabled = !TERM.includes(t);   // 숨긴 칸의 잘못된 값이 저장을 막지 않게
   $('assetEndRow').hidden = $('assetEnd').disabled = $('assetMonthlyRow').hidden = t !== '적금';
@@ -1067,7 +1075,7 @@ function openAsset(a) {
   say('assetTitle', a ? '자산 고치기' : '자산 추가'); $('assetRemove').hidden = !a;
   $('assetName').value = a?.name || ''; $('assetType').value = a?.type || '예금'; $('assetNow').value = n(a && (VALUED.includes(a.type) ? a.value : worth(a, linked[a.id]))); $('assetBuy').value = n(a?.buy);
   $('assetDate').value = a?.date || ''; $('assetEnd').value = a?.end || ''; $('assetRate').value = a?.rate || ''; $('assetMonthly').value = n(a?.monthly); $('assetPlace').value = a?.place || ''; $('assetMemo').value = a?.note || '';
-  assetFields(); sheet('assetSheet');
+  look.asset = ownLook(a); assetFields(); openIcons('asset', false); sheet('assetSheet');
 }
 $('addAsset').onclick = () => openAsset();
 $('assetForm').onsubmit = e => submit(e, () => {
@@ -1075,7 +1083,7 @@ $('assetForm').onsubmit = e => submit(e, () => {
   if (date && end && end <= date) throw Object.assign(new Error(), { say: '만기일은 시작일보다 뒤여야 해요.' });
   // 계좌는 적은 잔액에서 연결된 기록을 뺀 값을 저장해, 뒤에 적는 저축이 그 위에 더해지게 한다
   const value = valued ? now : now - (linked[assetId] || 0);
-  return put(ref('assets', assetId), { name: $('assetName').value.trim(), type, value, hist: keepValue(assets.find(a => a.id === assetId), type, value, today().slice(0, 7)), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim() });
+  return put(ref('assets', assetId), { name: $('assetName').value.trim(), type, value, hist: keepValue(assets.find(a => a.id === assetId), type, value, today().slice(0, 7)), buy: valued ? won($('assetBuy').value) : 0, date, end, rate: term ? +$('assetRate').value : 0, monthly: type === '적금' ? Math.max(0, won($('assetMonthly').value)) : 0, place: type === '부동산' ? $('assetPlace').value.trim() : '', note: $('assetMemo').value.trim(), ...look.asset });
 }, '저장했습니다.');
 $('assetRemove').onclick = () => erase('assetSheet', '이 자산을 삭제할까요?', '연결된 저축 기록은 그대로 남습니다.', ref('assets', assetId));
 
