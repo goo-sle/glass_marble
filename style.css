@@ -541,7 +541,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #home > #list { grid-column: 2; grid-row: 1 / span 6; padding: 58px 24px 20px; }
   #home > .bar { z-index: 1; }
   .pickStart { display: block; flex: none; width: auto; min-height: 34px; padding: 0 14px; border-radius: 17px; font-size: 14px; }
-  :is(#home, #search, #calDayBox):not(:has(.entry[data-id])) .pickStart { display: none; }
+  :is(#home, #search):not(:has(.entry[data-id])) .pickStart { display: none; }
   .pickRow { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   #pickBar { left: var(--side); bottom: 28px; }
   #nav:has(~ #pickBar:not([hidden])) { visibility: visible; }
