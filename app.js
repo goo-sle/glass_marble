@@ -224,8 +224,8 @@ for (const b of document.querySelectorAll('.closeSheet')) b.onclick = () => b.cl
 function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
 function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
-// 봇(notion-bot/main.py). index.html의 connect-src와 같은 주소여야 한다
-const BOT = 'https://notion-account-bot-4ahxjopqpq-an.a.run.app';
+// 봇(bot/main.py). index.html의 connect-src와 같은 주소여야 한다
+const BOT = 'https://ledger-bot-4ahxjopqpq-an.a.run.app';
 // 공동 내역이나 예산을 바꾼 뒤 봇에게 예산을 확인하게 한다(고른 %를 넘었으면 봇이 두 사람에게 알림). 로그인 토큰만 보내고, 실패하면 아침 9시 확인이 대신한다
 async function checkBudget() {
   if (mine) return;
@@ -1285,7 +1285,7 @@ $('payHead').onclick = () => copy('X-Pay-Secret', '헤더 이름을');
 $('payKey').onclick = () => copy(payKey, '비밀 값을');
 
 // ---------- 알림 ----------
-// 보내는 쪽은 봇(notion-bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
+// 보내는 쪽은 봇(bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
 const PUSH_KEY = 'BIoKc7nvfBZeiPVE2MaiW6hHZXRT_dCpZbfJXFHrYU-9eYxcndeVTipJ5yQBGe8HCkpZhCle7yHGMjt-_CgHCFc';
 const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
 const pushSub = async () => (canPush ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null);
