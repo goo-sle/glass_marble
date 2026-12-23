@@ -3,7 +3,8 @@
   color-scheme: light;
   --bg: #fff; --card: #fff; --field: #f4f5f8; --ink: #191c26; --sub: #626879; --line: #eceef3; --edge: #8c94a6; --gut: 20px;
   --main: #2146e0; --deep: #1631a8; --soft: #f1f3f9; --on-soft: #1d3cc4; --on-main: #dfe5ff; --coral: #ff6b4a; --warn: #c92a2d; --warn-soft: #fdecec;
-  --nav: calc(62px + env(safe-area-inset-bottom));
+  --foot: max(14px, calc(env(safe-area-inset-bottom) - 10px)); --nav: calc(66px + var(--foot));
+  --glass: rgb(255 255 255 / .82); --full: rgb(255 255 255 / .95); --rim: rgb(255 255 255 / .9); --drop: 0 10px 30px rgb(20 30 80 / .2), 0 2px 6px rgb(20 30 80 / .1);
   --pc: #f6f7fc; --chip: #f2f3f7; --shadow: #3a4050; --tint: #d5ddff; --mid: #454b5c; --pick: #e3e9ff; --bar: #cdd5f5; --on: #fff; --tip: #191c26; --z: 1;
 }
 :root[data-size=big] { --z: 1.12; }
@@ -13,6 +14,7 @@
   --bg: #151924; --card: #151924; --field: #222836; --ink: #e9ecf4; --sub: #a3abbd; --line: #2a3040; --edge: #717a90;
   --main: #3557e6; --deep: #0d1330; --soft: #232b45; --on-soft: #b3c0ff; --on-main: #c3cdf7; --warn: #ff8a8a; --warn-soft: #40222a;
   --pc: #0d1018; --chip: #262c3b; --shadow: #fff; --tint: #2b3868; --mid: #c0c6d4; --pick: #2a3560; --bar: #35406e; --on: #434c66; --tip: #3b445c;
+  --glass: rgb(44 52 74 / .84); --full: rgb(44 52 74 / .96); --rim: rgb(255 255 255 / .16); --drop: 0 10px 30px rgb(0 0 0 / .55);
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 [hidden] { display: none !important; }
@@ -85,12 +87,37 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 @keyframes spin { to { transform: rotate(1turn); } }
 .logo { display: block; width: 32px; height: 32px; border-radius: 9px; }
 .iconbtn { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; background: none; color: inherit; }
-#nav { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; display: flex; justify-content: center; border-top: 1px solid var(--line); background: var(--card); padding: 0 4px env(safe-area-inset-bottom); }
-#nav > button { flex: 0 1 120px; display: grid; justify-items: center; align-content: end; gap: 2px; min-height: 61px; padding: 0 0 8px; border-radius: 0; background: none; color: var(--sub); font-size: 12px; font-weight: 600; line-height: 1.3; }
-#nav > [aria-current] { color: var(--hi); font-weight: 800; }
-#nav > [aria-current] .ico { fill: var(--tint); }
-#nav i { display: grid; place-items: center; width: 60px; height: 60px; margin-top: -30px; border-radius: 50%; background: var(--main); color: #fff; box-shadow: 0 0 0 5px var(--card); }
-#nav #start { color: var(--hi); }
+#nav { position: fixed; z-index: 3; }
+#nav button { color: var(--sub); font-weight: 600; }
+#nav [aria-current] { color: var(--hi); font-weight: 800; }
+/* 휴대폰 하단 메뉴: 유리 알약 + 따로 뜬 +. --h·--gap과 폭만 바꾸면 안의 것이 함께 줄어든다.
+   바탕은 흐림 효과가 안 되는 기기에서도 메뉴 이름이 읽힐 만큼 진하게 둘 것 */
+@media (max-width: 999.98px) {
+  #nav { --h: 66px; --gap: 10px; --spring: cubic-bezier(.34, 1.4, .5, 1); left: 0; right: 0; bottom: var(--foot); width: min(350px, calc(100% - 24px)); height: var(--h); margin: auto; transition: width .45s var(--spring), height .45s var(--spring); }
+  #nav.mini { --h: 50px; --gap: 8px; width: min(264px, calc(100% - 24px)); }
+  #glass { position: absolute; inset: 0 calc(var(--h) + var(--gap)) 0 0; border-radius: 33px; background: var(--glass); backdrop-filter: blur(18px) saturate(1.8); box-shadow: var(--drop), inset 0 0 0 1px var(--rim); transition: inset .45s var(--spring), background .3s; }
+  .open #glass { inset: -100px 0 0; background: var(--full); }
+  #navTabs { position: absolute; inset: 0 calc(var(--h) + var(--gap)) 0 0; display: flex; padding: 0 7px; }
+  #navTabs button, #adds button { position: relative; flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; min-width: 0; min-height: 0; padding: 0; border-radius: 26px; background: none; color: var(--ink); font-size: 12px; line-height: 1.3; white-space: nowrap; }
+  #navTabs [aria-current] { color: var(--hi); }
+  #navTabs button span { max-height: 16px; transition: max-height .35s, opacity .2s; }
+  .mini #navTabs button span { max-height: 0; opacity: 0; }
+  #nav .ico { transition: transform .35s var(--spring); }
+  #nav button:active .ico { transform: scale(.8); }
+  #lens { position: absolute; inset: 6px auto 6px calc(7px + (100% - 14px) * var(--i) / 4); width: calc((100% - 14px) / 4); border-radius: 27px; background: linear-gradient(color-mix(in srgb, var(--hi) 7%, transparent), color-mix(in srgb, var(--hi) 18%, transparent)); box-shadow: inset 0 1px 1px var(--rim), inset 0 -1px 3px color-mix(in srgb, var(--hi) 25%, transparent), 0 3px 10px rgb(20 30 80 / .14); pointer-events: none; }
+  #nav #plus { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: var(--h); height: var(--h); min-height: 0; padding: 0; border-radius: 50%; background: var(--main); color: #fff; box-shadow: var(--drop); transition: width .45s var(--spring), height .45s var(--spring), scale .4s var(--spring); }
+  .open #plus { scale: .8; }
+  #nav.open #plus .ico { transform: rotate(135deg); }
+  #adds { position: absolute; left: 10px; right: 10px; bottom: 72px; display: flex; visibility: hidden; opacity: 0; transition: .15s; }
+  .open #adds { visibility: visible; opacity: 1; transition: opacity .25s .08s; }
+  #adds button { height: 84px; gap: 6px; font-size: 13px; translate: 0 26px; transition: translate .45s var(--spring); }
+  #adds .ico { color: var(--hi); }
+  .open #adds button { translate: 0 0; }
+  .open #adds :nth-child(2) { transition-delay: .05s; }
+  .open #adds :nth-child(1) { transition-delay: .1s; }
+}
+#nav [aria-current] .ico * { stroke-dasharray: 1; animation: draw .75s ease-out; }
+@keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
 #saved:not(:empty) { position: fixed; inset: auto auto calc(var(--nav) + 40px) 50%; border: 0; z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--z) - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--tip); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: in .18s ease-out; animation-name: fade; }
 #saved button { display: inline-block; width: auto; min-height: 44px; margin: -10px -14px -10px 6px; padding: 0 14px; background: none; color: #b3c0ff; font-size: 15px; pointer-events: auto; }
 @keyframes fade { from { opacity: 0; } }
@@ -160,8 +187,6 @@ body:is([data-page=boot], [data-page=login]) { background: var(--main); color: #
 #mixKey { display: flex; flex-wrap: wrap; gap: 2px 14px; margin-top: 8px; color: var(--sub); font-size: 13px; font-weight: 600; }
 #mixKey span::before { content: ""; display: inline-block; width: 8px; height: 8px; margin-right: 5px; border-radius: 50%; }
 #leftRow b { color: var(--ink); }
-.quick { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 18px 0; border: 1px solid var(--line); border-radius: 18px; }
-.quick > * { display: grid; justify-items: center; gap: 4px; padding: 12px 0 11px; background: none; color: var(--ink); font-size: 13px; letter-spacing: -.5px; }
 #statDiff, #reportHead { margin: 4px 0 6px; font-size: 27px; font-weight: 800; line-height: 1.28; letter-spacing: -.04em; }
 .button { position: relative; overflow: hidden; }
 .button input { position: absolute; width: 1px; height: 1px; min-height: 0; opacity: 0; }
@@ -249,9 +274,9 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 .bars i.max { background: var(--hi); }
 
 /* 여러 건 고르기: 고르는 동안 하단 메뉴를 덮는다 */
-#pickBar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 4; display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--nav); padding: 7px var(--gut) calc(7px + env(safe-area-inset-bottom)); border-top: 1px solid var(--line); background: var(--card); }
+#pickBar { position: fixed; left: 0; right: 0; bottom: var(--foot); z-index: 4; display: flex; align-items: center; justify-content: space-between; gap: 8px; width: min(350px, calc(100% - 24px)); height: 66px; margin: auto; padding: 0 9px; border-radius: 33px; background: var(--full); box-shadow: var(--drop), inset 0 0 0 1px var(--rim); }
 #pickBar b { flex: 0 1 260px; min-width: 0; text-align: center; }
-#pickBar button { flex: none; width: auto; }
+#pickBar button { flex: none; width: auto; border-radius: 24px; }
 #nav:has(~ #pickBar:not([hidden])) { visibility: hidden; }
 .entry { -webkit-touch-callout: none; }
 .entry[aria-pressed=true] { border-radius: 14px; background: var(--soft); }
@@ -262,6 +287,8 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 /* 캘린더 */
 #calendar { --gut: 6px; }
 #calendar .hero { padding-left: 20px; padding-right: 20px; }
+#goGift { display: flex; align-items: center; gap: 6px; width: auto; min-height: 44px; margin-left: auto; padding: 0 14px; border-radius: 22px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
+#goGift .ico { width: 20px; height: 20px; }
 #cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(84px, auto); padding: 6px 0 0; }
 #cal:empty { height: 480px; }
 .dow { padding: 4px 0 6px; color: var(--sub); font-size: 12px; font-weight: 600; text-align: center; }
@@ -387,7 +414,7 @@ summary .toggle { margin: 0 14px 0 auto; }
 .ymd { display: grid; grid-template-columns: 1.2fr 1fr 1fr; gap: 6px; }
 .ymd > * { min-width: 0; padding-left: 10px; padding-right: 4px; }
 #daySheet .checks, #takeRow { display: flex; align-items: center; gap: 8px; min-height: 44px; margin-top: 8px; font-weight: 600; }
-#form { padding-bottom: var(--nav); }
+#form { padding-bottom: 0; }
 #form .card { padding-top: 18px; }
 #check { margin: 16px 0 8px; padding: 12px 16px; border-radius: 14px; background: var(--soft); color: var(--on-soft); font-size: 15px; font-weight: 700; }
 #check.bad { background: var(--warn-soft); color: var(--warn); }
@@ -408,7 +435,7 @@ summary .toggle { margin: 0 14px 0 auto; }
 #rawBox { padding-bottom: 12px; }
 #rawBox summary { min-height: 44px; padding: 10px 0; color: var(--sub); cursor: pointer; }
 pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
-.savebar { position: sticky; bottom: var(--nav); z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) 34px; background: linear-gradient(transparent, var(--bg) 14px); }
+.savebar { position: sticky; bottom: 0; z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) calc(var(--nav) + 20px); background: linear-gradient(transparent, var(--bg) 14px); }
 
 .chipset + .chipset { margin-top: 18px; }
 .chipset h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
@@ -418,7 +445,8 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 @media (min-width: 1000px) {
   :root { --nav: 0px; --side: 208px; scrollbar-gutter: stable; }   /* 창을 열어 스크롤 막대가 사라져도 화면이 옆으로 밀리지 않게 */
   body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: var(--pc); }
-  #nav { top: 0; right: auto; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border: 0; border-right: 1px solid var(--line); }
+  #nav { display: flex; top: 0; bottom: 0; left: 0; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--card); }
+  #navTabs { display: contents; }
   #nav > #sideBook { min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
   #sideBook:disabled { opacity: 1; cursor: default; } #sideBook:disabled .chev { display: none; }
   #sideBook .what strong { font-size: 14px; } #sideBook small { font-size: 12px; font-weight: 500; }
@@ -430,13 +458,27 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #appbar { z-index: 4; }
   body #searchBox { display: block !important; position: fixed; left: 12px; top: 90px; width: calc(var(--side) - 24px); }
   body[data-page=search] #title { display: block !important; }
-  #nav > #sideBook + button { margin-top: 56px; }
-  #nav:has(.side[aria-current]) > :not(.side)[aria-current] { background: none; color: var(--sub); }
-  #nav > button { flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; font-size: 15px; }
-  #nav > #start { display: none !important; }
-  #nav > #openSettings { order: 1; }
-  #nav > button:hover { background: var(--field); }
-  #nav > [aria-current] { background: var(--soft); }
+  #goHome { margin-top: 56px; }
+  #nav button { position: relative; flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; background: none; font-size: 15px; }
+  #glass, #nav #start, #goGift, body[data-page=form] #nav #plus { display: none !important; }
+  #openSettings { order: 1; }
+  #lens { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; background: var(--soft); pointer-events: none; }
+  #nav button:not([aria-current]):hover { background: var(--field); }
+  #nav .ico { transition: transform .35s cubic-bezier(.34, 1.6, .5, 1); }
+  :is(#navTabs button, .side):hover .ico:not(.chev) { transform: scale(1.14) rotate(-5deg); }
+  :is(#navTabs button, .side):active .ico:not(.chev) { transform: scale(.85); }
+  #nav [aria-current] .ico { fill: var(--tint); }
+  #nav:has(.side[aria-current]) #navTabs [aria-current] { color: var(--sub); }
+  #nav:has(.side[aria-current]) #navTabs [aria-current] .ico { fill: none; }
+  /* 오른쪽 아래에 뜬 +. 입력 화면에서는 저장 버튼을 가리므로 숨긴다 */
+  #nav #plus { position: fixed; right: 32px; bottom: 28px; justify-content: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; background: var(--main); color: #fff; box-shadow: var(--drop); transition: scale .35s cubic-bezier(.34, 1.4, .5, 1); }
+  #nav #plus:hover { scale: 1.06; }
+  #plus .ico { width: 28px; height: 28px; }
+  .open #plus .ico { transform: rotate(135deg); }
+  #adds { position: fixed; right: 32px; bottom: 102px; display: grid; gap: 2px; width: 190px; padding: 8px; border-radius: 22px; background: var(--full); box-shadow: var(--drop), inset 0 0 0 1px var(--rim); visibility: hidden; opacity: 0; scale: .7; transform-origin: calc(100% - 30px) 100%; transition: .15s; }
+  .open #adds { visibility: visible; opacity: 1; scale: 1; transition: opacity .2s, scale .35s cubic-bezier(.34, 1.4, .5, 1); }
+  #nav #adds button { color: var(--ink); }
+  #adds .ico { color: var(--hi); }
   #appbar { max-width: none; padding: 14px 28px 6px; background: var(--pc); color: var(--ink); box-shadow: none; clip-path: none; }
   #logo, #openAssets, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
@@ -446,10 +488,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .hero, #calendar .hero { margin: 0; padding: 14px 26px 26px; border-radius: 24px; box-shadow: none; clip-path: none; }
   :is(#home, #calendar, #stats):not([hidden]) { display: grid; gap: 18px 24px; align-items: start; }
   :is(#home, #calendar, #stats) > .error:empty { display: none; }
-  #home { grid-template-columns: clamp(360px, 30%, 520px) minmax(0, 1fr); grid-template-rows: repeat(6, auto) 1fr; }
+  #home { grid-template-columns: clamp(360px, 30%, 520px) minmax(0, 1fr); grid-template-rows: repeat(5, auto) 1fr; }
   #home > * { grid-column: 1; margin: 0; }
   #home > .bar { grid-column: 2; grid-row: 1; padding: 20px 24px 0; }
-  #home > #list { grid-column: 2; grid-row: 1 / span 7; padding: 58px 24px 20px; }
+  #home > #list { grid-column: 2; grid-row: 1 / span 6; padding: 58px 24px 20px; }
   #home > .bar { z-index: 1; }
   #home > #list, #cal, #stats > .card, #form > .card, .menu, .menu + .menu { border: 0; border-radius: 24px; background: var(--card); }
   #calendar { --gut: 0px; grid-template-columns: minmax(0, 1fr) clamp(320px, 24%, 460px); padding: 0 28px 90px; }
@@ -502,4 +544,4 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #reportCards { columns: 3; }
 }
 
-@media (prefers-reduced-motion: reduce) { *, ::backdrop { animation-duration: .01s !important; animation-iteration-count: 1 !important; } }
+@media (prefers-reduced-motion: reduce) { *, ::backdrop { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; transition-delay: 0s !important; } }

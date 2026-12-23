@@ -15,7 +15,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.png">
 <link rel="apple-touch-icon" href="icon.png">
-<link rel="stylesheet" href="style.css?v=49">
+<link rel="stylesheet" href="style.css?v=50">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -58,12 +58,6 @@
   <dl id="flow"><div><dt>쓴 돈</dt><dd id="sumAll"></dd></div><div><dt>수입</dt><dd id="sumIn"></dd></div><div><dt>저축</dt><dd id="sumSave"></dd></div></dl>
   <div id="mixBox" aria-hidden="true"><div id="mix"></div><div id="mixKey"></div></div>
   <p id="leftRow" class="note">수입에서 저축과 지출을 빼고 <b id="sumLeft"></b> 남았어요</p>
-  <div class="quick">
-    <button id="manual"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>직접 입력</button>
-    <label class="button"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 17l5-4 4 3 4-5 5 5"/></svg>사진<input id="file" type="file" accept="image/*"></label>
-    <button id="goAssets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9l8-5 8 5v11zM9 20v-6h6v6"/></svg>자산</button>
-    <button id="goGift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5"/></svg>경조사</button>
-  </div>
   <section id="soonBox" aria-label="다가오는 기념일" hidden><div id="soon"></div></section>
   <div class="bar"><h2>내역</h2></div>
   <div id="list"></div>
@@ -71,7 +65,7 @@
 
 <main id="calendar" class="page" hidden>
   <section class="hero" aria-label="달 고르기">
-    <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button></div>
+    <div class="month"><button data-move="-1" class="iconbtn" aria-label="이전 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><h2 class="monthName"></h2><button data-move="1" class="iconbtn" aria-label="다음 달"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="goGift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5"/></svg>경조사</button></div>
     <p id="calSum" class="note"></p>
     <p id="calToday"></p>
   </section>
@@ -209,15 +203,24 @@
 </main>
 
 <nav id="nav" hidden>
+  <span id="glass" aria-hidden="true"></span>
   <button id="sideBook" class="side" popovertarget="bookMenu" aria-label="가계부 바꾸기"><span class="mark" aria-hidden="true"></span><span class="what"><strong class="bookName"></strong><small id="sideBookSub"></small></span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
-  <button id="goHome"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>홈</button>
-  <button id="goCal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>캘린더</button>
-  <input id="shot" type="file" accept="image/*" capture="environment" hidden>
-  <button id="start"><i><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></i>영수증</button>
-  <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20v-8M12 20V4M19 20v-5"/></svg>통계</button>
-  <button id="openSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>설정</button>
-  <button id="sideAssets" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg>자산</button>
-  <button id="sideGift" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5"/></svg>경조사</button>
+  <input id="shot" type="file" accept="image/*" capture="environment" hidden><input id="file" type="file" accept="image/*" hidden>
+  <div id="adds" role="group" aria-label="내역 추가">
+    <button id="manual"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16zM13 7l4 4"/></svg>직접 입력</button>
+    <button id="photo"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3 17l5-4 4 3 4-5 5 5"/></svg>사진 고르기</button>
+    <button id="start"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg>영수증 촬영</button>
+  </div>
+  <div id="navTabs">
+    <span id="lens" aria-hidden="true"></span>
+    <button id="goHome"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg><span>홈</span></button>
+    <button id="goCal"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect pathLength="1" x="3" y="5" width="18" height="16" rx="2"/><path pathLength="1" d="M3 10h18M8 3v4M16 3v4"/></svg><span>캘린더</span></button>
+    <button id="goStats"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M5 20v-8M12 20V4M19 20v-5"/></svg><span>통계</span></button>
+    <button id="openSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle pathLength="1" cx="15" cy="7" r="2"/><circle pathLength="1" cx="9" cy="17" r="2"/></svg><span>설정</span></button>
+  </div>
+  <button id="sideAssets" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg>자산</button>
+  <button id="sideGift" class="side"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path pathLength="1" d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5"/></svg>경조사</button>
+  <button id="plus" aria-label="내역 추가" aria-expanded="false" aria-controls="adds"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
 </nav>
 <div id="pickBar" role="group" aria-label="고른 내역" hidden><button id="pickNo" class="ghost">취소</button><b id="pickCount" role="status"></b><button id="pickCat" class="primary">분류 바꾸기</button></div>
 <p id="saved" role="status" popover="manual"></p>
@@ -231,10 +234,10 @@
 <dialog id="paySheet" aria-labelledby="payTitle">
   <h2 id="payTitle">토스 결제 연결</h2>
   <ol class="steps">
-    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=49" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
-    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=49" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
-    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=49" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
-    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=49" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
+    <li>새 단축어를 열고 검색창 아래 <b>자동화</b>를 누른 뒤 <b>알림</b>을 고릅니다. 앱은 <b>카카오톡</b>, 필터는 <b>제목</b>에 <b>토스뱅크</b> 포함으로 정합니다. 필터가 없으면 다른 대화까지 보내지니 꼭 넣어 주세요.<a class="button" href="shortcuts://create-shortcut">새 단축어 열기</a><img src="guide/1.png?v=50" alt="검색창 아래 자동화를 누르고 알림을 고른 뒤, 앱은 카카오톡을 고르고 제목에 토스뱅크가 포함될 때로 필터를 추가합니다" loading="lazy"></li>
+    <li>이어서 <b>URL 콘텐츠 가져오기</b>를 넣습니다.<button type="button" id="payUrl">주소 복사</button><img src="guide/2.png?v=50" alt="URL 자리에 주소를 붙여넣고 화살표를 눌러 펼칩니다" loading="lazy"></li>
+    <li>펼친 칸을 그림처럼 채웁니다. 노란 칸이 직접 넣는 곳입니다. ⑥ 왼쪽 칸에는 <b>알림</b>이라고 적고, ⑦ 오른쪽 칸은 누른 뒤 키보드 위의 <b>단축어 입력</b>을 고릅니다.<span class="two"><button type="button" id="payHead">③ X-Pay-Secret 복사</button><button type="button" id="payKey">④ 비밀 값 복사</button></span><img src="guide/3.png?v=50" alt="방법 POST, 헤더 X-Pay-Secret에 비밀 값, 요청 본문 JSON, 텍스트 필드 알림에 단축어 입력" loading="lazy"></li>
+    <li>그림과 같은지 보고 한 번 실행하면 끝입니다. 결제 알림은 토스 앱이 아니라 카카오톡 <b>토스뱅크</b> 알림톡으로 옵니다. 카카오톡 알림의 내용 미리보기를 켜 두세요.<img src="guide/4.png?v=50" alt="제목 필터가 있는 카카오톡 알림 아래에 URL 콘텐츠 가져오기가 있는 완성된 모습. 재생 버튼을 누릅니다" loading="lazy"></li>
   </ol>
   <p id="payError" class="error" role="alert"></p>
   <button type="button" class="ghost closeSheet">닫기</button>
@@ -367,8 +370,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=49"></script>
-<script src="scan.js?v=49"></script>
-<script type="module" src="app.js?v=49"></script>
+<script src="parse.js?v=50"></script>
+<script src="scan.js?v=50"></script>
+<script type="module" src="app.js?v=50"></script>
 </body>
 </html>

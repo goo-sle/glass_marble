@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=49';
+import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=50';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -89,28 +89,30 @@ async function limit(job, ms = 10000, tries = 2) {
 const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
 const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
-const SIDE = { assets: ['sideAssets', 'goAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들
+const SIDE = { assets: ['sideAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들
 const tabOf = id => (id === 'report' ? 'stats' : id);   // 리포트는 통계 안의 탭
 let back = 'home';   // 그 화면을 닫으면 돌아갈 곳
 let homeScroll = 0, toastTimer;
 
 window.say = (id, msg) => { $(id).textContent = msg; };
 window.show = id => {
-  endPick();
+  endPick(); openAdds(false);
   if (cur === 'home') homeScroll = scrollY;
   const toHome = id === 'home' && cur !== 'home', out = ['boot', 'login'].includes(id);
   cur = document.body.dataset.page = id; const tab = tabOf(id);
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets', 'gift', 'report']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
+  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['home', 'calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
   if (TITLE[id]) say('title', TITLE[id]);
   for (const [page, [b]] of Object.entries(SIDE)) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
   for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : SIDE[id] ? back : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
   if (id !== 'home' && !['boot', 'login'].includes(id) && !history.state?.inside) history.pushState({ inside: true }, '');
+  moveLens();
   scrollTo(0, toHome ? homeScroll : 0);
+  lastY = scrollY; $('nav').classList.remove('mini');
 };
 async function go(id) {
   if (!await leave()) return false;
@@ -122,9 +124,35 @@ for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = async e => { if (await go(b.dataset.go) && !e.detail) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };   // detail 0은 키보드로 누른 것
 $('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
 for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[tabOf(cur)]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
+
+// 메뉴: 렌즈가 고른 메뉴를 따라가고(휴대폰은 옆으로, PC는 위아래로), +를 누르면 펼쳐진다. 휴대폰은 화면을 내리면 작아진다
+const still = matchMedia('(prefers-reduced-motion: reduce)');
+let lensAt = -1, lastY = 0;   // 렌즈 자리: 휴대폰은 몇 번째 메뉴, PC는 위에서 몇 px
+function moveLens(slide = true) {
+  const tabs = [...$('navTabs').querySelectorAll('button')], pc = wide.matches, b = pc && $('nav').querySelector('.side[aria-current]') || tabs.find(t => t.ariaCurrent);
+  const at = !b ? -1 : pc ? b.offsetTop : tabs.indexOf(b), by = lensAt - at, far = Math.min(Math.abs(by) / (pc ? 50 : 1) * .22, .7);
+  const to = (n, x = 1, y = 1) => ({ transform: pc ? `translateY(${by * n}px) scale(${y}, ${x})` : `translateX(${by * n * 100}%) scale(${x}, ${y})` });
+  $('lens').hidden = at < 0; if (at >= 0) $('lens').style.setProperty(pc ? '--y' : '--i', pc ? at + 'px' : at);
+  if (slide && at >= 0 && lensAt >= 0 && by && !still.matches) $('lens').animate([to(1), { ...to(.5, 1 + far, pc ? .94 : .84), offset: .4 }, { ...to(-.05, .96, 1.03), offset: .75 }, to(0)], { duration: 480, easing: 'ease-out' });
+  lensAt = at;
+}
+function openAdds(on) {
+  $('nav').classList.toggle('open', on); $('plus').ariaExpanded = on; $('plus').ariaLabel = on ? '닫기' : '내역 추가';
+  if (on) $('nav').classList.remove('mini');
+}
+$('plus').onclick = e => { const on = !$('nav').classList.contains('open'); openAdds(on); if (on && !e.detail) $('manual').focus(); };   // detail 0은 키보드로 누른 것
+$('adds').addEventListener('click', () => openAdds(false));
+addEventListener('pointerdown', e => { if (!$('nav').contains(e.target)) openAdds(false); });
+addEventListener('keydown', e => { if (e.key === 'Escape' && $('nav').classList.contains('open')) { openAdds(false); $('plus').focus(); } });
+addEventListener('scroll', () => {
+  const y = Math.max(0, Math.min(scrollY, document.documentElement.scrollHeight - innerHeight));   // 아이폰은 끝에서 튕길 때 범위를 벗어난 값이 온다
+  if (Math.abs(y - lastY) < 6) return;
+  openAdds(false); $('nav').classList.toggle('mini', y > lastY && y > 20 && cur !== 'form'); lastY = y;
+}, { passive: true });
 addEventListener('popstate', async () => {
   const sheet = document.querySelector('dialog[open]');
   if (sheet) sheet.close();
+  else if ($('nav').classList.contains('open')) openAdds(false);
   else if (picks) endPick();
   else if (cur === 'form') { if (await go(from)) return; }
   else if (SIDE[cur]) return go(back);
@@ -328,6 +356,7 @@ function entry(e) {
 let picks = null, held = false;   // 고른 내역(id → 내역, 고르는 중이 아니면 null), 방금 길게 눌러서 고른 것인지
 // 누르면 열리고, 길게 누르면 고르기가 시작되는 내역 한 줄. PC 화면(style.css의 1000px)에서는 고르기 없이 열기만 한다
 const wide = matchMedia('(min-width: 1000px)');
+wide.addEventListener('change', () => moveLens(false));
 function pickable(e, ...kids) {
   let timer, x, y;
   const b = el('button', { className: 'entry', onclick: () => {
@@ -482,7 +511,7 @@ function draw() {
   const soon = now ? days.map(a => [a, nextDay(a, today())]).filter(([a, n]) => n && n.left <= (a.repeat === 'month' ? 3 : 30)).sort((x, y) => x[1].left - y[1].left) : [];
   $('soonBox').hidden = !soon.length;
   $('soon').replaceChildren(...soon.map(([a, n]) => el('button', { className: 'entry dday', onclick: () => openDay(a) }, el('b', { textContent: n.left ? `D-${n.left}` : '오늘' }), el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: dayName(n.date) + nth(a, n.n) })))));
-  $('list').replaceChildren(...(expenses.length ? groups(expenses) : [empty('아직 적은 내역이 없습니다', '아래 가운데 버튼으로 영수증을 찍어 보세요.')]));
+  $('list').replaceChildren(...(expenses.length ? groups(expenses) : [empty('아직 적은 내역이 없습니다', '직접 적거나 영수증 사진을 골라 보세요.')]));
 }
 
 // ---------- 캘린더 ----------
@@ -734,13 +763,16 @@ function openForm(e, title) {
 }
 const newEntry = () => { from = ['calendar', 'gift'].includes(cur) ? cur : 'home'; return { id: doc(col('expenses')).id, isNew: true }; };
 
-$('start').onclick = async () => {
+const scanBy = run => async () => {
   if (!await leave()) return;
   if (cur === 'form') { show('home'); LOAD.home(); }   // 카메라를 그냥 닫아도 비운 입력 화면에 남지 않게
-  Scan.start();
+  run();
 };
+$('start').onclick = scanBy(() => Scan.start());
+$('photo').onclick = scanBy(() => $('file').click());
 $('more').onclick = () => Scan.more();
-$('manual').onclick = () => {
+$('manual').onclick = async () => {
+  if (!await leave()) return;
   Scan.reset(); editing = newEntry();
   openForm({ date: onDay() || (month === today().slice(0, 7) ? today() : month + '-01'), store: '', memo: '', total: 0, items: [] }, '내역 적기');
 };
