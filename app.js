@@ -91,7 +91,7 @@ const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calen
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
 const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
 const SIDE = { assets: ['sideAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들
-const tabOf = id => (id === 'report' ? 'stats' : id);   // 리포트는 통계 안의 탭
+const tabOf = id => (id === 'report' ? 'stats' : id);   // 리포트는 휴대폰에서는 통계 안의 탭, PC에서는 따로 있는 메뉴
 let back = 'home';   // 그 화면을 닫으면 돌아갈 곳
 let homeScroll = 0, toastTimer;
 
@@ -105,8 +105,8 @@ window.show = id => {
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
   $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['home', 'calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
-  if (TITLE[id]) say('title', TITLE[id]);
-  for (const [page, [b]] of Object.entries(SIDE)) $(b).ariaCurrent = id === page ? 'page' : null;
+  if (TITLE[id]) say('title', id === 'report' && wide.matches ? '리포트' : TITLE[id]);
+  for (const [page, b] of [['report', 'sideReport'], ...Object.entries(SIDE).map(([k, [x]]) => [k, x])]) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
   for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : SIDE[id] ? back : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
@@ -123,6 +123,7 @@ async function go(id) {
 }
 for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = async e => { if (await go(b.dataset.go) && !e.detail) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };   // detail 0은 키보드로 누른 것
+$('sideReport').onclick = () => go('report');
 $('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
 for (const [page, ids] of Object.entries(SIDE)) for (const id of ids) $(id).onclick = () => { if (TAB[tabOf(cur)]) back = cur; else if (!SIDE[cur]) back = 'home'; go(page); };
 
@@ -314,6 +315,12 @@ async function fetchMonths(a, b) {
   for (let k = a; k <= b; k = addMonth(k, 1)) box.set(k, list.filter(e => e.date.startsWith(k)));
   return list;
 }
+// a부터 b까지 모두 받아 두었으면 그 내역, 하나라도 없으면 null
+function have(a, b) {
+  const list = [];
+  for (let k = a; k <= b; k = addMonth(k, 1)) { if (!seen.has(k)) return null; list.push(...seen.get(k)); }
+  return list;
+}
 async function loadMonth() {
   const m = month, stale = () => m !== month || !auth.currentUser;
   expenses ||= seen.get(m) || null;
@@ -322,6 +329,8 @@ async function loadMonth() {
     const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -1), addMonth(m, 1)), loadShared()]));   // 앞뒤 달은 넘길 때 바로 보여 주려고 함께 받는다
     if (stale()) return;
     expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw();
+    // 통계·리포트를 처음 열 때 빈칸부터 보이지 않게 미리 받아 둔다. 실패하면 그 화면에서 다시 받는다
+    if (m === today().slice(0, 7) && !have(addMonth(m, -6), m)) fetchMonths(addMonth(m, -6), addMonth(m, -2)).catch(() => {});
   } catch (err) {
     if (stale()) return;
     for (const id of ['homeError', 'calError']) say(id, loadFail(err));
@@ -330,8 +339,8 @@ async function loadMonth() {
 }
 async function loadStats() {
   const m = month, stale = () => m !== month || !auth.currentUser;
-  const six = Array.from({ length: 6 }, (_, i) => addMonth(m, i - 5));
-  if (half?.m !== m && six.every(k => seen.has(k))) half = { m, list: six.flatMap(k => seen.get(k)) };
+  const got = half?.m !== m && have(addMonth(m, -5), m);
+  if (got) half = { m, list: got };
   drawStats();
   try {
     const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -6), addMonth(m, 1)), loadCats()]));
@@ -373,6 +382,30 @@ function move(m) {
   endPick(); slid = m > month ? 1 : -1; month = m; expenses = null; picked = ''; homeScroll = 0;
   LOAD[cur]();
 }
+// 달 이름을 누르면 바로 아래에 해와 달을 펼친다. 리포트는 고른 달이 든 기간을 보여 준다
+let year, openedAt = 0;
+function drawMonths() {
+  say('yearName', `${year}년`); $('yearPrev').disabled = year <= 2000; $('yearNext').disabled = year >= 2099;
+  $('months').replaceChildren(...Array.from({ length: 12 }, (_, i) => {
+    const m = `${year}-${String(i + 1).padStart(2, '0')}`;
+    return el('button', { className: m === today().slice(0, 7) ? 'this' : '', textContent: `${i + 1}월`, ariaCurrent: m === month ? 'true' : null, onclick: () => { $('monthMenu').hidePopover(); if (m !== month) move(m); } });
+  }));
+}
+$('monthMenu').addEventListener('beforetoggle', e => {
+  if (e.newState !== 'open') return;
+  const r = $(cur).querySelector('.pickMonth').getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z');
+  $('monthMenu').style.top = `${r.bottom / z + 4}px`; $('monthMenu').style.left = `${Math.max(12, Math.min(r.left / z - 44, innerWidth / z - 272))}px`;
+  year = +month.slice(0, 4); openedAt = scrollY; drawMonths();
+});
+$('yearPrev').onclick = () => { year--; drawMonths(); };
+$('yearNext').onclick = () => { year++; drawMonths(); };
+addEventListener('scroll', () => { if (Math.abs(scrollY - openedAt) > 30) $('monthMenu').hidePopover(); }, { passive: true });   // 화면이 멈추기 직전에 연 것까지 닫지 않게 조금은 봐준다
+// 오늘이 든 달(기간)을 보고 있으면 '오늘'을 숨긴다. 캘린더는 다른 날을 골랐을 때도 보인다
+function drawNow() {
+  const now = today().slice(0, 7), away = month !== now;
+  for (const b of document.querySelectorAll('.now')) b.hidden = !(b.closest('#report') ? span(size, month, today()).name !== span(size, now, today()).name : away || b.closest('#calendar') && picked && picked !== today());
+}
+for (const b of document.querySelectorAll('.now')) b.onclick = () => { if (month !== today().slice(0, 7)) move(today().slice(0, 7)); else { picked = today(); drawCalendar(); } };
 for (const b of document.querySelectorAll('[data-move]')) b.onclick = () => move(addMonth(month, b.dataset.move * (cur === 'report' ? size : 1)));
 // 내역을 다시 불러오고, 새 버전이 배포돼 있으면(index.html의 app.js?v= 숫자가 다르면) 앱도 새로 연다
 $('reload').onclick = async () => {
@@ -550,6 +583,7 @@ $('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까�
 function draw(failed) {
   const [y, m] = month.split('-'), now = month === today().slice(0, 7);
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
+  drawNow();
   if (cur === 'calendar') drawCalendar(failed);
   const keep = !expenses && !failed && $('list').childElementCount && !$('list').querySelector('.skeleton');
   waiting('home', !!keep);
@@ -591,6 +625,7 @@ function drawCalendar(failed) {
   if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
   enter('calendar');
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
+  drawNow();
   const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, sum(only(expenses, k))]);
   $('calSum').replaceChildren(...whole(sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · ')));
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
@@ -633,6 +668,7 @@ let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 �
 function drawStats() {
   const [y, m] = month.split('-');
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
+  drawNow();
   const wait = half?.m !== month, filled = !!$('trend').childElementCount;
   waiting('stats', wait && filled);
   if (wait) { hold('statSum'); say('statDiff', filled ? '…' : ''); return; }
@@ -1078,7 +1114,7 @@ $('reportSize').replaceChildren(...[[1, '월간'], [3, '분기'], [6, '반기'],
 $('reportSize').onchange = () => { size = +chosen('reportSize'); loadReport(); };
 async function loadReport() {
   const s = span(size, month, today()), stale = () => s.name !== span(size, month, today()).name || !auth.currentUser;
-  if (told?.name !== s.name) told = null;
+  if (told?.name !== s.name) { const got = have(s.before.slice(0, 7), s.last.slice(0, 7)); told = got && { name: s.name, list: got }; }
   drawReport(s);
   try {
     const [list] = await limit(() => Promise.all([between(s.before, s.last), loadCats()]), 20000);
@@ -1087,7 +1123,7 @@ async function loadReport() {
   } catch (err) { if (!stale()) { say('reportError', loadFail(err)); if (!told) drawReport(s, true); } }
 }
 function drawReport(s, failed) {
-  say('reportName', s.name);
+  say('reportName', s.name); drawNow();
   const keep = !told && !failed && $('reportCards').childElementCount && !$('reportCards').querySelector('.skeleton');
   waiting('report', !!keep);
   if (keep) { say('reportHead', '…'); return say('reportSub', '…'); }

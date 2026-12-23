@@ -28,8 +28,7 @@ p:empty { display: none; }
 .error { color: var(--warn); font-size: 15px; font-weight: 600; }
 .won { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
 
-.page { max-width: 600px; margin: auto; padding: 0 var(--gut) calc(var(--nav) + 40px); animation: in .18s ease-out; }
-@keyframes in { from { opacity: 0; transform: translateY(6px); } }
+.page { max-width: 600px; margin: auto; padding: 0 var(--gut) calc(var(--nav) + 40px); }   /* 화면을 바꿀 때 나타나는 효과를 넣지 말 것: 파란 머리까지 비쳐 깜빡인다 */
 .card { padding: 22px 0 8px; }
 .center { text-align: center; }
 .skeleton { height: 72px; margin-top: 14px; border-radius: 16px; background: linear-gradient(90deg, var(--card) 30%, var(--chip) 50%, var(--card) 70%) 0 0 / 300% 100%; animation: wait 1.2s linear infinite; }
@@ -118,7 +117,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 }
 #nav [aria-current] .ico * { stroke-dasharray: 1; animation: draw .75s ease-out; }
 @keyframes draw { from { stroke-dashoffset: 1; } to { stroke-dashoffset: 0; } }
-#saved:not(:empty) { position: fixed; inset: auto auto calc(var(--nav) + 40px) 50%; border: 0; z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--z) - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--tip); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: in .18s ease-out; animation-name: fade; }
+#saved:not(:empty) { position: fixed; inset: auto auto calc(var(--nav) + 40px) 50%; border: 0; z-index: 6; transform: translateX(-50%); width: max-content; max-width: calc(100vw / var(--z) - 32px); margin: 0; padding: 12px 18px; border-radius: 14px; background: var(--tip); color: #fff; font-size: 15px; font-weight: 600; box-shadow: 0 8px 30px rgb(0 0 0 / .25); pointer-events: none; animation: fade .18s ease-out; }
 #saved button { display: inline-block; width: auto; min-height: 44px; margin: -10px -14px -10px 6px; padding: 0 14px; background: none; color: #b3c0ff; font-size: 15px; pointer-events: auto; }
 @keyframes fade { from { opacity: 0; } }
 
@@ -192,6 +191,16 @@ body[data-page=boot] { background: #cbd08c; } [data-theme=dark] body[data-page=b
 .hero .note { margin: 0; color: var(--on-main); font-size: 15px; font-weight: 600; }
 .month { display: flex; align-items: center; margin-left: -12px; }
 .month h2 { margin: 0; font-size: 18px; }
+.month .pickMonth { display: flex; align-items: center; gap: 5px; width: auto; min-height: 44px; padding: 0; background: none; color: inherit; font: inherit; }
+.pickMonth::after { content: ""; width: 7px; height: 7px; margin-top: -4px; border: solid; border-width: 0 1.8px 1.8px 0; rotate: 45deg; opacity: .75; }
+.now { position: relative; width: auto; min-height: 30px; padding: 0 11px; border-radius: 15px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
+.now::after { content: ""; position: absolute; inset: -7px 0; }   /* 보이는 것보다 넓게 눌린다(44px) */
+#monthMenu { position: fixed; inset: auto; width: 260px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 18px; background: var(--card); color: var(--ink); box-shadow: 0 8px 28px rgb(10 14 25 / .22); }
+#monthMenu .bar { display: flex; align-items: center; justify-content: space-between; margin: 0; padding: 0; }
+#months { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
+#months button { min-height: 44px; padding: 0; border-radius: 12px; background: none; color: var(--ink); font-size: 15px; }
+#months .this { color: var(--hi); font-weight: 800; }
+#months [aria-current] { background: var(--main); color: #fff; font-weight: 800; }
 .big { margin: 0; font-size: clamp(34px, calc(11.4vw / var(--z)), 46px); font-weight: 800; line-height: 1.2; letter-spacing: -.045em; font-variant-numeric: tabular-nums; }
 #sum .note { margin-top: 8px; }
 #budgetBox { margin-top: 12px; }
@@ -314,8 +323,12 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 /* 캘린더 */
 #calendar { --gut: 6px; }
 #calendar .hero { padding-left: 20px; padding-right: 20px; }
-#goGift { display: flex; align-items: center; gap: 6px; width: auto; min-height: 44px; margin-left: auto; padding: 0 14px; border-radius: 22px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
-#goGift .ico { width: 20px; height: 20px; }
+#goGift { display: flex; align-items: center; gap: 4px; position: relative; width: auto; min-height: 30px; margin-left: auto; padding: 0 11px; border-radius: 15px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
+#goGift::after { content: ""; position: absolute; inset: -7px 0; }   /* 보이는 것보다 넓게 눌린다(44px) */
+#goGift .ico { width: 16px; height: 16px; }
+.month button { flex: none; white-space: nowrap; }
+/* 글자 크게에서는 달·오늘·경조사가 한 줄에 안 들어간다 */
+@media (max-width: 420px) { [data-size=big] #calendar .month .iconbtn { width: 33px; } [data-size=big] #goGift .ico { display: none; } }
 #cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(84px, auto); padding: 6px 0 0; }
 #cal:empty { height: 480px; }
 .dow { padding: 4px 0 6px; color: var(--sub); font-size: 12px; font-weight: 600; text-align: center; }
@@ -488,7 +501,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   body[data-page=search] #title { display: block !important; }
   #goHome { margin-top: 56px; }
   #nav button { position: relative; flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; background: none; font-size: 15px; }
-  #glass, #nav #start, #goGift, body[data-page=form] #nav #plus { display: none !important; }
+  #glass, #nav #start, #goGift, .tabs, body[data-page=form] #nav #plus { display: none !important; }
   #openSettings { order: 1; }
   #lens { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; background: var(--soft); pointer-events: none; }
   #nav button:not([aria-current]):hover { background: var(--field); }
