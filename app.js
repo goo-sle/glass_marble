@@ -48,6 +48,7 @@ const SKIP = ['공과금'];   // 예산에 안 넣는 분류의 기본값
 let skip = SKIP;
 let expenses = null, budget = 0;  // 홈에서 보고 있는 달의 자료. expenses가 null이면 아직 못 불러옴
 let half = null;                              // 통계: 최근 6개월 내역
+let seen = new Map();                         // 달 → 받아 둔 내역. 달을 넘기면 이것을 바로 보여 주고 뒤에서 다시 읽는다
 let all = null;                               // 검색·내보내기용 전체 지출
 let picked = '';                              // 캘린더에서 고른 날짜
 let editing = null, clean = '';               // 적고 있는 지출(새 지출이면 isNew), 열었을 때의 내용
@@ -170,10 +171,12 @@ function enter(id, ...parts) {
   if (cur !== id) return false;   // 다른 화면을 보는 동안 뒤늦게 그려진 것은 본 것으로 치지 않는다
   const first = !began[id]; began[id] ||= performance.now();
   for (const p of parts) $(p).style.setProperty('--t', ago(began[id]));
-  if (slid && !still.matches) for (const e of [$(id).querySelector('.month h2'), ...$(id).querySelectorAll(':scope > :not(.hero)')]) e.animate([{ opacity: 0, transform: `translateX(${slid * 18}px)` }, {}], { duration: 340, easing: EASE });
+  if (slid && !still.matches) $(id).querySelector('.month h2').animate([{ opacity: 0, transform: `translateX(${slid * 18}px)` }, {}], { duration: 340, easing: EASE });
   slid = 0;
   return first && !still.matches;
 }
+// 넘긴 달의 자료를 기다리는 동안 앞 달의 내용을 비우지 않고 흐리게 둔다(비우면 화면이 줄었다 늘어 깜빡인다)
+const waiting = (id, on) => { $(id).classList.toggle('waiting', on); $(id).ariaBusy = on; };
 // 0에서 1까지 ms 동안 부르는 되풀이. 마지막은 늘 1
 function run(ms, start, job) {
   const step = () => { const k = still.matches || document.hidden ? 1 : Math.min(1, (performance.now() - start) / ms); job(1 - (1 - k) ** 4); if (k < 1) requestAnimationFrame(step); };
@@ -227,7 +230,7 @@ async function checkBudget() {
   if (mine) return;
   try { await fetch(`${BOT}/budget`, { method: 'POST', mode: 'no-cors', keepalive: true, body: await auth.currentUser.getIdToken() }); } catch { /* 저장은 이미 끝났다 */ }
 }
-const changed = () => { half = null; checkBudget(); };   // 내역을 쓴 뒤: 통계를 다시 읽게 하고 예산을 확인한다
+const changed = () => { half = null; seen = new Map(); checkBudget(); };   // 내역을 쓴 뒤: 통계를 다시 읽게 하고 예산을 확인한다
 // 열린 창(dialog)보다 앞에 보이려면 popover를 매번 다시 띄워야 한다
 // undo를 주면 '되돌리기' 버튼이 붙고 조금 더 오래 떠 있다
 function toast(msg, undo) {
@@ -305,22 +308,33 @@ async function loadShared() {
   budget = b.data()?.total || 0; skip = b.data()?.skip || SKIP;
 }
 
+// a부터 b까지 받아 달마다 나눠 둔다. 그사이 내역을 고쳤으면(changed) 옛 값이므로 버려지는 쪽에 담긴다
+async function fetchMonths(a, b) {
+  const box = seen, list = await between(a, b);
+  for (let k = a; k <= b; k = addMonth(k, 1)) box.set(k, list.filter(e => e.date.startsWith(k)));
+  return list;
+}
 async function loadMonth() {
   const m = month, stale = () => m !== month || !auth.currentUser;
+  expenses ||= seen.get(m) || null;
   draw();
   try {
-    const [list] = await limit(() => Promise.all([between(m, m), loadShared()]));
+    const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -1), addMonth(m, 1)), loadShared()]));   // 앞뒤 달은 넘길 때 바로 보여 주려고 함께 받는다
     if (stale()) return;
-    expenses = list; say('homeError', ''); say('calError', ''); draw();
+    expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw();
   } catch (err) {
-    if (!stale()) for (const id of ['homeError', 'calError']) say(id, loadFail(err));
+    if (stale()) return;
+    for (const id of ['homeError', 'calError']) say(id, loadFail(err));
+    if (!expenses) draw(true);
   }
 }
 async function loadStats() {
   const m = month, stale = () => m !== month || !auth.currentUser;
+  const six = Array.from({ length: 6 }, (_, i) => addMonth(m, i - 5));
+  if (half?.m !== m && six.every(k => seen.has(k))) half = { m, list: six.flatMap(k => seen.get(k)) };
   drawStats();
   try {
-    const [list] = await limit(() => Promise.all([between(addMonth(m, -5), m), loadCats()]));
+    const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -6), addMonth(m, 1)), loadCats()]));
     if (stale()) return;
     half = { m, list }; say('statsError', ''); drawStats();
   } catch (err) {
@@ -328,6 +342,7 @@ async function loadStats() {
     say('statsError', loadFail(err));
     if (half?.m === m) return;
     // 새 달 제목 아래에 앞서 본 달의 금액이 남지 않게 비운다
+    waiting('stats', false); say('statDiff', '');
     for (const id of ['trend', 'jar', 'cats', 'saves']) $(id).replaceChildren();
     for (const id of ['billSum', 'billRest', 'billHalf']) say(id, '…');
   }
@@ -532,10 +547,13 @@ async function erase(id, title, body, target) {
 }
 $('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까요?', mine ? '' : '두 사람 모두에게서 사라집니다.', ref('days', dayId));
 
-function draw() {
+function draw(failed) {
   const [y, m] = month.split('-'), now = month === today().slice(0, 7);
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
-  if (cur === 'calendar') drawCalendar();
+  if (cur === 'calendar') drawCalendar(failed);
+  const keep = !expenses && !failed && $('list').childElementCount && !$('list').querySelector('.skeleton');
+  waiting('home', !!keep);
+  if (keep) return hold('sumMain');
   $('budgetBox').hidden = !expenses || !budget; $('setBudget').hidden = !expenses || !!budget;
   if (!expenses) { say('sumLabel', ''); hold('sumMain'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
@@ -566,7 +584,10 @@ function draw() {
 // ---------- 캘린더 ----------
 const special = d => holidays(+d.slice(0, 4))[d] || [];   // 그 날의 공휴일·절기
 const CELL = 3;   // 한 칸에 이름을 보여 줄 개수. 나머지는 +몇으로 줄인다
-function drawCalendar() {
+function drawCalendar(failed) {
+  const keep = !expenses && !failed && $('cal').childElementCount;
+  waiting('calendar', !!keep);
+  if (keep) return say('calSum', '…');
   if (!expenses) { say('calSum', '…'); say('calToday', ''); $('calDayBox').hidden = true; return $('cal').replaceChildren(); }
   enter('calendar');
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
@@ -601,18 +622,22 @@ function drawJar(list) {
   let x = 0, prev = 0;
   const balls = list.map(([cat, n]) => { const r = Math.sqrt(n / list[0][1]); x += prev ? 2 * Math.sqrt(r * prev) : r; prev = r; return { cat, r, x }; });
   const k = Math.min(62, 346 / Math.max(1, ...balls.map(b => b.x + b.r)));
-  $('jar').toggleAttribute('hidden', !list.length); $('jar').setAttribute('viewBox', `0 0 350 ${2 * k + 2}`);
+  $('jar').toggleAttribute('hidden', !list.length);   // 칸 높이는 늘 같다(index.html viewBox). 달마다 다르면 아래 목록이 오르내린다
   $('jar').replaceChildren(...balls.map((b, i) => {
-    const r = b.r * k, cx = b.x * k + 2, cy = 2 * k + 1 - r;
+    const r = b.r * k, cx = b.x * k + 2, cy = 125 - r;
     return svg('g', {}, svg('circle', { cx, cy, r, 'fill-opacity': [1, .85, .72, .5, .38][i] || .28 }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
       ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
   }));
 }
+let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
 function drawStats() {
   const [y, m] = month.split('-');
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
-  if (half?.m !== month) { hold('statSum'); say('statDiff', ''); return; }
-  enter('stats', 'trend', 'jar');
+  const wait = half?.m !== month, filled = !!$('trend').childElementCount;
+  waiting('stats', wait && filled);
+  if (wait) { hold('statSum'); say('statDiff', filled ? '…' : ''); return; }
+  if (slid) dropped = performance.now();
+  enter('stats', 'trend'); dropped ||= began.stats || 0; $('jar').style.setProperty('--t', ago(dropped));
   const out = only(half.list, 'out'), of = k => out.filter(e => e.date.startsWith(k)), list = of(month), total = sum(list), prev = addMonth(month, -1);
   // 이번 달은 아직 안 끝났으므로 지난달 같은 날까지와 비교한다
   const now = month === today().slice(0, 7), before = sum(of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8)))), diff = total - before;
@@ -620,6 +645,7 @@ function drawStats() {
   $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 기간' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`));
 
   const months = Array.from({ length: 6 }, (_, i) => addMonth(month, i - 5)), sums = months.map(k => sum(of(k))), max = Math.max(1, ...sums);
+  const tall = [...$('trend').querySelectorAll('i')].map(i => getComputedStyle(i).height);
   $('trend').replaceChildren(...months.map((k, i) => {
     const bar = el('i');
     bar.style.height = `${Math.max(0, sums[i]) / max * 100}%`;
@@ -627,9 +653,12 @@ function drawStats() {
     if (k === month) b.ariaCurrent = 'true';
     return b;
   }));
+  // 막대는 제자리에서 앞 달의 높이부터 새 높이로 늘고 준다
+  if (!still.matches) $('trend').querySelectorAll('i').forEach((i, n) => tall[n] && tall[n] !== getComputedStyle(i).height && i.animate([{ height: tall[n] }, {}], { duration: 550, easing: EASE }));
 
   const cats = byCat(list);
   drawJar(cats.filter(([, n]) => n > 0).slice(0, 6));
+  const was = Object.fromEntries([...$('cats').querySelectorAll('details')].map(d => [d.dataset.cat, d.querySelector('progress').position]));
   const open = new Set([...$('cats').querySelectorAll('details[open]')].map(d => d.dataset.cat));
   $('cats').replaceChildren(...(cats.length ? cats.map(([cat, n]) => {
     const d = el('details', { open: open.has(cat) }, el('summary', {}, icon(cat), el('span', { className: 'what' }, el('span', { className: 'line' }, el('strong', { textContent: labelOf(cat) }), el('span', { className: 'won', textContent: fmt(n) })),
@@ -642,8 +671,8 @@ function drawStats() {
     return d;
   }) : [el('p', { className: 'note', textContent: '이 달에 적은 지출이 없습니다.' })]));
 
-  const bars = [...$('cats').querySelectorAll('progress')].map(b => [b, b.value]);
-  run(800, began.stats || 0, k => { for (const [b, n] of bars) b.value = n * k; });
+  const bars = [...$('cats').querySelectorAll('details')].map(d => { const b = d.querySelector('progress'); return [b, b.value, (was[d.dataset.cat] || 0) * b.max]; });
+  run(800, performance.now(), k => { for (const [b, n, from] of bars) b.value = from + (n - from) * k; });
 
   const bill = names => cats.reduce((s, [c, n]) => s + (names.includes(c) ? n : 0), 0);
   const rest = bill(BILLS.filter(c => c !== RENT));
@@ -1055,10 +1084,13 @@ async function loadReport() {
     const [list] = await limit(() => Promise.all([between(s.before, s.last), loadCats()]), 20000);
     if (stale()) return;
     told = { name: s.name, list }; say('reportError', ''); drawReport(s);
-  } catch (err) { if (!stale()) say('reportError', loadFail(err)); }
+  } catch (err) { if (!stale()) { say('reportError', loadFail(err)); if (!told) drawReport(s, true); } }
 }
-function drawReport(s) {
+function drawReport(s, failed) {
   say('reportName', s.name);
+  const keep = !told && !failed && $('reportCards').childElementCount && !$('reportCards').querySelector('.skeleton');
+  waiting('report', !!keep);
+  if (keep) { say('reportHead', '…'); return say('reportSub', '…'); }
   if (!told) { say('reportHead', '…'); say('reportSub', ''); return $('reportCards').replaceChildren(...skeleton(3)); }
   enter('report', 'reportCards');
   const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}보다`;

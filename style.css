@@ -580,6 +580,9 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 @keyframes wipe { from { clip-path: inset(-10px 100% -10px -10px); } to { clip-path: inset(-10px); } }
 @keyframes fresh { 0%, 45% { background: var(--pick); box-shadow: 0 0 0 6px var(--pick); } }
 @keyframes pop { 0% { transform: scale(.4); } 60% { transform: scale(1.18); } }
+/* 달을 넘겨 새 자료를 기다리는 동안. 금방 오면 흐려지지 않게 조금 늦게 시작한다 */
+:is(#home, #calendar, #stats, #report) > :not(.hero), :is(#home, #calendar, #stats, #report) > .hero > :not(.month, .tabs, .seg, .big) { transition: opacity .18s; }
+.waiting > :not(.hero), .waiting > .hero > :not(.month, .tabs, .seg, .big) { opacity: .3; pointer-events: none; transition-delay: .15s; }
 /* 몇 번째로 나오는지 */
 :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub) { --n: 5; }
 :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub):nth-child(1) { --n: 0; } :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub):nth-child(2) { --n: 1; } :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub):nth-child(3) { --n: 2; } :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub):nth-child(4) { --n: 3; } :is(#list .daily, #mix i, #trend button, .bars div, .told, #jar g, .sub):nth-child(5) { --n: 4; }
