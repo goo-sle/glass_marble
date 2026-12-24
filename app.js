@@ -1297,7 +1297,7 @@ async function pushOff(s) {
   await limit(() => writeBatch(db).delete(ref).commit());
 }
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
-const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산을 많이 썼을 때'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
+const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산 알림'], ['pay', '카드 결제 자동 기록'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
 const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
 // 예산 알림을 받을 퍼센트. 봇의 기본값·firestore.rules의 목록과 같아야 한다
 const LEVELS = [50, 60, 70, 80, 90, 100], pushLevels = () => (localStorage.pushLevels || '80,100').split(',').map(Number);
@@ -1322,7 +1322,7 @@ async function drawPush() {
 }
 $('pushKinds').onchange = $('pushLevels').onchange = async e => {
   const boxes = [...$('pushBox').querySelectorAll('#pushKinds input, #pushLevels input')], on = id => [...$(id).querySelectorAll(':checked')].map(b => b.value), kinds = on('pushKinds'), levels = on('pushLevels').map(Number);
-  if (!levels.length) { e.target.checked = true; return toast('하나 이상 골라 주세요. 받지 않으려면 위에서 꺼 주세요.'); }
+  if (!levels.length) { e.target.checked = true; return toast('알림 시점을 하나 이상 선택해 주세요.'); }
   for (const b of boxes) b.disabled = true;
   say('pushError', '');
   try { await pushSave(await pushSub(), kinds, levels); $('pushLevelBox').hidden = !kinds.includes('budget'); toast('저장했습니다.'); } catch (err) { e.target.checked = !e.target.checked; say('pushError', `저장하지 못했어요. 다시 해 주세요. (${why(err)})`); }

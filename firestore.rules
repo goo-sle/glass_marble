@@ -83,7 +83,7 @@ service cloud.firestore {
       allow create, update: if member() && id.matches('^[0-9a-f]{64}$')
         && request.resource.data.keys().hasOnly(['endpoint', 'p256dh', 'auth', 'kinds', 'levels'])
         && request.resource.data.get('levels', []) is list && request.resource.data.get('levels', []).hasOnly([50, 60, 70, 80, 90, 100])
-        && request.resource.data.kinds is list && request.resource.data.kinds.hasOnly(['bill', 'budget', '7', '1'])
+        && request.resource.data.kinds is list && request.resource.data.kinds.hasOnly(['bill', 'budget', 'pay', '7', '1'])
         && text(request.resource.data.endpoint, 1000)
         && request.resource.data.endpoint.matches('^https://(fcm[.]googleapis[.]com|web[.]push[.]apple[.]com|updates[.]push[.]services[.]mozilla[.]com|[a-z0-9-]+[.]notify[.]windows[.]com)/.*')
         && text(request.resource.data.p256dh, 200) && text(request.resource.data.auth, 100);
