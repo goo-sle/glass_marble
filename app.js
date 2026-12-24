@@ -1298,20 +1298,20 @@ async function pushOff(s) {
 }
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
 const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산 알림'], ['pay', '카드 결제 자동 기록'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
-const pushKinds = () => (localStorage.pushKinds ?? PUSH_KINDS.map(([k]) => k).join()).split(',').filter(Boolean);
+const ALL_KINDS = PUSH_KINDS.map(([k]) => k), pushKinds = () => (localStorage.pushPicks ?? ALL_KINDS.join()).split(',').filter(Boolean);
 // 예산 알림을 받을 퍼센트. 봇의 기본값·firestore.rules의 목록과 같아야 한다
 const LEVELS = [50, 60, 70, 80, 90, 100], pushLevels = () => (localStorage.pushLevels || '80,100').split(',').map(Number);
 async function pushSave(s, kinds, levels = pushLevels()) {
   const { endpoint, keys } = s.toJSON();
   await put(await pushRef(s), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds, levels });
-  localStorage.pushKinds = kinds.join(); localStorage.pushLevels = levels.join();
+  localStorage.pushPicks = kinds.join(); localStorage.pushLevels = levels.join();
 }
 async function pushOn() {
   if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 가계부에서 켜 주세요.' };
   if (await Notification.requestPermission() !== 'granted') throw { say: '알림이 막혀 있어요. 휴대폰 설정에서 가계부 알림을 허용한 뒤 다시 눌러 주세요.' };
   await navigator.serviceWorker.register('sw.js');
   const s = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_KEY });
-  try { await pushSave(s, pushKinds()); } catch (err) { await s.unsubscribe(); throw err; }
+  try { await pushSave(s, ALL_KINDS); } catch (err) { await s.unsubscribe(); throw err; }
 }
 async function drawPush() {
   const s = await pushSub().catch(() => null), on = !!s && Notification.permission === 'granted';
