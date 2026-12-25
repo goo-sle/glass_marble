@@ -494,13 +494,10 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: var(--pc); }
   #nav { display: flex; top: 0; bottom: 0; left: 0; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--card); }
   #navTabs { display: contents; }
-  #nav > #sideBook { min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); background: var(--card); color: var(--ink); text-align: left; }
-  #sideBook:disabled { opacity: 1; cursor: default; } #sideBook:disabled .chev { display: none; }
+  #nav > #sideBook { display: flex !important; flex: none; align-items: center; gap: 12px; min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
   #sideBook .what strong { font-size: 14px; } #sideBook small { font-size: 12px; font-weight: 500; }
   #sideBook .mark { width: 34px; height: 34px; background: var(--main); }
   #sideBook .mark::before { content: "우"; } body[data-book=me] #sideBook .mark::before { content: "내"; }
-  #topBook { display: none; }
-  #appbar:has(#topBook) #title { flex: 1; }
   /* 검색창은 왼쪽 메뉴의 가계부 이름 아래에 늘 보인다 */
   #appbar { z-index: 4; }
   body #searchBox { display: block !important; position: fixed; left: 12px; top: 90px; width: calc(var(--side) - 24px); }

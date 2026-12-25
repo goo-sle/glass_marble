@@ -1167,7 +1167,7 @@ function drawReport(s, failed) {
 
 // ---------- 가계부 바꾸기 ----------
 function drawBook() {
-  $('topBook').hidden = $('sideBook').disabled = Object.keys(BOOKS).length < 2;   // 하나뿐이면 바꿀 것이 없다
+  $('topBook').hidden = Object.keys(BOOKS).length < 2;   // 하나뿐이면 바꿀 것이 없다
   for (const b of document.querySelectorAll('.bookName')) b.textContent = BOOKS[book][0];
   say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book; dress();
   $('bookList').replaceChildren(...Object.entries(BOOKS).map(([k, [name, sub]]) => el('button', { className: 'entry', ariaCurrent: k === book ? 'true' : null, onclick: () => changeBook(k) },
@@ -1183,7 +1183,7 @@ async function changeBook(k) {
 // 누른 버튼 바로 아래에 펼친다
 $('bookMenu').addEventListener('beforetoggle', e => {
   if (e.newState !== 'open') return;
-  const b = [$('topBook'), $('sideBook')].find(b => b.getClientRects().length), r = b.getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z');   // z: 글자 크게의 배율
+  const r = $('topBook').getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z');   // z: 글자 크게의 배율
   $('bookMenu').style.top = `${r.bottom / z + 6}px`; $('bookMenu').style.left = `${Math.min(r.left / z, innerWidth / z - 232)}px`;
 });
 $('bookSettings').onclick = () => { $('bookMenu').hidePopover(); go('settings'); };
