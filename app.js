@@ -726,25 +726,6 @@ function drawJar(list) {
       ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
   }));
 }
-// 이번 달과 지난달을 날짜별로 쌓아 겹쳐 그린다. 이번 달 선은 오늘까지만
-let paces = null;
-function drawPace(now) {
-  const prev = addMonth(month, -1), a = pace(half.list, month, now ? +today().slice(8) : 31), b = pace(half.list, prev), n = Math.max(daysIn(month), daysIn(prev));
-  if ($('paceBox').hidden = month > today().slice(0, 7) || !b.some(Boolean)) return;
-  const low = Math.min(0, ...a, ...b), gap = Math.max(1, ...a, ...b) - low, x = i => i / (n - 1) * 100, y = v => 97 - (v - low) / gap * 94, path = l => 'M' + l.map((v, i) => `${x(i)} ${y(v)}`).join('L');
-  paces = { a, b, n, x, y };
-  $('pacePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'before', d: path(b) }), svg('path', { class: 'over', d: path(a) })), el('i'));
-  say('paceNowName', now ? '이번 달' : `${+month.slice(5)}월`); say('paceOldName', now ? '지난달' : `${+prev.slice(5)}월`);
-  $('paceDays').replaceChildren(...[1, 10, 20, n].map(d => { const s = el('span', { textContent: `${d}일` }); s.style.left = `${x(d - 1)}%`; return s; }));
-  $('pacePick').max = n - 1; pickPace(a.length - 1);
-}
-function pickPace(i) {
-  const { a, b, x, y } = paces, now = a[i], old = b[Math.min(i, b.length - 1)], mark = $('pacePlot').querySelector('i'), text = n => (n === undefined ? '아직' : fmt(n));
-  say('paceDay', `${i + 1}일까지`); say('paceNow', text(now)); say('paceOld', text(old));
-  $('pacePick').value = i; $('pacePick').ariaValueText = `${i + 1}일까지 ${$('paceNowName').textContent} ${text(now)}, ${$('paceOldName').textContent} ${text(old)}`;
-  mark.style.left = `${x(i)}%`; mark.style.setProperty('--y', `${y(now ?? old)}%`); mark.className = now === undefined ? 'old' : '';
-}
-$('pacePick').oninput = e => pickPace(+e.target.value);
 let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
 function drawStats() {
   const [y, m] = month.split('-');
@@ -773,7 +754,6 @@ function drawStats() {
   // 막대는 제자리에서 앞 달의 높이부터 새 높이로 늘고 준다
   if (!still.matches) $('trend').querySelectorAll('i').forEach((i, n) => tall[n] && tall[n] !== getComputedStyle(i).height && i.animate([{ height: tall[n] }, {}], { duration: 550, easing: EASE }));
 
-  drawPace(now);
   const cats = byCat(list), more = (cat, n) => { const d = n - (had[cat] || 0); return !before ? '' : d ? `지난달보다 ${fmt(Math.abs(d))} ${d > 0 ? '늘었어요' : '줄었어요'}` : '지난달과 같아요'; };
   drawJar(cats.filter(([, n]) => n > 0).slice(0, 6));
   const was = Object.fromEntries([...$('cats').querySelectorAll('details')].map(d => [d.dataset.cat, d.querySelector('progress').position]));
@@ -1224,13 +1204,34 @@ async function loadReport() {
     told = { name: s.name, list }; say('reportError', ''); drawReport(s);
   } catch (err) { if (!stale()) { say('reportError', loadFail(err)); if (!told) drawReport(s, true); } }
 }
+// 이번 달과 지난달을 날짜별로 쌓아 겹쳐 그린다(월간 리포트만). 이번 달 선은 오늘까지만
+let paces = null;
+function drawPace(list, now) {
+  const prev = addMonth(month, -1), a = pace(list, month, now ? +today().slice(8) : 31), b = pace(list, prev), n = Math.max(daysIn(month), daysIn(prev));
+  if ($('paceBox').hidden = month > today().slice(0, 7) || !b.some(Boolean)) return;
+  const low = Math.min(0, ...a, ...b), gap = Math.max(1, ...a, ...b) - low, x = i => i / (n - 1) * 100, y = v => 97 - (v - low) / gap * 94, path = l => 'M' + l.map((v, i) => `${x(i)} ${y(v)}`).join('L');
+  paces = { a, b, n, x, y };
+  $('pacePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'before', d: path(b) }), svg('path', { class: 'over', d: path(a) })), el('i'));
+  say('paceNowName', now ? '이번 달' : `${+month.slice(5)}월`); say('paceOldName', now ? '지난달' : `${+prev.slice(5)}월`);
+  $('paceDays').replaceChildren(...[1, 10, 20, n].map(d => { const s = el('span', { textContent: `${d}일` }); s.style.left = `${x(d - 1)}%`; return s; }));
+  $('pacePick').max = n - 1; pickPace(a.length - 1);
+}
+function pickPace(i) {
+  const { a, b, x, y } = paces, now = a[i], old = b[Math.min(i, b.length - 1)], mark = $('pacePlot').querySelector('i'), text = n => (n === undefined ? '아직' : fmt(n));
+  say('paceDay', `${i + 1}일까지`); say('paceNow', text(now)); say('paceOld', text(old));
+  $('pacePick').value = i; $('pacePick').ariaValueText = `${i + 1}일까지 ${$('paceNowName').textContent} ${text(now)}, ${$('paceOldName').textContent} ${text(old)}`;
+  mark.style.left = `${x(i)}%`; mark.style.setProperty('--y', `${y(now ?? old)}%`); mark.className = now === undefined ? 'old' : '';
+}
+$('pacePick').oninput = e => pickPace(+e.target.value);
 function drawReport(s, failed) {
   say('reportName', s.name); drawNow();
   const keep = !told && !failed && $('reportCards').childElementCount && !$('reportCards').querySelector('.skeleton');
   waiting('report', !!keep);
+  if (size > 1 || !told && !keep) $('paceBox').hidden = true;
   if (keep) { say('reportHead', '…'); return say('reportSub', '…'); }
   if (!told) { say('reportHead', '…'); say('reportSub', ''); return $('reportCards').replaceChildren(...skeleton(3)); }
-  enter('report', 'reportCards');
+  enter('report', 'reportCards', 'pacePlot');
+  if (size === 1) drawPace(told.list, s.now);
   const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}보다`;
   $('reportHead').replaceChildren(...whole(r.total ? `${fmt(r.total)} 썼습니다.` : '적은 지출이 없습니다.'));
   $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than} ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : '같아요.'}`));

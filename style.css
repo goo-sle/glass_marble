@@ -460,6 +460,7 @@ summary .toggle { margin: 0 14px 0 auto; }
 #lineTip { position: absolute; top: 0; margin: 0; padding: 4px 10px; border-radius: 9px; background: var(--tip); color: #fff; font-size: 13px; font-weight: 700; white-space: nowrap; font-variant-numeric: tabular-nums; }
 #linePick { position: absolute; inset: 40px 0 0; height: auto; min-height: 0; margin: 0; padding: 0; opacity: 0; pointer-events: none; }
 :is(#line, #pace):has(:focus-visible) { outline: 3px solid #8ea2ff; outline-offset: 2px; border-radius: 8px; }
+#paceBox { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 #paceDay { font-weight: 600; }
 #paceKey { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0 14px; }
 #paceKey dt::before { content: ""; display: inline-block; width: 18px; margin-right: 6px; border-top: 2.5px solid var(--hi); vertical-align: middle; }
@@ -606,7 +607,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   #addAsset { margin-top: 18px; background: var(--card); }
   .told .entry { pointer-events: none; }
   #reportCards { columns: 2; column-gap: 24px; }
-  .told, .told + .told, #lineBox { break-inside: avoid; margin-bottom: 18px; padding: 22px 24px; border: 0; border-radius: 24px; background: var(--card); }
+  .told, .told + .told, #lineBox, #paceBox { break-inside: avoid; margin-bottom: 18px; padding: 22px 24px; border: 0; border-radius: 24px; background: var(--card); }
   #reportCards > .empty { column-span: all; }
   .bars span { height: 110px; }
   #giftList:not(:empty) { margin-top: 14px; padding: 8px 20px; border-radius: 24px; background: var(--card); }
