@@ -516,28 +516,54 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .chipset + .chipset { margin-top: 18px; }
 .chipset h3 { margin: 0 0 8px; color: var(--sub); font-size: 14px; font-weight: 600; }
 .side { display: none !important; }
+#trail, #fold { display: none; }
 
+@property --side { syntax: '<length>'; inherits: true; initial-value: 0px; }   /* 숫자로 알려야 접고 펼 때 부드럽게 움직인다 */
 /* PC: 같은 화면을 넓게 배치. 왼쪽 메뉴, 두 칸, 가운데 창 */
 @media (min-width: 1000px) {
-  :root { --nav: 0px; --side: 208px; scrollbar-gutter: stable; }   /* 창을 열어 스크롤 막대가 사라져도 화면이 옆으로 밀리지 않게 */
+  :root { --nav: 0px; --side: 228px; --plate: rgb(255 255 255 / .62); --shine: rgb(255 255 255 / .95); --pill: rgb(33 70 224 / .07); scrollbar-gutter: stable; transition: --side .42s cubic-bezier(.3, 1.15, .4, 1); }   /* 창을 열어 스크롤 막대가 사라져도 화면이 옆으로 밀리지 않게 */
   :root:has([data-page=boot]) { scrollbar-gutter: auto; }
+  :root[data-theme=dark] { --plate: rgb(44 52 74 / .5); --shine: rgb(255 255 255 / .15); --pill: rgb(255 255 255 / .07); }
+  :root.thin { --side: 86px; }   /* 접은 메뉴. --side(왼쪽 여백 16 + 메뉴 폭) 하나로 메뉴와 본문이 함께 움직인다 */
   body:not([data-page=boot], [data-page=login]) { padding-left: var(--side); background: var(--pc); }
-  #nav { display: flex; top: 0; bottom: 0; left: 0; width: var(--side); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; border-right: 1px solid var(--line); background: var(--card); }
+  /* 유리 뒤로 비칠 옅은 파랑. 메뉴 둘레에만 둔다 */
+  body:not([data-page=boot], [data-page=login])::before { content: ""; position: fixed; z-index: -1; inset: 0 auto 0 0; width: calc(var(--side) + 12px); pointer-events: none; mask: linear-gradient(90deg, #000 45%, transparent);
+    background: radial-gradient(closest-side, color-mix(in srgb, var(--hi) 30%, transparent), transparent) -190px -90px / 420px 460px no-repeat, radial-gradient(closest-side, color-mix(in srgb, var(--hi) 22%, transparent), transparent) -170px calc(100% + 120px) / 400px 520px no-repeat; }
+  #nav { display: flex; top: 16px; bottom: 16px; left: 16px; width: calc(var(--side) - 16px); flex-direction: column; justify-content: flex-start; gap: 4px; padding: 20px 12px; }
+  /* 흐림 효과를 #nav에 직접 주면 그 안의 +(화면 고정)가 메뉴 안에 갇히므로 뒤판에 준다 */
+  #glass { position: absolute; inset: 0; border-radius: 28px; background: var(--plate); backdrop-filter: blur(20px) saturate(1.6); box-shadow: 0 14px 40px rgb(20 30 80 / .13), 0 2px 6px rgb(20 30 80 / .06), inset 0 0 0 1px var(--shine); }
   #navTabs { display: contents; }
-  #nav > #sideBook { display: flex !important; flex: none; align-items: center; gap: 12px; min-height: 58px; margin-bottom: 12px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; background: var(--card); color: var(--ink); font-weight: 600; }
+  #nav > #sideBook { position: relative; display: flex !important; flex: none; align-items: center; gap: 10px; min-height: 58px; margin-bottom: 12px; padding: 6px; color: var(--ink); font-weight: 600; white-space: nowrap; user-select: none; -webkit-user-select: none; }
+  #nav .what { transition: opacity .2s .16s; }
   #sideBook .what strong { font-size: 14px; } #sideBook small { font-size: 12px; font-weight: 500; }
-  #sideBook .mark { width: 34px; height: 34px; background: var(--main); }
-  #sideBook .mark::before { content: "우"; } body[data-book=me] #sideBook .mark::before { content: "내"; }
+  #sideBook .logo { flex: none; width: 34px; height: 34px; }
   /* 검색창은 왼쪽 메뉴의 가계부 이름 아래에 늘 보인다 */
-  #appbar { z-index: 4; }
-  body #searchBox { display: block !important; position: fixed; left: 12px; top: 90px; width: calc(var(--side) - 24px); }
+  #appbar { z-index: 4; margin-left: 16px; }   /* 왼쪽은 메뉴 밖으로 나온 접기 버튼을 덮지 않게 비운다 */
+  body #searchBox { display: block !important; position: fixed; left: 28px; top: 106px; width: calc(var(--side) - 40px); }
+  #appbar #searchBox input { border-radius: 23px; background: var(--pill); }
+  #appbar #searchBox .ico { left: 12px; }
   body[data-page=search] #title { display: block !important; }
   #goHome { margin-top: 56px; }
-  #nav button { position: relative; flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 12px; background: none; font-size: 15px; }
-  #glass, #nav #start, #goGift, .tabs, body[data-page=form] #nav #plus { display: none !important; }
+  #nav button { position: relative; flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 23px; background: none; font-size: 15px; white-space: nowrap; }
+  #nav button .ico { flex: none; }
+  #nav .name { transition: opacity .2s .16s; }
+  #nav #start, #goGift, .tabs, body[data-page=form] #nav #plus { display: none !important; }
   #openSettings { order: 1; }
-  #lens { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; background: var(--soft); pointer-events: none; }
-  #nav button:not([aria-current]):hover { background: var(--field); }
+  #lens, #trail { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 23px; pointer-events: none; }
+  #lens { background: linear-gradient(color-mix(in srgb, var(--hi) 7%, var(--shine)), color-mix(in srgb, var(--hi) 17%, transparent)); box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--hi) 28%, transparent), inset 0 1.5px 1px var(--shine), 0 4px 12px color-mix(in srgb, var(--hi) 14%, transparent); }
+  :root[data-theme=dark] #lens { background: linear-gradient(rgb(255 255 255 / .16), rgb(255 255 255 / .06)); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .24), 0 4px 12px rgb(0 0 0 / .3); }
+  /* 마우스를 올린 메뉴를 따라다니는 옅은 알약 */
+  #trail { display: block; top: 0; background: var(--pill); translate: 0 var(--ty, 0); opacity: 0; transition: translate .28s cubic-bezier(.3, 1.3, .5, 1), opacity .18s; }
+  #trail.on { opacity: 1; }
+  #nav #fold { position: absolute; right: -14px; top: 21px; justify-content: center; width: 28px; height: 28px; min-height: 0; padding: 0; background: var(--card); color: var(--ink); box-shadow: 0 2px 8px rgb(20 30 80 / .22), inset 0 0 0 1px var(--line); }
+  #fold::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; }   /* 누르는 자리는 보이는 것보다 넓게 */
+  #nav #fold .ico { width: 16px; height: 16px; stroke-width: 2.4; }
+  .thin #nav #fold .ico { transform: rotate(180deg); }
+  .thin #nav :is(.name, .what) { opacity: 0; pointer-events: none; transition: opacity .1s; }
+  .thin #searchBox input { padding: 0; opacity: 0; cursor: pointer; }   /* 글자색만 투명하게 하면 드래그했을 때 글자가 드러난다 */
+  .thin [data-tip]::after { content: attr(data-tip); position: absolute; left: calc(100% + 18px); top: 50%; padding: 7px 12px; border-radius: 10px; background: var(--tip); color: #fff; font-size: 13px; font-weight: 600; line-height: 1.3; white-space: nowrap; opacity: 0; translate: -6px -50%; pointer-events: none; transition: .15s; }
+  .thin [data-tip]:is(:hover, :focus-visible)::after { opacity: 1; translate: 0 -50%; }
+  #nav #adds button:hover { background: var(--field); }
   #nav .ico { transition: transform .35s cubic-bezier(.34, 1.6, .5, 1); }
   :is(#navTabs button, .side):hover .ico:not(.chev) { transform: scale(1.14); }
   :is(#navTabs button, .side):active .ico:not(.chev) { transform: scale(.85); }
@@ -553,7 +579,7 @@ pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
   .open #adds { visibility: visible; opacity: 1; scale: 1; transition: opacity .2s, scale .35s cubic-bezier(.34, 1.4, .5, 1); }
   #nav #adds button { color: var(--ink); }
   #adds .ico { color: var(--hi); }
-  #appbar { max-width: none; padding: 14px 28px 6px; background: var(--pc); color: var(--ink); box-shadow: none; clip-path: none; }
+  #appbar { max-width: none; padding: 14px 28px 6px 12px; background: var(--pc); color: var(--ink); box-shadow: none; clip-path: none; }
   #logo, #openAssets, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
   #form { max-width: 960px; }   /* 입력 칸은 너무 길면 보기 어렵다 */

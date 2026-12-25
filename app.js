@@ -138,6 +138,21 @@ function moveLens(slide = true) {
   if (slide && at >= 0 && lensAt >= 0 && by && !still.matches) $('lens').animate([to(1), { ...to(.5, 1 + far, pc ? .94 : .84), offset: .4 }, { ...to(-.05, .96, 1.03), offset: .75 }, to(0)], { duration: 480, easing: 'ease-out' });
   lensAt = at;
 }
+// PC 메뉴 접기·펼치기(이 PC에만 기억)와 마우스를 올린 메뉴를 따라다니는 알약
+function fold(on, now) {
+  const root = document.documentElement;
+  root.style.transition = now ? 'none' : ''; root.classList.toggle('thin', on); localStorage.thin = on ? 1 : '';
+  $('fold').ariaExpanded = !on; $('fold').title = $('fold').ariaLabel = on ? '메뉴 펼치기' : '메뉴 접기';
+}
+const folded = () => document.documentElement.classList.contains('thin');
+fold(!!localStorage.thin, true);
+$('fold').onclick = () => fold(!folded());
+$('q').addEventListener('focus', () => { if (wide.matches && folded()) fold(false, true); });   // 바로 펼친다. 폭이 움직이는 동안 친 한글은 거꾸로 들어간다
+$('nav').addEventListener('pointerover', e => {
+  const b = e.target.closest('#navTabs button, button.side');
+  $('trail').classList.toggle('on', !!b && !b.ariaCurrent); if (b) $('trail').style.setProperty('--ty', b.offsetTop + 'px');
+});
+for (const type of ['pointerleave', 'click']) $('nav').addEventListener(type, () => $('trail').classList.remove('on'));
 function openAdds(on) {
   $('nav').classList.toggle('open', on); $('plus').ariaExpanded = on; $('plus').ariaLabel = on ? '닫기' : '내역 추가';
   if (on) $('nav').classList.remove('mini');
