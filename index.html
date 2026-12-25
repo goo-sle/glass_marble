@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=65"></script>
-<link rel="stylesheet" href="style.css?v=65">
+<script src="boot.js?v=66"></script>
+<link rel="stylesheet" href="style.css?v=66">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -91,6 +91,7 @@
     <button id="setBudget">이번 달 예산 정하기</button>
   </section>
   <p id="homeError" class="error" role="alert"></p>
+  <section id="todoBox" aria-labelledby="todoTitle" hidden><h2 id="todoTitle"></h2><div id="todo"></div></section>
   <dl id="flow"><div><dt>쓴 돈</dt><dd id="sumAll"></dd></div><div><dt>수입</dt><dd id="sumIn"></dd></div><div><dt>저축</dt><dd id="sumSave"></dd></div></dl>
   <div id="mixBox" aria-hidden="true"><div id="mix"></div><div id="mixKey"></div></div>
   <p id="leftRow" class="note">수입에서 저축과 지출을 빼고 <b id="sumLeft"></b> 남았어요</p>
@@ -124,7 +125,13 @@
     <div id="trend" role="group" aria-label="최근 6개월 지출"></div>
   </section>
   <p id="statsError" class="error" role="alert"></p>
-  <section class="card"><h2>어디에 썼나</h2><svg id="jar" viewBox="0 0 350 126" aria-hidden="true"></svg><div id="cats" class="folds"></div></section>
+  <section id="paceBox" class="card" aria-labelledby="paceTitle" hidden>
+    <div class="lineTop"><h2 id="paceTitle">지난달과 견주기</h2><small id="paceDay"></small></div>
+    <dl id="paceKey"><div><dt id="paceNowName"></dt><dd id="paceNow"></dd></div><div class="old"><dt id="paceOldName"></dt><dd id="paceOld"></dd></div></dl>
+    <div id="pace"><div id="pacePlot"></div><input id="pacePick" type="range" min="0" step="1" aria-label="날짜 고르기"></div>
+    <div id="paceDays" aria-hidden="true"></div>
+  </section>
+  <section id="whereBox" class="card"><h2>어디에 썼나</h2><svg id="jar" viewBox="0 0 350 126" aria-hidden="true"></svg><div id="cats" class="folds"></div></section>
   <section id="saveBox" class="card"><h2>수입과 저축</h2><div id="saves"></div></section>
   <section id="billBox" class="card">
     <h2>공과금·집대출·월세</h2>
@@ -169,6 +176,7 @@
     <ul id="items"></ul>
     <button id="add">품목 추가</button>
   </div>
+  <section id="shopBox" class="card told" aria-labelledby="shopTitle" hidden><h2 id="shopTitle">이 가게에서 쓴 돈</h2><p id="shopText"></p><small id="shopNote"></small><div id="shopBars"></div><div id="shopList"></div></section>
   <button id="remove" class="danger">이 내역 삭제</button>
   <details id="rawBox"><summary>읽은 글자 보기</summary><p id="info" class="note"></p><pre id="raw"></pre><button id="copy">인식 결과 복사</button></details>
   <div class="savebar">
@@ -411,8 +419,8 @@
 </dialog>
 
 <script src="lib/tess/tesseract.min.js"></script>
-<script src="parse.js?v=65"></script>
-<script src="scan.js?v=65"></script>
-<script type="module" src="app.js?v=65"></script>
+<script src="parse.js?v=66"></script>
+<script src="scan.js?v=66"></script>
+<script type="module" src="app.js?v=66"></script>
 </body>
 </html>

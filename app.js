@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=50';
+import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=51';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -519,6 +519,8 @@ function groups(list, year, rowsOf = e => [entry(e)], total = e => e.total) {
   }
   return out;
 }
+// [이름, 금액] 막대. on은 진하게 칠할 순서, 없으면 가장 큰 것
+const bars = (list, on) => { const max = Math.max(1, ...list.map(([, n]) => n)); return el('div', { className: 'bars' }, ...list.map(([name, n], at) => { const i = el('i', { className: (on === undefined ? n === max : at === on) ? 'max' : '' }); i.style.height = `${Math.max(0, n) / max * 100}%`; return el('div', {}, el('small', { textContent: n ? short(n) : '' }), el('span', {}, i), el('small', { textContent: name })); })); };
 const empty = (text, note) => el('div', { className: 'card empty' }, bead(RECEIPT), el('p', { textContent: text }), el('p', { className: 'note', textContent: note }));
 
 // ---------- 기념일 ----------
@@ -592,6 +594,53 @@ async function erase(id, title, body, target) {
 }
 $('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까요?', mine ? '' : '두 사람 모두에게서 사라집니다.', ref('days', dayId));
 
+// ---------- 확인할 내역 ----------
+// 봇이 분류를 몰라 미분류로 적은 것과 취소된 것 같은 결제. 두 사람 중 누구나 홈에서 정한다
+function drawTodo() {
+  // 이번 달을 볼 때는 지난달 말에 적힌 것도 놓치지 않게 함께 보여 준다
+  const near = expenses && (month === today().slice(0, 7) && have(addMonth(month, -1), month) || expenses), list = recent((near || []).filter(e => e.cancel || e.items.some(i => i.cat === UNSORTED)));
+  $('todoBox').hidden = !list.length;
+  if (!list.length) return $('todo').replaceChildren();
+  say('todoTitle', `확인할 내역 ${list.length}건`);
+  const often = {}, able = catsOf('out');
+  for (const e of near) for (const c of new Set(e.items.map(i => i.cat))) if (able.includes(c) && !MONTHLY.includes(c)) often[c] = (often[c] || 0) + 1;
+  const quick = [...new Set([...Object.keys(often).sort((a, b) => often[b] - often[a]), ...LIVING.filter(c => able.includes(c))])].slice(0, 3);
+  $('todo').replaceChildren(...list.slice(0, 3).map(e => {
+    const box = el('div', { className: 'ask' }), act = (textContent, job, className = '') => el('button', { textContent, className, onclick: () => job(e, box) });
+    box.append(el('p', {}, el('strong', { textContent: nameOf(e) }), ' ', el('span', { className: 'won', textContent: fmt(e.total) })),
+      el('small', { textContent: `${dayName(e.date)} · ${e.cancel ? '결제가 취소된 것 같아요. 기록을 지울까요?' : '어떤 분류인가요?'}` }),
+      el('div', { className: 'acts' }, ...(e.cancel ? [act('기록 지우기', dropCancelled, 'primary'), act('그대로 두기', keepCancelled)] : [...quick.map(c => act(labelOf(c), (e, box) => sortOut(e, box, c))), act('다른 분류', openEntry)])));
+    return box;
+  }));
+}
+// 저장된 것을 다시 읽어 고친다. 배우자가 먼저 정했으면(edit이 null) 그대로 두고 정해진 것을 알린다
+async function settle(e, box, edit, msg) {
+  box.inert = true;
+  try {
+    const now = await limit(async () => {
+      const d = await getDoc(ref('expenses', e.id));
+      if (!d.exists()) return null;
+      const next = edit(d.data());
+      if (!next) return d.data();
+      const batch = writeBatch(db); stage(batch, e.id, next); await batch.commit();
+      return next;
+    });
+    settled(e.id, now && { ...now, id: e.id, at: e.at });
+    toast(now ? msg(now) : '이미 지워진 내역입니다.');
+  } catch (err) { box.inert = false; toast(`저장하지 못했어요. (${why(err)})`); }
+}
+// 다시 불러오는 동안 이미 정한 것이 또 나오지 않게 화면의 자료부터 고친다
+function settled(id, now) {
+  changed(); known = {};
+  if (expenses) expenses = expenses.flatMap(x => (x.id !== id ? [x] : now ? [now] : []));
+  if (cur === 'home') loadMonth();
+}
+const sortOut = (e, box, cat) => settle(e, box, d => (d.items.some(i => i.cat === UNSORTED) ? { ...d, items: d.items.map(i => (i.cat === UNSORTED ? { ...i, cat } : i)) } : null), d => `${nameOf(d)} · ${labelOf(d.items[0].cat)}`);
+const keepCancelled = (e, box) => settle(e, box, ({ cancel, ...d }) => (cancel ? d : null), () => '기록을 그대로 두었습니다.');
+async function dropCancelled(e, box) {
+  box.inert = true;
+  try { const target = ref('expenses', e.id), kept = await wipe(target); settled(e.id, null); toastWiped(target, kept); } catch (err) { box.inert = false; toast(`삭제하지 못했어요. (${why(err)})`); }
+}
 function draw(failed) {
   const [y, m] = month.split('-'), now = month === today().slice(0, 7);
   for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
@@ -600,6 +649,7 @@ function draw(failed) {
   const keep = !expenses && !failed && $('list').childElementCount && !$('list').querySelector('.skeleton');
   waiting('home', !!keep);
   if (keep) return hold('sumMain');
+  drawTodo();
   $('budgetBox').hidden = !expenses || !budget; $('setBudget').hidden = !expenses || !!budget;
   if (!expenses) { say('sumLabel', ''); hold('sumMain'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
@@ -676,6 +726,25 @@ function drawJar(list) {
       ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
   }));
 }
+// 이번 달과 지난달을 날짜별로 쌓아 겹쳐 그린다. 이번 달 선은 오늘까지만
+let paces = null;
+function drawPace(now) {
+  const prev = addMonth(month, -1), a = pace(half.list, month, now ? +today().slice(8) : 31), b = pace(half.list, prev), n = Math.max(daysIn(month), daysIn(prev));
+  if ($('paceBox').hidden = month > today().slice(0, 7) || !b.some(Boolean)) return;
+  const low = Math.min(0, ...a, ...b), gap = Math.max(1, ...a, ...b) - low, x = i => i / (n - 1) * 100, y = v => 97 - (v - low) / gap * 94, path = l => 'M' + l.map((v, i) => `${x(i)} ${y(v)}`).join('L');
+  paces = { a, b, n, x, y };
+  $('pacePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'before', d: path(b) }), svg('path', { class: 'over', d: path(a) })), el('i'));
+  say('paceNowName', now ? '이번 달' : `${+month.slice(5)}월`); say('paceOldName', now ? '지난달' : `${+prev.slice(5)}월`);
+  $('paceDays').replaceChildren(...[1, 10, 20, n].map(d => { const s = el('span', { textContent: `${d}일` }); s.style.left = `${x(d - 1)}%`; return s; }));
+  $('pacePick').max = n - 1; pickPace(a.length - 1);
+}
+function pickPace(i) {
+  const { a, b, x, y } = paces, now = a[i], old = b[Math.min(i, b.length - 1)], mark = $('pacePlot').querySelector('i'), text = n => (n === undefined ? '아직' : fmt(n));
+  say('paceDay', `${i + 1}일까지`); say('paceNow', text(now)); say('paceOld', text(old));
+  $('pacePick').value = i; $('pacePick').ariaValueText = `${i + 1}일까지 ${$('paceNowName').textContent} ${text(now)}, ${$('paceOldName').textContent} ${text(old)}`;
+  mark.style.left = `${x(i)}%`; mark.style.setProperty('--y', `${y(now ?? old)}%`); mark.className = now === undefined ? 'old' : '';
+}
+$('pacePick').oninput = e => pickPace(+e.target.value);
 let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
 function drawStats() {
   const [y, m] = month.split('-');
@@ -688,7 +757,7 @@ function drawStats() {
   enter('stats', 'trend'); dropped ||= began.stats || 0; $('jar').style.setProperty('--t', ago(dropped));
   const out = only(half.list, 'out'), of = k => out.filter(e => e.date.startsWith(k)), list = of(month), total = sum(list), prev = addMonth(month, -1);
   // 이번 달은 아직 안 끝났으므로 지난달 같은 날까지와 비교한다
-  const now = month === today().slice(0, 7), before = sum(of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8)))), diff = total - before;
+  const now = month === today().slice(0, 7), past = of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8))), before = sum(past), diff = total - before, had = Object.fromEntries(byCat(past));
   roll('statSum', total);
   $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 기간' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`));
 
@@ -704,13 +773,14 @@ function drawStats() {
   // 막대는 제자리에서 앞 달의 높이부터 새 높이로 늘고 준다
   if (!still.matches) $('trend').querySelectorAll('i').forEach((i, n) => tall[n] && tall[n] !== getComputedStyle(i).height && i.animate([{ height: tall[n] }, {}], { duration: 550, easing: EASE }));
 
-  const cats = byCat(list);
+  drawPace(now);
+  const cats = byCat(list), more = (cat, n) => { const d = n - (had[cat] || 0); return !before ? '' : d ? `지난달보다 ${fmt(Math.abs(d))} ${d > 0 ? '늘었어요' : '줄었어요'}` : '지난달과 같아요'; };
   drawJar(cats.filter(([, n]) => n > 0).slice(0, 6));
   const was = Object.fromEntries([...$('cats').querySelectorAll('details')].map(d => [d.dataset.cat, d.querySelector('progress').position]));
   const open = new Set([...$('cats').querySelectorAll('details[open]')].map(d => d.dataset.cat));
   $('cats').replaceChildren(...(cats.length ? cats.map(([cat, n]) => {
     const d = el('details', { open: open.has(cat) }, el('summary', {}, icon(cat), el('span', { className: 'what' }, el('span', { className: 'line' }, el('strong', { textContent: labelOf(cat) }), el('span', { className: 'won', textContent: fmt(n) })),
-      el('span', { className: 'line' }, el('progress', { max: Math.max(1, total), value: Math.max(0, n), ariaHidden: 'true' }), el('small', { textContent: `${total > 0 ? Math.round(n / total * 100) : 0}%` })))));
+      el('span', { className: 'line' }, el('progress', { max: Math.max(1, total), value: Math.max(0, n), ariaHidden: 'true' }), el('small', { textContent: `${total > 0 ? Math.round(n / total * 100) : 0}%` })), el('small', { className: 'more', textContent: more(cat, n) }))));
     d.dataset.cat = cat; tint(d, colorOf(cat));
     for (const e of recent(list)) {
       const part = e.items.filter(i => i.cat === cat);
@@ -834,6 +904,7 @@ $('catForm').onsubmit = e => submit(e, async () => {
   const looks = () => (Object.keys(look.cat).length ? { look: { ...added.look, [cat]: look.cat } } : {});
   await saveCats(() => {
     const known = Object.keys(KINDS).flatMap(k => [...CATS[k], ...added[k]]), same = known.find(c => c !== cat && labelOf(c) === name), no = say => { throw Object.assign(new Error(), { say }); };
+    if (name === UNSORTED) no('봇이 분류를 모를 때 쓰는 이름이에요. 다른 이름으로 적어 주세요.');
     if (cat) {
       if (same) no('이미 쓰는 이름이에요. 다른 이름으로 적어 주세요.');
       const names = { ...added.names, [cat]: name };
@@ -892,7 +963,7 @@ function openForm(e, title) {
   options($('asset'), [['', '선택 안 함'], ...(e.asset && !assets.some(a => a.id === e.asset) ? [[e.asset, '연결된 계좌']] : []), ...assets.filter(a => ASSET[a.type][1]).map(a => [a.id, a.name])]);
   $('asset').value = e.asset || '';
   setKind(k, e.items.length ? common(e.items) : first); $('take').checked = minus;
-  $('remove').hidden = !!editing.isNew; $('rawBox').hidden = !Scan.active; saving(false);
+  $('shopBox').hidden = true; $('remove').hidden = !!editing.isNew; $('rawBox').hidden = !Scan.active; saving(false);
   refreshCommon(); check(); say('title', title); show('form');
   clean = Scan.active ? '' : snap();   // 방금 읽은 영수증은 손대지 않았어도 나갈 때 물어본다
 }
@@ -913,7 +984,22 @@ $('manual').onclick = async () => {
 };
 function openEntry(e) {
   from = cur; Scan.reset(); editing = e;
-  openForm(e, '내역 고치기');
+  openForm(e, '내역 고치기'); showShop(e);
+}
+// 연 내역의 가게에서 여섯 달 동안 쓴 것. 처음 간 곳이면 보여 줄 것이 없다
+async function showShop(e) {
+  if (kindOfEntry(e) !== 'out' || !e.store) return;
+  const m = e.date.slice(0, 7), first = addMonth(m, -5);
+  try {
+    const s = shopStats(have(first, m) || await limit(() => fetchMonths(first, m)), e.store, m);
+    if (editing !== e || cur !== 'form' || s.count < 2 || !s.now.length) return;
+    const when = m === today().slice(0, 7) ? '이번 달' : `${+m.slice(5)}월`;
+    $('shopText').replaceChildren(...whole(`${when} ${s.now.length}번, 한 번에 평균 ${fmt(s.mean)} 썼어요.`));
+    $('shopNote').replaceChildren(...whole(s.before ? `그 전달에는 ${s.before}번, 평균 ${fmt(s.beforeMean)}이었어요.` : '그 전달에는 기록이 없어요.'));
+    $('shopBars').replaceChildren(bars(s.months.map(([k, n]) => [`${+k.slice(5)}월`, n]), 5));
+    $('shopList').replaceChildren(...recent(s.now).map(x => el('div', { className: 'entry' }, el('span', { className: 'what' }, el('strong', { textContent: x.store }), el('small', { textContent: dayName(x.date) })), el('span', { className: 'won', textContent: fmt(x.total) }))));
+    $('shopBox').hidden = false;
+  } catch { /* 덧붙이는 정보라 못 받아도 내역은 고칠 수 있다 */ }
 }
 
 window.onScan = async (r, info) => {
@@ -958,12 +1044,12 @@ $('save').onclick = async () => {
       const swap = same && Scan.active && kindOfEntry(same) === 'out';   // 먼저 적어 둔 지출의 영수증을 찍은 경우
       const what = !same || await ask('같은 내역이 이미 있어요', `${dayName(date)} ${nameOf(same)} ${fmt(total)}. ${swap ? '이 내역을 영수증으로 바꾸거나, 따로 하나 더 저장할 수 있어요.' : '그래도 저장할까요?'}`, swap ? '따로 저장' : '저장', false, swap && '영수증으로 바꾸기');
       if (!what) return saving(false);
-      if (what === 'alt') { e.id = same.id; e.paidBy = same.paidBy; e.memo = same.memo; }
+      if (what === 'alt') { e.id = same.id; e.cancel = same.cancel; e.paidBy = same.paidBy; e.memo = same.memo; }
     }
     e.sent = true;
     await limit(() => {
       const batch = writeBatch(db);
-      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }) });
+      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }), ...(e.cancel && { cancel: true }) });
       return batch.commit();
     });
     for (const i of items) if (learn(i)) known[i.code] = { name: i.name, cat: i.cat };
@@ -1056,11 +1142,13 @@ function pickMonth(i) {
   tip.textContent = text; tip.style.left = `${p.x}%`; tip.style.transform = `translateX(-${p.x}%)`;   // 양 끝에서 화면 밖으로 나가지 않게
 }
 $('linePick').oninput = e => pickMonth(+e.target.value);
-$('line').onpointerdown = $('line').onpointermove = e => {
+// 선을 짚거나 마우스를 올리면 그 자리를 고른다
+const slide = (id, last, pick) => { $(id).onpointerdown = $(id).onpointermove = e => {
   if (e.type === 'pointermove' && e.pointerType !== 'mouse' && !e.buttons) return;
-  const r = $('linePlot').getBoundingClientRect();
-  pickMonth(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * (points.length - 1)));
-};
+  const r = $(id + 'Plot').getBoundingClientRect();
+  pick(Math.round(Math.min(1, Math.max(0, (e.clientX - r.left) / r.width)) * last()));
+}; };
+slide('line', () => points.length - 1, pickMonth); slide('pace', () => paces.n - 1, pickPace);
 const TERM = ['예금', '적금'];   // 이자율이 있는 종류. 만기는 적금만
 let assetId;   // 고치고 있는 자산의 id
 options($('assetType'), Object.keys(ASSET).map(t => [t, t]));
@@ -1147,8 +1235,6 @@ function drawReport(s, failed) {
   $('reportHead').replaceChildren(...whole(r.total ? `${fmt(r.total)} 썼습니다.` : '적은 지출이 없습니다.'));
   $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than} ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : '같아요.'}`));
   const card = (title, text, ...kids) => el('section', { className: 'card told' }, el('h2', { textContent: title }), el('p', {}, ...whole(text)), ...kids);
-  // [이름, 금액, 막대 위에 적을 글자]
-  const bars = list => { const max = Math.max(1, ...list.map(([, n]) => n)); return el('div', { className: 'bars' }, ...list.map(([name, n]) => { const i = el('i', { className: n === max ? 'max' : '' }); i.style.height = `${Math.max(0, n) / max * 100}%`; return el('div', {}, el('small', { textContent: n ? short(n) : '' }), el('span', {}, i), el('small', { textContent: name })); })); };
   const line = (look, name, note, n) => el('div', { className: 'entry' }, look, el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', {}, ...whole(note))), el('span', { className: 'won', textContent: fmt(n) }));
   const tiles = list => el('dl', { className: 'tiles' }, ...list.map(([k, n]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: fmt(n) }))));
   const DAYS = '일월화수목금토', best = r.week.indexOf(Math.max(...r.week)), [first] = r.cats, cards = [];

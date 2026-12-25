@@ -50,6 +50,8 @@ CASES += [
     ("상품 이름 외부인", False, OTHER, "get", "products/8800000000017", None),
     ("계좌에 연결한 저축", True, ME, "create", "expenses/a", expense(ME, asset="a")),
     ("계좌 이름이 글자가 아님", False, ME, "create", "expenses/a", expense(ME, asset=1)),
+    ("취소된 것 같은 결제", True, YOU, "create", "expenses/a", expense(YOU, cancel=True)),
+    ("취소 표시가 글자", False, ME, "create", "expenses/a", expense(ME, cancel="1")),
     ("자산 저장", True, YOU, "create", "assets/a", AST),
     ("자산 읽기", True, ME, "list", "assets/a", None),
     ("자산 외부인 읽기", False, OTHER, "list", "assets/a", None),

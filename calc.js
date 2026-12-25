@@ -185,6 +185,33 @@ export function joinVol(name, text) {
   return { name: m && name ? `${name} ${m[0]}` : name, qty: n || 1 };
 }
 
+// 봇이 분류를 모를 때 저장하는 분류(봇 main.py UNSORTED와 같다). 지출로 세고, 고르는 목록에는 없다
+export const UNSORTED = '미분류';
+
+// ---------- 지난달과 견주기 · 가게 ----------
+// m달 1일부터 upto일까지 날마다 그날까지 쓴 돈
+export function pace(list, m, upto = 31) {
+  const day = Array(Math.min(upto, daysIn(m))).fill(0);
+  for (const e of only(list, 'out')) if (e.date.startsWith(m) && +e.date.slice(8) <= day.length) day[+e.date.slice(8) - 1] += e.total;
+  let n = 0;
+  return day.map(x => (n += x));
+}
+// 같은 가게로 묶는 이름: 띄어쓰기·(주)·지점 이름을 뺀다. '사거리점(메가MGC커피)'처럼 지점만 앞에 있으면 괄호 안이 가게다
+const PLACE = /^(편의|음식|전문|백화|할인|면세|문구|제과|정육|안경|양복|화장품|대리|직판)점$/;
+export function shopKey(store) {
+  const s = store.replace(/\(\s*주\s*\)|㈜/g, ' ').trim(), inside = s.match(/\(([^)]+)\)/)?.[1], words = s.replace(/\([^)]*\)?/g, ' ').trim().split(/\s+/);
+  const branch = w => /^(본|.{2,})점$/.test(w) && !PLACE.test(w);
+  if (words.length === 1 && inside && branch(words[0])) return inside.replace(/\s/g, '').toLowerCase();
+  if (words.length > 1 && branch(words.at(-1))) words.pop();
+  return words.join('').toLowerCase();
+}
+// m달까지 6개월 동안 그 가게에서 쓴 것
+export function shopStats(list, store, m) {
+  const key = shopKey(store), mine = key ? only(list, 'out').filter(e => e.total > 0 && shopKey(e.store) === key) : [], of = k => mine.filter(e => e.date.startsWith(k));
+  const mean = l => (l.length ? Math.round(sum(l) / l.length) : 0), months = Array.from({ length: 6 }, (_, i) => addMonth(m, i - 5)), now = of(m), before = of(addMonth(m, -1));
+  return { now, mean: mean(now), before: before.length, beforeMean: mean(before), months: months.map(k => [k, sum(of(k))]), count: months.reduce((s, k) => s + of(k).length, 0) };
+}
+
 // ---------- 경조사 ----------
 export const GIFT_OUT = '경조사비', GIFT_IN = '받은 경조사';
 const EVENT = /^(결혼|축의|조의|부의|장례|부고|돌|백일|생일|환갑|칠순|개업|집들이|화환|선물)(식|잔치|금|비|선물|축하)*$/;

@@ -106,4 +106,14 @@ assert.deepEqual(keepValue({ type: '주식', value: 5 }, '주식', 7, '2027-01')
 assert.deepEqual(keepValue({ type: '주식', value: 5, hist: { '2026-10': 5 } }, '예금', 7, '2026-12'), { '2026-12': 7 });
 const stock = { id: 's', type: '주식', value: 9, buy: 1, date: '', hist: { '2026-09': 5, '2026-11': 7, '2026-12': 9 } };
 assert.deepEqual(line([stock], [], '2026-12', 6), [5, 5, 5, 5, 7, 9]);
+// 날마다 쌓이는 지출과 같은 가게 묶기
+const { pace, shopKey, shopStats, UNSORTED } = await import('./calc.js');
+const buy = (date, store, n, cat = '식료품') => rec(date, store, [cat, n]);
+const spend = [buy('2026-02-01', '마트', 100), buy('2026-02-03', '마트 ', 50, UNSORTED), buy('2026-02-03', '월급', 999, '고정수입'), buy('2026-02-28', '마트', 7), buy('2026-01-31', '마트', 30)];
+assert.deepEqual([pace(spend, '2026-02', 4), pace(spend, '2026-02').length, pace(spend, '2026-02').at(-1), pace(spend, '2026-01').at(-1)], [[100, 100, 150, 150], 28, 157, 30]);
+assert.deepEqual(['스타벅스 목동점', '(주)스타 벅스', '스타벅스 본점'].map(shopKey), ['스타벅스', '스타벅스', '스타벅스']);
+assert.deepEqual(['사거리점(메가MGC커피)', '메가MGC커피', '동네 편의점', '초록 상점', '중앙 서점', '사거리점', '(주)', ''].map(shopKey), ['메가mgc커피', '메가mgc커피', '동네편의점', '초록상점', '중앙서점', '사거리점', '', '']);
+const at1 = shopStats(spend, '마트', '2026-02');
+assert.deepEqual([at1.now.length, at1.mean, at1.before, at1.beforeMean, at1.count, at1.months.at(-1), at1.months[0]], [3, 52, 1, 30, 4, ['2026-02', 157], ['2025-09', 0]]);
+assert.equal(shopStats([buy('2026-02-01', '', 1)], '', '2026-02').count, 0);
 console.log('OK');
