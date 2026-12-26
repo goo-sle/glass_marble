@@ -1,28 +1,66 @@
-// 영수증 글자 인식. 사진은 이 기기 안에서만 쓰고 저장·전송하지 않는다.
+// 영수증 읽기. 사진을 봇(bot/main.py /scan)을 거쳐 Gemini로 읽고, 안 되면(한도·과부하·연결) 휴대폰 안의 글자 인식(ocr-worker.js)으로 읽는다. 사진은 저장하지 않는다.
+// 새 양식은 Gemini가 맡는다 → parse.js에 가게별 규칙을 늘리지 않는다.
 // 촬영은 휴대폰 기본 카메라로 한다(index.html #shot). 웹페이지 안 카메라는 영상 화면이라 초점·노이즈가 나빠 같은 영수증도 못 읽는다.
-// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과, 설명)
+// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과, 설명), askAI(JPEG base64 목록) → 봇의 답
 const $ = id => document.getElementById(id);
-const LIB = new URL('lib/tess', location.href).href;
-// 한 번 읽으면 매번 다른 줄이 빠진다 → 크기·줄 찾는 방식(psm)을 바꿔 가며 읽고, 합계가 맞으면 멈춘다(순서는 효과가 큰 것부터).
-// 마지막 whole은 글자 영역을 잘못 잡은 사진용: 자르지도 펴지도 않고 읽는다.
-const READS = [{ width: 1000, psm: '6' }, { width: 1300, psm: '4' }, { width: 1300, psm: '6' }, { width: 1000, psm: '4' }, { width: 1000, psm: '4', whole: true }];
-let workerReady;
-let reads = [];        // 지금 영수증을 읽은 결과들(나눠 찍으면 계속 쌓임)
+// 줄이 빠지거나 금액이 틀리게 읽히면 합계가 안 맞는다 → 크기와 자르는 방식을 바꿔 한 번 더 읽는다(whole: 글자 영역을 잘못 잡은 사진용으로 자르지 않음)
+const READS = [{ width: 1200 }, { width: 1500, whole: true }];
+let reads = [];        // 휴대폰 인식으로 지금 영수증을 읽은 결과들(나눠 찍으면 계속 쌓임)
+let photos = [];       // 지금 영수증의 사진들(JPEG base64). 이어 찍으면 앞 사진까지 함께 보내 한 번에 읽는다
 
 // 이어 찍는 중이면 이미 읽은 결과로 돌아간다
-function fail(msg) { show(reads.length ? 'form' : 'home'); say(reads.length ? 'formError' : 'homeError', msg); }
+function fail(msg) { show(photos.length ? 'form' : 'home'); say(photos.length ? 'formError' : 'homeError', msg); }
 
-function getWorker() {
-  return workerReady ||= Tesseract.createWorker('kor+eng', 1, {
-    workerPath: LIB + '/worker.min.js',
-    corePath: LIB,
-    langPath: LIB,
-    logger: m => { if (m.status !== 'recognizing text') $('status').textContent = '인식 파일 준비 중'; $('progress').value = m.progress; },
-    errorHandler: () => {},
-  }).then(async w => {
-    await w.setParameters({ preserve_interword_spaces: '1' });
-    return w;
-  }).catch(e => { workerReady = null; throw e; });
+const int = v => Math.trunc(Number(v)) || 0;
+// 봇의 답 → parseReceipt와 같은 모양. 읽은 것이 없으면 null
+function fromAI(a) {
+  const items = [
+    ...(a.items || []).map(i => ({ code: /^\d{12,14}$/.test(i.code) ? i.code : '', name: String(i.name || ''), qty: int(i.qty) || 1, amount: int(i.amount), discount: Math.abs(int(i.discount)), check: false })),
+    ...(a.extras || []).filter(x => int(x.amount)).map(x => ({ code: '', name: String(x.name || ''), qty: 1, amount: int(x.amount), discount: 0, check: false })),
+  ];
+  const total = int(a.total), sum = items.reduce((s, i) => s + i.amount - i.discount, 0);
+  if (!total && !items.length) return null;
+  return {
+    store: String(a.store || ''), date: /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(a.date) ? a.date : '', total, matched: items.length > 0 && sum === total, items,
+    text: items.map(i => `${i.name} ×${i.qty} ${i.amount}${i.discount ? ` -${i.discount}` : ''}`).join('\n'),
+  };
+}
+
+// 그림 한 장 → 줄 목록 [{ t: 글, c: 확신(0~100) }]. 글자 상자를 찾은 뒤 작업자 여럿이 나눠 읽는다(한 줄씩 읽는 데 가장 오래 걸림)
+async function recognize(c, step) {
+  const { width: w, height: h } = c, p = c.getContext('2d').getImageData(0, 0, w, h).data, g = new Uint8Array(w * h);
+  for (let i = 0; i < g.length; i++) g[i] = p[i * 4 + 1];
+  const team = Array.from({ length: Math.max(1, Math.min(3, (navigator.hardwareConcurrency || 2) - 1)) }, () => new Worker('ocr-worker.js?v=69'));
+  const call = (k, m) => new Promise((ok, no) => {
+    k.onmessage = e => (e.data.error ? no(new Error(e.data.error)) : ok(e.data));
+    k.onerror = e => { e.preventDefault(); no(new Error(e.message || '인식 파일을 받지 못했어요')); };
+    k.postMessage(m);
+  });
+  try {
+    for (const k of team) k.postMessage({ g, w, h });
+    const { boxes } = await call(team[0], { find: true }), done = [];
+    let next = 0;
+    // 긴 것부터 나눠야 마지막에 하나를 기다리는 시간이 짧다
+    boxes.sort((a, b) => b.w / b.h - a.w / a.h);
+    await Promise.all(team.map(async k => { while (next < boxes.length) { done.push((await call(k, { box: boxes[next++] })).box); step(done.length / boxes.length); } }));
+    return toLines(done.filter(b => b.text && b.conf > 0.5));
+  } finally { for (const k of team) k.terminate(); }   // 모델이 차지하는 메모리를 바로 돌려준다
+}
+
+// 상자 → 줄. 종이가 휘면 곳곳의 기울기가 달라, 가까운 긴 상자들의 기울기로 같은 줄인지 본다(안 그러면 오른쪽 금액이 옆줄에 붙는다)
+function toLines(boxes) {
+  const mid = l => l.sort((a, b) => a - b)[l.length >> 1], long = boxes.filter(b => b.w > 4 * b.h);
+  const rows = [];
+  for (const b of boxes.sort((p, q) => p.x - p.w / 2 - (q.x - q.w / 2))) {
+    let best, gap = 0.55;
+    for (const r of rows) {
+      const a = r.at(-1), near = long.filter(o => Math.abs(o.y - (a.y + b.y) / 2) < 5 * b.h), t = near.length ? mid(near.map(o => o.t)) : 0;
+      const d = Math.abs(a.y + (b.x - a.x) * t - b.y) / Math.min(a.h, b.h);
+      if (d < gap && b.x - b.w / 2 > a.x + a.w / 2 - b.h) { gap = d; best = r; }
+    }
+    if (best) best.push(b); else rows.push([b]);
+  }
+  return rows.sort((p, q) => p[0].y - q[0].y).map(r => ({ t: r.map(b => b.text).join(' '), c: Math.min(...r.map(b => b.conf)) * 100 }));
 }
 
 function toCanvas(src, [x, y, w, h], width) {
@@ -113,7 +151,7 @@ async function pickFile(e) {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  if (!more) reads = [];
+  if (!more) { reads = []; photos = []; }
   say('homeError', ''); say('formError', '');
   const url = URL.createObjectURL(f), img = new Image();
   try {
@@ -125,33 +163,35 @@ async function pickFile(e) {
 
 async function read(f, size) {
   show('busy');
-  $('status').textContent = '인식 파일 준비 중'; $('progress').value = 0;
+  const k = Math.min(1, 2400 / Math.max(f.width, f.height)), small = toCanvas(f, [0, 0, f.width, f.height], Math.round(f.width * k)), start = performance.now();
+  photos.push(small.toDataURL('image/jpeg', 0.85).split(',')[1]);
+  free(small);
+  $('status').textContent = 'AI가 영수증을 읽는 중'; $('progress').removeAttribute('value');
+  const ai = await askAI(photos).then(fromAI).catch(() => null);
+  if (ai) {
+    free(f); reads = [];
+    return onScan(ai, `사진 ${size} · AI가 읽음 ${((performance.now() - start) / 1000).toFixed(1)}초 · 품목 ${ai.items.length}개`);
+  }
+  // 앞 사진을 AI가 읽었으면 휴대폰 인식에는 그 내용이 없어, 이어 읽으면 앞의 상품이 사라진다
+  if (photos.length > 1 && !reads.length) { free(f); photos.pop(); return fail('이어 찍은 사진을 읽지 못했어요. 잠시 뒤 다시 해 주세요.'); }
+  $('progress').value = 0;
   const before = reads.length;
-  let r, count = -1;
+  let r;
   try {
-    const w = await getWorker(), t = performance.now();
+    const t = performance.now();
     for (const [i, how] of READS.entries()) {
-      $('status').textContent = i ? `빠진 줄이 없는지 다시 읽는 중 (${i + 1}번째 · 상품 ${r.items.length}개)` : '글자 읽는 중';
+      $('status').textContent = i ? `합계가 안 맞아 다시 읽는 중 (상품 ${r.items.length}개)` : '휴대폰에서 글자를 읽는 중';
       const c = toCanvas(f, how.whole ? [0, 0, f.width, f.height] : textBox(f), how.width);
-      if (!how.whole) { flatten(c); straighten(c); }
-      await w.setParameters({ tessedit_pageseg_mode: how.psm });
-      const { data } = await w.recognize(c, {}, { text: false, blocks: true });
+      flatten(c); straighten(c);
+      reads.push(await recognize(c, v => { $('progress').value = v; }));
       free(c);
-      // 엔진이 단락 순서를 뒤섞는 경우가 있어 세로 위치로 다시 정렬
-      const lines = (data.blocks || []).flatMap(b => b.paragraphs.flatMap(p => p.lines)).sort((a, b) => (a.bbox.y0 + a.bbox.y1) - (b.bbox.y0 + b.bbox.y1));
-      reads.push(lines.map(l => ({ t: l.text, c: l.confidence })));
       const next = parseReceipt(reads);
-      if (r?.matched && !next.matched) { reads.pop(); break; }   // 이름을 채우려다 맞던 결과를 잃지 않게
-      const extra = r?.matched;
       r = next;
-      // 세 번 읽어도 합계가 없고 상품도 더 안 나오면 아래쪽이 안 찍힌 것
-      if (r.matched && (extra || r.items.every(x => /[가-힣]/.test(x.name)))) break;   // 이름이 빈 상품이 있으면 한 번만 더
-      if (!r.matched && (i >= 2 && !r.total && r.items.length === count)) break;
-      count = r.items.length;
+      if (r.matched) break;
     }
     await onScan(r, `사진 ${size} · ${reads.length - before}번 읽음 ${((performance.now() - t) / 1000).toFixed(1)}초 · 품목 ${r.items.length}개`);
   } catch (e) {
-    reads.length = before;
+    reads.length = before; photos.pop();
     fail(`글자를 읽지 못했어요. 다시 해 주세요. (${e?.message || e})`);
   } finally { free(f); }
 }
@@ -160,8 +200,8 @@ let more = false;      // 이어 찍는 중: 앞에서 읽은 결과에 더한�
 const Scan = {
   start() { more = false; $('shot').click(); },
   more() { more = true; $('shot').click(); },
-  reset() { reads = []; },
-  get active() { return reads.length > 0; },
+  reset() { reads = []; photos = []; },
+  get active() { return photos.length > 0; },
 };
 $('shot').onchange = pickFile;
 $('file').onchange = e => { more = false; pickFile(e); };

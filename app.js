@@ -997,6 +997,12 @@ async function showShop(e) {
   } catch { /* 덧붙이는 정보라 못 받아도 내역은 고칠 수 있다 */ }
 }
 
+// 영수증 사진을 봇에게 보내 Gemini로 읽는다. 봇이 켜지는 시간까지 기다리고, 실패하면 scan.js가 휴대폰 인식으로 읽는다
+window.askAI = async photos => {
+  const r = await fetch(`${BOT}/scan`, { method: 'POST', signal: AbortSignal.timeout(40000), body: [await auth.currentUser.getIdToken(), ...photos].join('\n') });
+  if (!r.ok) throw new Error(r.status);
+  return r.json();
+};
 window.onScan = async (r, info) => {
   const keep = editing?.isNew && rows().length;   // 이어 찍은 경우 이미 고른 값을 유지
   const codes = [...new Set(r.items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
