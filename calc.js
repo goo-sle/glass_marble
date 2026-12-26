@@ -4,7 +4,7 @@ const z = n => String(n).padStart(2, '0');
 export const CATS_IN = ['고정수입', '부수입', '받은 경조사'], CATS_SAVE = ['예적금', '연금저축', '주식코인', '청약', '현금이체'];
 // 앱에서 추가한 분류(out·in·save)와 뺀 분류(hide). 뺀 것도 이미 적은 기록의 구분을 알아야 하므로 앞의 목록에는 남아 있다
 export const added = {};
-export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {}, look: {} }, c);
+export const setCats = c => Object.assign(added, { out: [], in: [], save: [], hide: [], names: {}, look: {}, side: {} }, c);
 setCats();
 // 이름을 고친 분류는 names에 { 저장된 이름: 화면 이름 }으로만 둔다 → 이미 적은 기록과 기본값(통계·계좌 연결)을 고치지 않아도 모두 새 이름으로 보인다
 export const labelOf = cat => added.names[cat] || cat;
@@ -214,9 +214,11 @@ export function shopStats(list, store, m) {
 
 // ---------- 경조사 ----------
 export const GIFT_OUT = '경조사비', GIFT_IN = '받은 경조사';
-// 이름에 '경조사'가 든 분류는 모두 경조사. '○○ 경조사'처럼 앞에 붙인 말이 누구 손님인지를 나타낸다
-export const isGift = cat => /경조사/.test(cat) && kindOf(cat) !== 'save';
-export const sideOf = cat => cat.replace(/^받은 |경조사비?/g, '').trim();
+// 이름에 '경조사'가 든 분류는 모두 경조사
+export const isGift = cat => /경조사/.test(cat + ' ' + labelOf(cat)) && kindOf(cat) !== 'save';
+// 누구 손님인지: 분류 창에서 고른 것이 먼저, 없으면 저장된 이름으로 짐작한다
+export const SIDES = ['유리', '구슬', '공동'];
+export const sideOf = cat => added.side[cat] || (/유리|신부/.test(cat) ? '유리' : /구슬|신랑/.test(cat) ? '구슬' : '공동');
 const EVENT = /^(결혼|축의|조의|부의|장례|부고|돌|백일|생일|환갑|칠순|개업|집들이|화환|선물)(식|잔치|금|비|선물|축하)*$/;
 // 제목 '김철수 결혼 축의금' → { name: '김철수', event: '결혼 축의금' }
 export function person(store) {
@@ -230,7 +232,7 @@ export function gifts(list, side = '') {
     const key = kindOf(cat) === 'in' ? 'got' : 'given', part = e.items.filter(i => i.cat === cat);
     if (!part.length) continue;
     const { name, event } = person(e.store), amount = part.reduce((s, i) => s + i.amount, 0), p = map[name] ||= { name, given: 0, got: 0, list: [] };
-    p[key] += amount; p.list.push({ e, key, amount, event, side: sideOf(cat) });
+    p[key] += amount; p.list.push({ e, key, amount, event, cat, side: sideOf(cat) });
   }
   return Object.values(map);
 }

@@ -71,7 +71,8 @@ service cloud.firestore {
     // 앱에서 추가한 분류(지출·수입·저축), 뺀 분류, 고친 이름
     match /shared/cats {
       allow read: if member();
-      allow create, update: if member() && request.resource.data.keys().hasOnly(['out', 'in', 'save', 'hide', 'names', 'look'])
+      allow create, update: if member() && request.resource.data.keys().hasOnly(['out', 'in', 'save', 'hide', 'names', 'look', 'side'])
+        && request.resource.data.get('side', {}) is map && request.resource.data.get('side', {}).size() <= 100 && request.resource.data.get('side', {}).values().hasOnly(['유리', '구슬', '공동'])
         && request.resource.data.get('look', {}) is map && request.resource.data.get('look', {}).size() <= 100
         && request.resource.data.get('names', {}) is map && request.resource.data.get('names', {}).size() <= 100
         && names(request.resource.data.out) && names(request.resource.data.get('in', null)) && names(request.resource.data.save) && names(request.resource.data.hide);

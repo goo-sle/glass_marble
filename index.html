@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=76"></script>
-<link rel="stylesheet" href="style.css?v=76">
+<script src="boot.js?v=77"></script>
+<link rel="stylesheet" href="style.css?v=77">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -326,6 +326,7 @@
     <div class="sheetTop"><h2 id="catTitle"></h2><button type="button" id="catLook" class="dot shapes" aria-label="아이콘 고르기" aria-expanded="false" aria-controls="catIcons"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3l4 7H4zM14 4h6v6h-6zM8 14a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7M17 14l3.5 3.5L17 21l-3.5-3.5z"/></svg></button><span id="catDot" class="dot"><input id="catColor" type="color" aria-label="분류 색"></span></div>
     <div id="catIcons" class="icons" role="radiogroup" aria-label="아이콘" hidden></div>
     <div class="fields"><label><span class="named">이름<span id="catBead"></span></span><input id="catName" maxlength="12" required pattern=".*\S.*" placeholder="예: 반려동물" autocomplete="off"></label></div>
+    <div id="catSideBox" hidden><p id="catSideName" class="note">누구 손님</p><div id="catSide" class="seg" role="radiogroup" aria-labelledby="catSideName"></div></div>
     <p class="error sheetError" role="alert"></p>
     <div class="two"><button type="button" class="ghost closeSheet">취소</button><button id="catOk" class="primary"></button></div>
   </form>
@@ -420,8 +421,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=76"></script>
-<script src="scan.js?v=76"></script>
-<script type="module" src="app.js?v=76"></script>
+<script src="parse.js?v=77"></script>
+<script src="scan.js?v=77"></script>
+<script type="module" src="app.js?v=77"></script>
 </body>
 </html>
