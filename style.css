@@ -301,6 +301,7 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 .pair dt { color: var(--on-main); font-weight: 600; }
 .pair dd { font-size: clamp(18px, calc(6.4vw / var(--z)), 26px); letter-spacing: -.04em; }
 #gift .seg { margin: 18px 0 0; }
+#gift .seg:not([hidden]) + .seg { margin-top: 8px; }
 #gift .searchbox { margin: 10px 0 6px; }
 .gave { display: grid; justify-items: end; font-size: 15px; }
 .gave .won { font-weight: 700; }

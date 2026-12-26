@@ -82,6 +82,11 @@ assert.deepEqual(['돌쇠', '이모 돌잔치', '집들이 선물', ' 박영희 
 const rec = (date, store, ...items) => ({ date, store, memo: '', total: items.reduce((x, [, n]) => x + n, 0), items: items.map(([cat, amount]) => ({ cat, amount })) });
 const people = gifts([rec('2026-01-01', '김철수 결혼', [GIFT_OUT, 50000]), rec('2026-03-01', '김철수 돌', [GIFT_IN, 30000]), rec('2026-02-01', '선물', [GIFT_OUT, 1000], ['식료품', 9000]), rec('2026-02-02', '마트', ['식료품', 1])]);
 assert.deepEqual(people.map(p => [p.name, p.given, p.got, p.list.length]), [['김철수', 50000, 30000, 2], ['', 1000, 0, 1]]);
+// '○○ 경조사' 분류는 누구 손님인지로 나뉜다
+setCats({ in: ['신랑 경조사', '신부 경조사'] });
+const guests = [rec('2026-01-01', '김철수 결혼', ['신랑 경조사', 50000]), rec('2026-01-01', '박영희 결혼', ['신부 경조사', 70000]), rec('2026-01-02', '김철수 돌', [GIFT_OUT, 10000])];
+assert.deepEqual([gifts(guests).length, ...gifts(guests, '신랑').map(p => [p.name, p.got, p.given, p.list[0].side])], [2, ['김철수', 50000, 0, '신랑']]);
+setCats();
 // 리포트 기간: 진행 중이면 직전 기간은 같은 날수까지만
 assert.deepEqual(span(1, '2026-03', '2026-03-31'), { name: '2026년 3월', start: '2026-03', last: '2026-03', before: '2026-02', from: '2026-03-01', to: '2026-03-31', now: false, prevTo: '2026-02-28' });
 assert.deepEqual([1, 3, 6, 12].map(n => { const x = span(n, '2026-05', '2026-05-10'); return [x.name, x.from, x.to, x.before, x.prevTo].join(' '); }),

@@ -214,20 +214,23 @@ export function shopStats(list, store, m) {
 
 // ---------- 경조사 ----------
 export const GIFT_OUT = '경조사비', GIFT_IN = '받은 경조사';
+// 이름에 '경조사'가 든 분류는 모두 경조사. '○○ 경조사'처럼 앞에 붙인 말이 누구 손님인지를 나타낸다
+export const isGift = cat => /경조사/.test(cat) && kindOf(cat) !== 'save';
+export const sideOf = cat => cat.replace(/^받은 |경조사비?/g, '').trim();
 const EVENT = /^(결혼|축의|조의|부의|장례|부고|돌|백일|생일|환갑|칠순|개업|집들이|화환|선물)(식|잔치|금|비|선물|축하)*$/;
 // 제목 '김철수 결혼 축의금' → { name: '김철수', event: '결혼 축의금' }
 export function person(store) {
   const words = store.trim().split(/\s+/).filter(Boolean), isEvent = w => EVENT.test(w);
   return { name: words.filter(w => !isEvent(w)).join(' '), event: words.filter(isEvent).join(' ') };
 }
-// 사람마다 보낸 돈(given)·받은 돈(got). 이름이 없는 기록은 name이 ''인 한 묶음
-export function gifts(list) {
+// 사람마다 보낸 돈(given)·받은 돈(got). 이름이 없는 기록은 name이 ''인 한 묶음. side를 주면 그 사람 손님만
+export function gifts(list, side = '') {
   const map = {};
-  for (const e of [...list].sort((a, b) => b.date.localeCompare(a.date))) for (const [cat, key] of [[GIFT_OUT, 'given'], [GIFT_IN, 'got']]) {
-    const part = e.items.filter(i => i.cat === cat);
+  for (const e of [...list].sort((a, b) => b.date.localeCompare(a.date))) for (const cat of new Set(e.items.map(i => i.cat).filter(c => isGift(c) && (!side || sideOf(c) === side)))) {
+    const key = kindOf(cat) === 'in' ? 'got' : 'given', part = e.items.filter(i => i.cat === cat);
     if (!part.length) continue;
     const { name, event } = person(e.store), amount = part.reduce((s, i) => s + i.amount, 0), p = map[name] ||= { name, given: 0, got: 0, list: [] };
-    p[key] += amount; p.list.push({ e, key, amount, event });
+    p[key] += amount; p.list.push({ e, key, amount, event, side: sideOf(cat) });
   }
   return Object.values(map);
 }

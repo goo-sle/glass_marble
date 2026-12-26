@@ -5,8 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex">
 <meta name="referrer" content="strict-origin">
-<!-- 코드는 이 저장소 것만 실행하고, 데이터는 Firebase 세 곳과 우리 봇(예산 알림 확인, 로그인 토큰만 보냄)으로만 나갈 수 있다. 외부 주소를 늘리지 말 것 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://ledger-bot-4ahxjopqpq-an.a.run.app; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
+<!-- 코드는 이 저장소 것만 실행하고, 데이터는 Firebase 네 곳과 우리 봇(예산 알림 확인, 로그인 토큰만 보냄)으로만 나갈 수 있다. 외부 주소를 늘리지 말 것 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://uri-ledger-1f13d9-default-rtdb.asia-southeast1.firebasedatabase.app https://ledger-bot-4ahxjopqpq-an.a.run.app; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="우리집 가계부">
@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=74"></script>
-<link rel="stylesheet" href="style.css?v=74">
+<script src="boot.js?v=75"></script>
+<link rel="stylesheet" href="style.css?v=75">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -222,6 +222,7 @@
   <section class="hero" aria-label="경조사 합계"><dl class="pair"><div><dt>보낸 돈</dt><dd id="giftGiven"></dd></div><div><dt>받은 돈</dt><dd id="giftGot"></dd></div></dl></section>
   <p id="giftError" class="error" role="alert"></p>
   <div class="two"><button id="giftOut">+ 보낸 돈</button><button id="giftIn">+ 받은 돈</button></div>
+  <div id="giftSide" class="seg" role="radiogroup" aria-label="누구 손님" hidden></div>
   <div id="giftKind" class="seg" role="radiogroup" aria-label="구분"></div>
   <label class="searchbox"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="giftQ" type="search" placeholder="이름" aria-label="이름 검색" autocomplete="off"></label>
   <div id="giftList" class="folds"></div>
@@ -419,8 +420,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=74"></script>
-<script src="scan.js?v=74"></script>
-<script type="module" src="app.js?v=74"></script>
+<script src="parse.js?v=75"></script>
+<script src="scan.js?v=75"></script>
+<script type="module" src="app.js?v=75"></script>
 </body>
 </html>

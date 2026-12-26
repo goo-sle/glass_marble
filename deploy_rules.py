@@ -1,6 +1,6 @@
-"""firestore.rules를 시험하고, 모두 통과하면 적용한다. 실행: python deploy_rules.py (gcloud enfl7500 로그인 필요)
+"""firestore.rules를 시험하고, 모두 통과하면 적용한다. 이어서 실시간 신호의 규칙(database.rules.json)을 적용하고 실제로 막히는지 확인한다. 실행: python deploy_rules.py (gcloud enfl7500 로그인 필요)
 시험만: python deploy_rules.py --test"""
-import json, pathlib, subprocess, sys, urllib.error, urllib.request
+import json, pathlib, subprocess, sys, urllib.error, urllib.parse, urllib.request
 
 PROJECT = "uri-ledger-1f13d9"
 API = "https://firebaserules.googleapis.com/v1/projects/" + PROJECT
@@ -143,3 +143,22 @@ name = f"projects/{PROJECT}/releases/cloud.firestore"
 body = {"name": name, "rulesetName": call("POST", API + "/rulesets", {"source": source})["name"]}
 if call("POST", API + "/releases", body) is None: call("PATCH", "https://firebaserules.googleapis.com/v1/" + name, {"release": body})
 print("적용됨")
+
+# 실시간 신호: 규칙만 따로 시험하는 기능이 없어, 적용한 뒤 계정을 흉내 내어(auth_variable_override) 확인한다. 담긴 것은 시각뿐이라 써도 괜찮다
+LIVE = "https://uri-ledger-1f13d9-default-rtdb.asia-southeast1.firebasedatabase.app/"
+def live(method, path, body=None, uid=ME, admin=False):
+    who = "" if admin else "?auth_variable_override=" + urllib.parse.quote(json.dumps(uid and {"uid": uid}))
+    req = urllib.request.Request(LIVE + path + ".json" + who, body, method=method, headers={"Authorization": "Bearer " + token})
+    try: return urllib.request.urlopen(req, timeout=30).status == 200
+    except urllib.error.HTTPError as e:
+        if e.code in (400, 401, 403): return False
+        raise
+if not live("PUT", ".settings/rules", pathlib.Path(__file__).with_name("database.rules.json").read_bytes(), admin=True): sys.exit("실시간 신호 규칙을 적용하지 못함")
+STAMP = b'{".sv":"timestamp"}'
+CHECKS = [(u in (ME, YOU), m, "us", b, u) for u in (ME, YOU, OTHER, None) for m, b in (("GET", None), ("PUT", STAMP))]
+CHECKS += [(u == ME, m, "me/" + ME, b, u) for u in (ME, YOU, OTHER, None) for m, b in (("GET", None), ("PUT", STAMP))]
+CHECKS += [(False, "PUT", "us", b'"x"', ME), (False, "PUT", "us", b"1", ME), (False, "DELETE", "us", None, ME), (False, "GET", "", None, ME), (False, "PUT", "etc", STAMP, ME), (False, "PUT", "me/" + OTHER, STAMP, OTHER)]
+bad = [c for c in CHECKS if live(*c[1:]) != c[0]]
+for c in bad: print("실패:", c)
+print(f"실시간 신호 규칙 {len(CHECKS) - len(bad)}/{len(CHECKS)} 통과")
+if bad: sys.exit(1)

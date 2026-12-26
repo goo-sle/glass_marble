@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
-import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=52';
+import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
+import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, sideOf, gifts, span, report } from './calc.js?v=53';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -32,7 +32,7 @@ const GLYPH = { ...Object.fromEntries(Object.entries(ICON).map(([k, [d]]) => [k,
   책: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', 운동: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', 음악: 'M9 18V5l10-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3M19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3', 별: 'M12 3l3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1z', 얼굴: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 10v0M15 10v0M8 14c2 3 6 3 8 0' };
 const lookOf = cat => { const [d, c] = baseLook(cat), l = added.look[cat] || {}; return [GLYPH[l.icon] || d, l.color || c]; };   // 직접 고른 것이 먼저
 const tagLook = (kind, i) => [TAG, { in: '#0b7d52', save: '#6a4be0' }[kind] || TAG_COLORS[i % TAG_COLORS.length]];
-const baseLook = cat => ICON[cat] || (['out', 'in', 'save'].some(k => added[k].includes(cat)) ? tagLook(kindOf(cat), added.out.indexOf(cat)) : RECEIPT);
+const baseLook = cat => ICON[cat] || (isGift(cat) ? ICON[kindOf(cat) === 'in' ? GIFT_IN : GIFT_OUT] : ['out', 'in', 'save'].some(k => added[k].includes(cat)) ? tagLook(kindOf(cat), added.out.indexOf(cat)) : RECEIPT);
 const CATS = { out: Object.keys(ICON).filter(c => kindOf(c) === 'out'), in: CATS_IN, save: CATS_SAVE };
 const KINDS = { out: '지출', in: '수입', save: '저축' };
 // 고를 수 있는 분류. keep은 뺀 분류라도 이미 쓰고 있어 보여 줄 것
@@ -258,7 +258,7 @@ function toast(msg, undo) {
 // 지우면서 그 순간 저장돼 있던 것을 돌려준다(배우자가 그사이 고친 내용까지). 응답이 늦어 두 번 실행돼도 처음 읽은 것을 지킨다
 async function wipe(target) {
   let kept;
-  await limit(async () => { const d = await getDoc(target); if (d.exists()) kept = d.data(); await writeBatch(db).delete(target).commit(); });
+  await limit(async () => { const d = await getDoc(target); if (d.exists()) kept = d.data(); await commit(writeBatch(db).delete(target)); });
   return kept;
 }
 // 같은 id로 다시 저장한다. 내역은 저장 규칙이 적은 사람·시각을 지금 것으로 요구한다
@@ -291,7 +291,7 @@ onAuthStateChanged(auth, user => {
   if (ME && ME !== user?.uid) return location.reload();   // 앞 사람의 자료가 화면이나 변수에 남지 않게 앱을 새로 연다
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
-  drawBook(); show('home'); loadMonth(); openLink(location.hash);
+  drawBook(); show('home'); loadMonth(); listen(); openLink(location.hash);
 });
 
 // 아이디만 기억한다. 비밀번호는 앱이 저장하지 않고 휴대폰의 암호 저장 기능에 맡긴다
@@ -445,6 +445,54 @@ document.addEventListener('visibilitychange', () => {
   if (['home', 'calendar', 'stats'].includes(cur) || turned && cur === 'report') LOAD[cur]();
 });
 
+// ---------- 실시간 ----------
+// 내용은 Firestore에만 있고, 여기에는 '방금 바뀌었다'는 시각 하나만 둔다(database.rules.json). 저장은 이 연결을 거치지 않아 끊겨도 막히지 않는다
+// index.html의 connect-src와 같은 주소여야 한다
+const SIGNAL = 'https://uri-ledger-1f13d9-default-rtdb.asia-southeast1.firebasedatabase.app/';
+const signalUrl = async () => `${SIGNAL}${mine ? `me/${ME}` : 'us'}.json?auth=${await auth.currentUser.getIdToken()}`;
+let live = null, opening = false, retry = 0, wait = 1000, lastSignal, due = false, quiet = 0;
+// 저장·삭제는 모두 이것으로 끝내야 다른 휴대폰에 바로 보인다
+async function commit(batch) { await batch.commit(); ping(); }
+async function ping(again = true) {
+  quiet = Date.now() + 3000;   // 내가 저장한 신호로 새 내역 표시가 끊기지 않게 잠시 뒤에 다시 읽는다
+  try { if (!(await fetch(await signalUrl(), { method: 'PUT', keepalive: true, body: '{".sv":"timestamp"}' })).ok) throw 0; }
+  catch { if (again) setTimeout(() => auth.currentUser && ping(false), 3000); }   // 그래도 안 되면 아래의 watch가 알아낸다
+}
+async function listen() {
+  if (live || opening || document.hidden || !auth.currentUser) return;
+  opening = true; clearTimeout(retry);
+  try {
+    const es = live = new EventSource(await signalUrl());
+    // 처음 연결할 때도 지금 값이 오므로, 끊겨 있던 사이에 바뀐 것도 알 수 있다
+    es.addEventListener('put', e => { const v = JSON.parse(e.data).data; wait = 1000; if (lastSignal !== undefined && v !== lastSignal) due = true; lastSignal = v; catchUp(); });
+    for (const k of ['error', 'cancel', 'auth_revoked']) es.addEventListener(k, () => { if (live === es) again(); });   // 로그인 토큰은 1시간마다 바뀌므로 새 토큰으로 다시 연다
+  } catch { again(); } finally { opening = false; }
+}
+function hangUp() { live?.close(); live = null; clearTimeout(retry); }
+function again() { hangUp(); retry = setTimeout(listen, wait); wait = Math.min(wait * 2, 60000); }
+// 적는 중·창이 열림·여러 건 고르는 중에는 화면을 건드리지 않고, 끝난 뒤에 따라잡는다
+const LIVE = ['home', 'calendar', 'stats', 'report', 'search', 'gift', 'assets', 'settings'];
+const busyNow = () => document.hidden || !auth.currentUser || !LIVE.includes(cur) || picks || document.querySelector('dialog[open]');
+function catchUp() {
+  if (!due || Date.now() < quiet || busyNow()) return;
+  due = false; seen = new Map(); LOAD[cur]();
+}
+setInterval(catchUp, 1000);
+document.addEventListener('visibilitychange', () => { if (document.hidden) hangUp(); else { wait = 1000; listen(); } });
+// 신호를 못 받을 때를 대비해 가장 늦게 저장된 내역 1건과 건수를 직접 묻는다(한 번에 읽기 2건). 연결돼 있으면 1분, 끊겼으면 10초마다
+let lastSeen = '', asking = false, turn = 0;
+async function watch() {
+  if (asking || busyNow() || live?.readyState === 1 && ++turn % 6) return;
+  asking = true;
+  try {
+    const [top, n] = await limit(() => Promise.all([getDocs(query(col('expenses'), orderBy('at', 'desc'), first(1))), getCount(col('expenses'))]), 10000, 1);
+    const d = top.docs[0], at = d?.data().at, now = [d?.id, at?.seconds, at?.nanoseconds, n.data().count].join();
+    if (lastSeen && now !== lastSeen) due = true;
+    lastSeen = now; catchUp();
+  } catch { /* 연결이 안 되면 다음 번에 다시 묻는다 */ } finally { asking = false; }
+}
+setInterval(watch, 10000);
+
 // ---------- 홈 ----------
 const time = e => e.at?.seconds ?? 0;
 const recent = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || time(b) - time(a));
@@ -515,7 +563,7 @@ $('pickForm').onsubmit = e => submit(e, async () => {
     for (const d of await Promise.all(ids.map(id => getDoc(ref('expenses', id))))) {
       if (d.exists() && kindOfEntry(d.data()) === kindOf(cat)) stage(batch, d.id, { ...d.data(), items: d.data().items.map(i => ({ ...i, cat })) });
     }
-    return batch.commit();
+    return commit(batch);
   });
   known = {}; endPick(); changed();   // 상품의 분류도 바뀌었으므로 기억을 다시 읽게 한다
 }, '분류를 바꿨습니다.');
@@ -637,7 +685,7 @@ async function settle(e, box, edit, msg) {
       if (!d.exists()) return null;
       const next = edit(d.data());
       if (!next) return d.data();
-      const batch = writeBatch(db); stage(batch, e.id, next); await batch.commit();
+      const batch = writeBatch(db); stage(batch, e.id, next); await commit(batch);
       return next;
     });
     settled(e.id, now && { ...now, id: e.id, at: e.at });
@@ -845,7 +893,7 @@ function setCat(cat) {
   $('cat').replaceChildren(...chipSets('cat', catsOf(kind, cat))); setRadio('cat', cat); giftHint();
 }
 // 경조사는 제목의 이름으로 사람마다 모인다
-const giftHint = () => { $('store').placeholder = [GIFT_OUT, GIFT_IN].includes(catNow()) ? '이름과 종류 (예: 김철수 결혼)' : ''; };
+const giftHint = () => { $('store').placeholder = isGift(catNow() || '') ? '이름과 종류 (예: 김철수 결혼)' : ''; };
 function setKind(k, cat) {
   kind = k; setRadio('kind', k); setCat(cat ?? catsOf(k)[0]);
   $('itemBox').hidden = k !== 'out'; $('takeRow').hidden = $('assetRow').hidden = k !== 'save';
@@ -1071,7 +1119,7 @@ $('save').onclick = async () => {
     await limit(() => {
       const batch = writeBatch(db);
       stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }), ...(e.cancel && { cancel: true }) });
-      return batch.commit();
+      return commit(batch);
     });
     for (const i of items) if (learn(i)) known[i.code] = { name: i.name, cat: i.cat };
     fresh = { id: e.id }; done(date); toast('저장했습니다.');
@@ -1201,9 +1249,10 @@ $('assetForm').onsubmit = e => submit(e, () => {
 $('assetRemove').onclick = () => erase('assetSheet', '이 자산을 삭제할까요?', '연결된 저축 기록은 그대로 남습니다.', ref('assets', assetId));
 
 // ---------- 경조사 ----------
-let giftShow = '';   // 전체, 보냄(given), 받음(got)
+let giftShow = '', giftSide = '';   // 전체·보냄(given)·받음(got), 누구 손님인지
 $('giftKind').replaceChildren(...[['', '전체'], ['given', '보냄'], ['got', '받음']].map(([k, text]) => radio('giftKind', k, text))); setRadio('giftKind', '');
 $('giftKind').onchange = () => { giftShow = chosen('giftKind'); drawGift(); };
+$('giftSide').onchange = () => { giftSide = chosen('giftSide'); drawGift(); };
 $('giftQ').oninput = drawGift;
 async function loadGift() {
   drawGift();
@@ -1211,13 +1260,17 @@ async function loadGift() {
 }
 function drawGift() {
   if (!all) { say('giftGiven', '…'); say('giftGot', '…'); return $('giftList').replaceChildren(...skeleton(2)); }
-  const everyone = gifts(all), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
+  // 누구 손님인지는 '○○ 경조사' 분류를 만들었을 때만 고를 수 있다
+  const sides = [...new Set([...catsOf('in'), ...catsOf('out')].filter(isGift).map(sideOf).filter(Boolean))];
+  if (!sides.includes(giftSide)) giftSide = '';
+  $('giftSide').hidden = !sides.length; $('giftSide').replaceChildren(...['', ...sides].map(s => radio('giftSide', s, s || '모두'))); setRadio('giftSide', giftSide);
+  const everyone = gifts(all, giftSide), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
   const list = everyone.filter(p => (!giftShow || p[giftShow]) && named(p).toLowerCase().includes(q));
   say('giftGiven', fmt(add('given'))); say('giftGot', fmt(add('got')));
   const open = new Set([...$('giftList').querySelectorAll('details[open]')].map(d => d.dataset.name));
   $('giftList').replaceChildren(...(list.length ? list.map(p => {
     const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].key === 'got' ? GIFT_IN : GIFT_OUT),
-      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
+      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [!giftSide && p.list[0].side, p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
       el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
     ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [x.e.date.replaceAll('-', '.'), x.event, x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
     d.dataset.name = p.name;
@@ -1225,8 +1278,9 @@ function drawGift() {
   }) : [everyone.length ? el('p', { className: 'note', textContent: '해당하는 기록이 없습니다.' }) : empty('경조사 기록이 없습니다', '제목에 이름을 적으면 사람마다 모입니다.')]));
 }
 for (const [id, cat] of [['giftOut', GIFT_OUT], ['giftIn', GIFT_IN]]) $(id).onclick = () => {
+  const mine = giftSide && catsOf(kindOf(cat)).find(c => isGift(c) && sideOf(c) === giftSide);   // 고른 사람의 분류로 시작
   Scan.reset(); editing = newEntry();
-  openForm({ date: today(), store: '', memo: '', total: 0, items: [], cat }, cat === GIFT_IN ? '받은 돈 적기' : '보낸 돈 적기');
+  openForm({ date: today(), store: '', memo: '', total: 0, items: [], cat: mine || cat }, cat === GIFT_IN ? '받은 돈 적기' : '보낸 돈 적기');
 };
 
 // ---------- 리포트 ----------
@@ -1329,7 +1383,7 @@ async function submit(e, job, msg) {
   try { await job(); form.closest('dialog').close(); toast(msg); LOAD[cur]?.(); } catch (err) { error.textContent = err.say || `저장하지 못했어요. 다시 해 주세요. (${why(err)})`; }
   b.disabled = false;
 }
-const put = (to, data) => limit(() => writeBatch(db).set(to, data).commit());
+const put = (to, data) => limit(() => commit(writeBatch(db).set(to, data)));
 
 const openBudget = () => { $('budget').value = budget ? budget.toLocaleString() : '';
   $('budgetCats').replaceChildren(...catsOf('out').map(c => chip({ type: 'checkbox', value: c, checked: !skip.includes(c) }, labelOf(c), colorOf(c))));

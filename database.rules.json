@@ -1,0 +1,14 @@
+{
+  "rules": {
+    "us": {
+      ".read": "auth != null && (auth.uid === 'icKXttirHJdlrKB44vOIH0m5VqB2' || auth.uid === 'QvGB3fBVSmgsE7t0fRaO0LSnC1J2')",
+      ".write": "auth != null && (auth.uid === 'icKXttirHJdlrKB44vOIH0m5VqB2' || auth.uid === 'QvGB3fBVSmgsE7t0fRaO0LSnC1J2') && newData.val() === now"
+    },
+    "me": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid && (auth.uid === 'icKXttirHJdlrKB44vOIH0m5VqB2' || auth.uid === 'QvGB3fBVSmgsE7t0fRaO0LSnC1J2')",
+        ".write": "auth != null && auth.uid === $uid && (auth.uid === 'icKXttirHJdlrKB44vOIH0m5VqB2' || auth.uid === 'QvGB3fBVSmgsE7t0fRaO0LSnC1J2') && newData.val() === now"
+      }
+    }
+  }
+}
