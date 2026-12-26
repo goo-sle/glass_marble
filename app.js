@@ -87,7 +87,7 @@ async function limit(job, ms = 10000, tries = 2) {
 }
 
 // ---------- 화면 틀 ----------
-const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽는 중' };
+const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽기' };
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
 const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
 const SIDE = { assets: ['sideAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들

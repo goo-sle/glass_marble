@@ -166,7 +166,7 @@ async function read(f, size) {
   const k = Math.min(1, 2400 / Math.max(f.width, f.height)), small = toCanvas(f, [0, 0, f.width, f.height], Math.round(f.width * k)), start = performance.now();
   photos.push(small.toDataURL('image/jpeg', 0.85).split(',')[1]);
   free(small);
-  $('status').textContent = 'AI가 영수증을 읽는 중'; $('progress').removeAttribute('value');
+  $('status').textContent = '영수증 읽는 중...'; $('progress').removeAttribute('value');
   const ai = await askAI(photos).then(fromAI).catch(() => null);
   if (ai) {
     free(f); reads = [];
@@ -180,7 +180,7 @@ async function read(f, size) {
   try {
     const t = performance.now();
     for (const [i, how] of READS.entries()) {
-      $('status').textContent = i ? `합계가 안 맞아 다시 읽는 중 (상품 ${r.items.length}개)` : '휴대폰에서 글자를 읽는 중';
+      $('status').textContent = i ? '한 번 더 확인하는 중...' : '영수증 읽는 중...';
       const c = toCanvas(f, how.whole ? [0, 0, f.width, f.height] : textBox(f), how.width);
       flatten(c); straighten(c);
       reads.push(await recognize(c, v => { $('progress').value = v; }));
