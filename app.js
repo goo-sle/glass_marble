@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, gifts, span, report } from './calc.js?v=54';
+import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=56';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -32,7 +32,7 @@ const GLYPH = { ...Object.fromEntries(Object.entries(ICON).map(([k, [d]]) => [k,
   책: 'M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14', 운동: 'M3 9v6M6 6v12M18 6v12M21 9v6M6 12h12', 음악: 'M9 18V5l10-2v13M9 18a3 3 0 1 1-3-3 3 3 0 0 1 3 3M19 16a3 3 0 1 1-3-3 3 3 0 0 1 3 3', 별: 'M12 3l3 6 6 1-4.5 4.5 1 6.5-5.5-3-5.5 3 1-6.5L3 10l6-1z', 얼굴: 'M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18M9 10v0M15 10v0M8 14c2 3 6 3 8 0' };
 const lookOf = cat => { const [d, c] = baseLook(cat), l = added.look[cat] || {}; return [GLYPH[l.icon] || d, l.color || c]; };   // 직접 고른 것이 먼저
 const tagLook = (kind, i) => [TAG, { in: '#0b7d52', save: '#6a4be0' }[kind] || TAG_COLORS[i % TAG_COLORS.length]];
-const SIDE_COLOR = { 유리: '#c2417c', 구슬: '#2563a8', 공동: '#0b7d52' }, giftLook = (kind, side) => [ICON[kind === 'in' ? GIFT_IN : GIFT_OUT][0], SIDE_COLOR[side]];
+const SIDE_COLOR = { 유리: '#c2417c', 구슬: '#2563a8', 공동: '#0b7d52' }, giftLook = (kind, side) => [ICON[kind === 'in' ? GIFT_IN : GIFT_OUT][0], SIDE_COLOR[side] || SIDE_COLOR.공동];
 const baseLook = cat => ICON[cat] || (isGift(cat) ? giftLook(kindOf(cat), sideOf(cat)) : ['out', 'in', 'save'].some(k => added[k].includes(cat)) ? tagLook(kindOf(cat), added.out.indexOf(cat)) : RECEIPT);
 const CATS = { out: Object.keys(ICON).filter(c => kindOf(c) === 'out'), in: CATS_IN, save: CATS_SAVE };
 const KINDS = { out: '지출', in: '수입', save: '저축' };
@@ -273,7 +273,7 @@ function toastWiped(target, kept) {
 }
 
 // 적던 내용이 있으면 물어보고 입력 화면을 닫는다
-const snap = () => JSON.stringify([$('date').value, $('store').value, $('memo').value, won($('total').value), kind, $('take').checked, $('asset').value, catNow(), formItems()]);
+const snap = () => JSON.stringify([$('date').value, $('store').value, $('event').value, $('side').value, $('memo').value, won($('total').value), kind, $('take').checked, $('asset').value, catNow(), formItems()]);
 async function leave() {
   if (cur !== 'form') return true;
   if ($('save').disabled) return false;
@@ -473,7 +473,11 @@ function hangUp() { live?.close(); live = null; clearTimeout(retry); }
 function again() { hangUp(); retry = setTimeout(listen, wait); wait = Math.min(wait * 2, 60000); }
 // 적는 중·창이 열림·여러 건 고르는 중에는 화면을 건드리지 않고, 끝난 뒤에 따라잡는다
 const LIVE = ['home', 'calendar', 'stats', 'report', 'search', 'gift', 'assets', 'settings'];
-const busyNow = () => document.hidden || !auth.currentUser || !LIVE.includes(cur) || picks || document.querySelector('dialog[open]');
+// 누르는 동안과 손을 뗀 직후에 다시 그리면 누르던 줄이 사라져 길게 누르기나 클릭이 끊긴다
+let pressed = 0;   // 이 시각까지는 누르는 중으로 본다
+addEventListener('pointerdown', () => { pressed = Date.now() + 10000; }, true);   // 손 떼는 신호를 놓쳐도 10초 뒤에는 풀린다
+for (const type of ['pointerup', 'pointercancel']) addEventListener(type, () => { pressed = Date.now() + 1500; }, true);
+const busyNow = () => Date.now() < pressed || document.hidden || !auth.currentUser || !LIVE.includes(cur) || picks || document.querySelector('dialog[open]');
 function catchUp() {
   if (!due || Date.now() < quiet || busyNow()) return;
   due = false; seen = new Map(); LOAD[cur]();
@@ -891,10 +895,13 @@ function chipSets(name, list) {
   return [['생활', living], ['매달 나가는 돈', monthly]].filter(([, l]) => l.length).map(([title, l]) => el('div', { className: 'chipset', role: 'group', ariaLabel: title }, el('h3', { textContent: title }), chips(l)));
 }
 function setCat(cat) {
-  $('cat').replaceChildren(...chipSets('cat', catsOf(kind, cat))); setRadio('cat', cat); giftHint();
+  $('cat').replaceChildren(...chipSets('cat', catsOf(kind, cat))); setRadio('cat', cat); drawGiftRows();
 }
-// 경조사는 제목의 이름으로 사람마다 모인다
-const giftHint = () => { $('store').placeholder = isGift(catNow() || '') ? '이름과 종류 (예: 김철수 결혼)' : ''; };
+// 경조사 화면에서 적거나 경조사 분류를 고르면 행사와 누구 쪽인지를 함께 적는다. 제목은 '이름 행사'로 저장해 목록·검색에도 그대로 보인다
+let asGift = false;
+const giftOn = () => kind !== 'save' && (asGift || isGift(catNow() || ''));
+options($('side'), [['', '선택'], ...SIDES.map(s => [s, s === '없음' ? '해당 없음' : s])]);
+function drawGiftRows() { const on = giftOn(); $('eventRow').hidden = $('sideRow').hidden = !on; say('storeName', on ? '이름' : '제목'); }
 function setKind(k, cat) {
   kind = k; setRadio('kind', k); setCat(cat ?? catsOf(k)[0]);
   $('itemBox').hidden = k !== 'out'; $('takeRow').hidden = $('assetRow').hidden = k !== 'save';
@@ -928,36 +935,24 @@ function refreshCommon() {
   if (list.length) setCat(common(list));
   say('catNote', list.length && !common(list) ? '상품마다 분류가 다릅니다. 여기서 고르면 모두 바뀝니다.' : '');
 }
-$('cat').onchange = () => { rows().forEach(li => { li.dataset.cat = catNow(); }); refreshCommon(); giftHint(); };
+$('cat').onchange = () => { rows().forEach(li => { li.dataset.cat = catNow(); }); refreshCommon(); drawGiftRows(); };
 // 배우자가 방금 고친 분류를 덮어쓰지 않도록 새로 읽은 목록을 고친다
 async function saveCats(edit) {
   await limit(loadCats);
   const next = edit();
   await put(ref('shared', 'cats'), next); setCats(next);
 }
-let renaming = '', sided = false;   // 이름을 고치고 있는 분류(비어 있으면 새 분류 추가), 누구 손님인지 직접 골랐는지
-$('catSide').replaceChildren(...SIDES.map(s => radio('catSide', s, s)));
-// 경조사 분류일 때만 누구 손님인지 고른다. 직접 고르기 전에는 이름으로 짐작해 둔다
-const giftCat = () => kind !== 'save' && (/경조사/.test($('catName').value) || !!renaming && isGift(renaming));
-function drawSide() {
-  const gift = giftCat();
-  $('catSideBox').hidden = !gift;
-  if (gift && !sided) setRadio('catSide', sideOf(renaming || $('catName').value));
-  const [d, color] = ICON[renaming] || (gift ? giftLook(kind, chosen('catSide')) : renaming ? baseLook(renaming) : tagLook(kind, added.out.length));
-  showLook('cat', [GLYPH[look.cat.icon] || d, look.cat.color || color]);
-}
-$('catName').oninput = drawSide;
-$('catSide').onchange = () => { sided = true; drawSide(); };
+let renaming = '';   // 이름을 고치고 있는 분류. 비어 있으면 새 분류 추가
 function openCat(cat = '') {
   renaming = cat;
   say('catTitle', cat ? `'${labelOf(cat)}' 수정` : `${KINDS[kind]} 분류 추가`); say('catOk', cat ? '저장' : '추가'); $('catName').value = cat && labelOf(cat);
-  look.cat = { ...added.look[cat] }; sided = false; drawSide(); openIcons('cat', false); sheet('catSheet');
+  look.cat = { ...added.look[cat] }; showLook('cat', cat ? lookOf(cat) : tagLook(kind, added.out.length)); openIcons('cat', false); sheet('catSheet');
 }
 $('catAdd').onclick = () => openCat();
 $('catForm').onsubmit = e => submit(e, async () => {
   const name = $('catName').value.trim();
   let cat = renaming;
-  const looks = () => ({ ...(Object.keys(look.cat).length && { look: { ...added.look, [cat]: look.cat } }), ...(giftCat() && { side: { ...added.side, [cat]: chosen('catSide') } }) });
+  const looks = () => (Object.keys(look.cat).length ? { look: { ...added.look, [cat]: look.cat } } : {});
   await saveCats(() => {
     const known = Object.keys(KINDS).flatMap(k => [...CATS[k], ...added[k]]), same = known.find(c => c !== cat && labelOf(c) === name), no = say => { throw Object.assign(new Error(), { say }); };
     if (name === UNSORTED) no('봇이 분류를 모를 때 쓰는 이름이에요. 다른 이름으로 적어 주세요.');
@@ -1009,6 +1004,7 @@ function check() {
 $('total').oninput = check;
 
 function openForm(e, title) {
+  asGift = from === 'gift' || !!e.side;
   for (const id of ['formError', 'homeError']) say(id, '');
   $('date').value = e.date; $('store').value = e.store; $('memo').value = e.memo; const first = e.items[0]?.cat || e.cat || catsOf('out')[0], k = kindOf(first), minus = k === 'save' && e.total < 0;
   $('total').value = e.total ? (minus ? -e.total : e.total).toLocaleString() : '';
@@ -1020,7 +1016,10 @@ function openForm(e, title) {
   $('asset').value = e.asset || '';
   setKind(k, e.items.length ? common(e.items) : first); $('take').checked = minus;
   $('shopBox').hidden = true; $('remove').hidden = !!editing.isNew; saving(false);
-  refreshCommon(); check(); say('title', title); show('form');
+  refreshCommon(); check();
+  const guess = e.side || sideOf(first), who = giftOn() ? person(e.store, e.event) : { name: e.store, event: '' };
+  $('store').value = who.name; $('event').value = who.event; $('side').value = (e.side || guess !== '없음' && !editing.isNew ? guess : ''); drawGiftRows();
+  say('title', title); show('form');
   clean = Scan.active ? '' : snap();   // 방금 읽은 영수증은 손대지 않았어도 나갈 때 물어본다
 }
 const newEntry = () => { from = ['calendar', 'gift'].includes(cur) ? cur : 'home'; return { id: doc(col('expenses')).id, isNew: true }; };
@@ -1111,13 +1110,15 @@ function stage(batch, id, data) {
 const saving = on => { $('save').disabled = $('remove').disabled = on; say('save', on ? '저장하는 중' : '저장'); };
 
 $('save').onclick = async () => {
-  const date = $('date').value, store = $('store').value.trim(), memo = $('memo').value.trim(), e = editing;
+  const date = $('date').value, event = $('event').value.trim(), store = [$('store').value.trim(), event].filter(Boolean).join(' '), gift = giftOn(), memo = $('memo').value.trim(), e = editing;
   const items = formItems().filter(i => i.name || i.amount), parts = items.reduce((s, i) => s + i.amount, 0), total = $('take').checked ? -Math.abs(won($('total').value)) : won($('total').value) || parts;
   if (!/^20\d\d-\d\d-\d\d$/.test(date)) return say('formError', '날짜를 정해 주세요.');
   if (!total) return say('formError', '금액을 적어 주세요.');
   if (items.length ? items.some(i => !i.cat) : !catNow()) return say('formError', '분류를 골라 주세요.');
   // 품목 합계와 결제금액이 늘 같아야 분류별·사람별 합계가 맞는다
   if (total !== parts) items.push({ name: items.length ? (total > parts ? '기타' : '할인') : '', amount: total - parts, cat: catNow() || items[0].cat, who: 'both', qty: 1, code: '' });
+  if (gift && !$('side').value) return say('formError', '누구 쪽인지 골라 주세요.');
+  if (store.length > 100) return say('formError', '이름이 너무 길어요.');
   if (items.length > 200) return say('formError', '품목이 너무 많아요.');
   saving(true); say('formError', '');
   try {
@@ -1131,7 +1132,7 @@ $('save').onclick = async () => {
     e.sent = true;
     await limit(() => {
       const batch = writeBatch(db);
-      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }), ...(e.cancel && { cancel: true }) });
+      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }), ...(e.cancel && { cancel: true }), ...(gift && { side: $('side').value, event }) });
       return commit(batch);
     });
     for (const i of items) if (learn(i)) known[i.code] = { name: i.name, cat: i.cat };
@@ -1265,6 +1266,7 @@ $('assetRemove').onclick = () => erase('assetSheet', '이 자산을 삭제할까
 let giftShow = '', giftSide = '';   // 전체·보냄(given)·받음(got), 누구 손님인지
 $('giftKind').replaceChildren(...[['', '전체'], ['given', '보냄'], ['got', '받음']].map(([k, text]) => radio('giftKind', k, text))); setRadio('giftKind', '');
 $('giftKind').onchange = () => { giftShow = chosen('giftKind'); drawGift(); };
+$('giftSide').replaceChildren(...['', '유리', '구슬', '공동'].map(s => radio('giftSide', s, s || '모두'))); setRadio('giftSide', '');
 $('giftSide').onchange = () => { giftSide = chosen('giftSide'); drawGift(); };
 $('giftQ').oninput = drawGift;
 async function loadGift() {
@@ -1273,17 +1275,13 @@ async function loadGift() {
 }
 function drawGift() {
   if (!all) { say('giftGiven', '…'); say('giftGot', '…'); return $('giftList').replaceChildren(...skeleton(2)); }
-  // 누구 손님인지 나뉘는 분류가 있을 때만 고르는 칸이 보인다
-  const used = [...catsOf('in'), ...catsOf('out')].filter(isGift).map(sideOf), sides = SIDES.filter(s => used.includes(s)), split = sides.length > 1;
-  if (!sides.includes(giftSide)) giftSide = '';
-  $('giftSide').hidden = !split; $('giftSide').replaceChildren(...['', ...sides].map(s => radio('giftSide', s, s || '모두'))); setRadio('giftSide', giftSide);
   const everyone = gifts(all, giftSide), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
   const list = everyone.filter(p => (!giftShow || p[giftShow]) && named(p).toLowerCase().includes(q));
   say('giftGiven', fmt(add('given'))); say('giftGot', fmt(add('got')));
   const open = new Set([...$('giftList').querySelectorAll('details[open]')].map(d => d.dataset.name));
   $('giftList').replaceChildren(...(list.length ? list.map(p => {
     const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].cat),
-      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [split && !giftSide && p.list[0].side, p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
+      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [!giftSide && p.list[0].side !== '없음' && p.list[0].side, p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
       el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
     ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [x.e.date.replaceAll('-', '.'), x.event, x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
     d.dataset.name = p.name;
@@ -1291,9 +1289,9 @@ function drawGift() {
   }) : [everyone.length ? el('p', { className: 'note', textContent: '해당하는 기록이 없습니다.' }) : empty('경조사 기록이 없습니다', '제목에 이름을 적으면 사람마다 모입니다.')]));
 }
 for (const [id, cat] of [['giftOut', GIFT_OUT], ['giftIn', GIFT_IN]]) $(id).onclick = () => {
-  const list = catsOf(kindOf(cat)).filter(isGift), of = s => list.find(c => sideOf(c) === s), mine = of(giftSide) || of('공동') || list[0];   // 고른 사람의 분류로 시작
+  const list = catsOf(kindOf(cat)).filter(isGift), of = s => list.find(c => sideOf(c) === s), mine = of(giftSide) || of('공동') || list[0] || catsOf(kindOf(cat))[0];   // 고른 쪽의 분류로 시작
   Scan.reset(); editing = newEntry();
-  openForm({ date: today(), store: '', memo: '', total: 0, items: [], cat: mine || cat }, cat === GIFT_IN ? '받은 돈 적기' : '보낸 돈 적기');
+  openForm({ date: today(), store: '', memo: '', total: 0, items: [], cat: mine, side: giftSide }, cat === GIFT_IN ? '받은 돈 적기' : '보낸 돈 적기');
 };
 
 // ---------- 리포트 ----------
