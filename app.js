@@ -1250,6 +1250,8 @@ $('assetRemove').onclick = () => erase('assetSheet', '이 자산을 삭제할까
 
 // ---------- 경조사 ----------
 let giftShow = '', giftSide = '';   // 전체·보냄(given)·받음(got), 누구 손님인지
+const SIDE_NAME = { 신부: '유리', 신랑: '구슬' };   // 분류 이름에 붙인 말 → 고르는 칸에 보이는 이름(이 순서로 나온다)
+const sideAt = s => Object.keys(SIDE_NAME).indexOf(s);
 $('giftKind').replaceChildren(...[['', '전체'], ['given', '보냄'], ['got', '받음']].map(([k, text]) => radio('giftKind', k, text))); setRadio('giftKind', '');
 $('giftKind').onchange = () => { giftShow = chosen('giftKind'); drawGift(); };
 $('giftSide').onchange = () => { giftSide = chosen('giftSide'); drawGift(); };
@@ -1261,9 +1263,9 @@ async function loadGift() {
 function drawGift() {
   if (!all) { say('giftGiven', '…'); say('giftGot', '…'); return $('giftList').replaceChildren(...skeleton(2)); }
   // 누구 손님인지는 '○○ 경조사' 분류를 만들었을 때만 고를 수 있다
-  const sides = [...new Set([...catsOf('in'), ...catsOf('out')].filter(isGift).map(sideOf).filter(Boolean))];
+  const sides = [...new Set([...catsOf('in'), ...catsOf('out')].filter(isGift).map(sideOf).filter(Boolean))].sort((a, b) => sideAt(a) - sideAt(b));
   if (!sides.includes(giftSide)) giftSide = '';
-  $('giftSide').hidden = !sides.length; $('giftSide').replaceChildren(...['', ...sides].map(s => radio('giftSide', s, s || '모두'))); setRadio('giftSide', giftSide);
+  $('giftSide').hidden = !sides.length; $('giftSide').replaceChildren(...['', ...sides].map(s => radio('giftSide', s, SIDE_NAME[s] || s || '모두'))); setRadio('giftSide', giftSide);
   const everyone = gifts(all, giftSide), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
   const list = everyone.filter(p => (!giftShow || p[giftShow]) && named(p).toLowerCase().includes(q));
   say('giftGiven', fmt(add('given'))); say('giftGot', fmt(add('got')));
