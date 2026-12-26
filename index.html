@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=71"></script>
-<link rel="stylesheet" href="style.css?v=71">
+<script src="boot.js?v=72"></script>
+<link rel="stylesheet" href="style.css?v=72">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -167,7 +167,8 @@
     <h2>품목 <span id="count" class="note"></span></h2>
     <div id="itemHead" aria-hidden="true"><span>상품명</span><span>수량</span><span>금액</span></div>
     <ul id="items"></ul>
-    <button id="add">품목 추가</button>
+    <div id="addRow"><button id="add">품목 추가</button><button id="addPhoto" aria-label="사진으로 품목 추가" title="사진으로 품목 추가"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z"/><circle cx="12" cy="13" r="3.5"/></svg></button></div>
+    <input id="itemFile" type="file" accept="image/*" hidden>
   </div>
   <section id="shopBox" class="card told" aria-labelledby="shopTitle" hidden><h2 id="shopTitle">이 가게에서 쓴 돈</h2><p id="shopText"></p><small id="shopNote"></small><div id="shopBars"></div><div id="shopList"></div></section>
   <button id="remove" class="danger">이 내역 삭제</button>
@@ -418,8 +419,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=71"></script>
-<script src="scan.js?v=71"></script>
-<script type="module" src="app.js?v=71"></script>
+<script src="parse.js?v=72"></script>
+<script src="scan.js?v=72"></script>
+<script type="module" src="app.js?v=72"></script>
 </body>
 </html>

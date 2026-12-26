@@ -508,6 +508,8 @@ summary .toggle { margin: 0 14px 0 auto; }
 #itemHead:has(+ :empty) { display: none; }
 #items li.look > input:first-child { border-color: var(--warn); }
 #items button { min-height: 46px; padding: 0; background: none; color: var(--sub); }
+#addRow { display: grid; grid-template-columns: 1fr 56px; gap: 8px; }
+#addPhoto { display: grid; place-items: center; padding: 0; }
 .savebar { position: sticky; bottom: 0; z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) calc(var(--nav) + 20px); background: linear-gradient(transparent, var(--bg) 14px); }
 
 .chipset + .chipset { margin-top: 18px; }

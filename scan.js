@@ -1,15 +1,25 @@
 // 영수증 읽기. 사진을 봇(bot/main.py /scan)을 거쳐 Gemini로 읽고, 안 되면(한도·과부하·연결) 휴대폰 안의 글자 인식(ocr-worker.js)으로 읽는다. 사진은 저장하지 않는다.
 // 새 양식은 Gemini가 맡는다 → parse.js에 가게별 규칙을 늘리지 않는다.
 // 촬영은 휴대폰 기본 카메라로 한다(index.html #shot). 웹페이지 안 카메라는 영상 화면이라 초점·노이즈가 나빠 같은 영수증도 못 읽는다.
-// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과), askAI(JPEG base64 목록) → 봇의 답
+// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과), onAdd(적던 내역에 더할 결과), askAI(JPEG base64 목록) → 봇의 답
 const $ = id => document.getElementById(id);
 // 줄이 빠지거나 금액이 틀리게 읽히면 합계가 안 맞는다 → 크기와 자르는 방식을 바꿔 한 번 더 읽는다(whole: 글자 영역을 잘못 잡은 사진용으로 자르지 않음)
 const READS = [{ width: 1200 }, { width: 1500, whole: true }];
 let reads = [];        // 휴대폰 인식으로 지금 영수증을 읽은 결과들(나눠 찍으면 계속 쌓임)
 let photos = [];       // 지금 영수증의 사진들(JPEG base64). 이어 찍으면 앞 사진까지 함께 보내 한 번에 읽는다
 
-// 이어 찍는 중이면 이미 읽은 결과로 돌아간다
-function fail(msg) { show(photos.length ? 'form' : 'home'); say(photos.length ? 'formError' : 'homeError', msg); }
+let title = '';        // 사진을 고를 때의 화면 제목. 읽는 화면이 제목을 바꾸므로 적던 화면으로 돌아갈 때 되돌린다
+let kept = null;       // 적던 내역에 품목만 더하는 중이면 그 내역의 [reads, photos]. 더할 사진은 따로 읽어야 이어 찍기와 섞이지 않는다
+
+// 품목만 더하는 중이었으면 원래 영수증의 사진들을 되돌려 놓고 참
+function restore() {
+  if (!kept) return false;
+  [reads, photos] = kept; kept = null;
+  return true;
+}
+const finish = r => { if (!restore()) return onScan(r); say('title', title); return onAdd(r); };
+// 이어 찍거나 품목을 더하는 중이면 적던 화면으로 돌아간다
+function fail(msg) { const form = restore() || photos.length; show(form ? 'form' : 'home'); if (form) say('title', title); say(form ? 'formError' : 'homeError', msg); }
 
 const int = v => Math.trunc(Number(v)) || 0;
 // 봇의 답 → parseReceipt와 같은 모양. 읽은 것이 없으면 null
@@ -146,11 +156,13 @@ function flatten(c) {
   free(small);
 }
 
-async function pickFile(e) {
+async function pickFile(e, add) {
   const f = e.target.files[0];
   e.target.value = '';
   if (!f) return;
-  if (!more) { reads = []; photos = []; }
+  title = $('title').textContent;
+  if (add) kept = [reads, photos];
+  if (add || !more) { reads = []; photos = []; }
   say('homeError', ''); say('formError', '');
   const url = URL.createObjectURL(f), img = new Image();
   try {
@@ -169,7 +181,7 @@ async function read(f) {
   const ai = await askAI(photos).then(fromAI).catch(() => null);
   if (ai) {
     free(f); reads = [];
-    return onScan(ai);
+    return finish(ai);
   }
   // 앞 사진을 AI가 읽었으면 휴대폰 인식에는 그 내용이 없어, 이어 읽으면 앞의 상품이 사라진다
   if (photos.length > 1 && !reads.length) { free(f); photos.pop(); return fail('이어 찍은 사진을 읽지 못했어요. 잠시 뒤 다시 해 주세요.'); }
@@ -187,7 +199,7 @@ async function read(f) {
       r = next;
       if (r.matched) break;
     }
-    await onScan(r);
+    await finish(r);
   } catch (e) {
     reads.length = before; photos.pop();
     fail(`글자를 읽지 못했어요. 다시 해 주세요. (${e?.message || e})`);
@@ -201,5 +213,6 @@ const Scan = {
   reset() { reads = []; photos = []; },
   get active() { return photos.length > 0; },
 };
-$('shot').onchange = pickFile;
+$('shot').onchange = e => pickFile(e);
+$('itemFile').onchange = e => pickFile(e, true);
 $('file').onchange = e => { more = false; pickFile(e); };

@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=51';
+import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, gifts, span, report } from './calc.js?v=52';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -87,7 +87,7 @@ async function limit(job, ms = 10000, tries = 2) {
 }
 
 // ---------- 화면 틀 ----------
-const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '영수증 읽기' };
+const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '' };   // 읽는 화면은 가운데 안내 문구가 있어 제목을 비운다
 const TAB = { home: 'goHome', calendar: 'goCal', stats: 'goStats', search: 'goSearch', settings: 'openSettings' };
 const LOAD = { home: loadMonth, calendar: loadMonth, stats: loadStats, search: loadSearch, settings: loadSettings, assets: loadAssets, gift: loadGift, report: loadReport };
 const SIDE = { assets: ['sideAssets', 'openAssets'], gift: ['sideGift', 'goGift'] };   // 하단 탭이 없는 화면 → 여는 버튼들
@@ -105,7 +105,7 @@ window.show = id => {
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
   $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['home', 'calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
-  if (TITLE[id]) say('title', id === 'report' && wide.matches ? '리포트' : TITLE[id]);
+  if (id in TITLE) say('title', id === 'report' && wide.matches ? '리포트' : TITLE[id]);
   for (const [page, b] of [['report', 'sideReport'], ...Object.entries(SIDE).map(([k, [x]]) => [k, x])]) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
   for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : SIDE[id] ? back : from) ? 'page' : null;
@@ -1003,19 +1003,40 @@ window.askAI = async photos => {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 };
+// 전에 고친 이름을 불러온다. 늦으면 읽은 이름 그대로 보여 준다
+async function recall(items) {
+  const codes = [...new Set(items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
+  await limit(() => Promise.all(codes.map(async c => { const d = await getDoc(ref('products', c)); if (d.exists()) known[c] = d.data(); })), 4000, 1).catch(() => {});
+}
+// 읽은 상품 → 품목 줄
+const scanned = (i, cat) => ({ code: i.code, qty: i.qty, amount: i.amount - i.discount, name: known[i.code]?.name || i.name, cat, look: !known[i.code] && (i.check || !/[가-힣]/.test(i.name)) });
 window.onScan = async r => {
   const keep = editing?.isNew && rows().length;   // 이어 찍은 경우 이미 고른 값을 유지
-  const codes = [...new Set(r.items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
-  // 전에 고친 이름을 불러온다. 늦으면 읽은 이름 그대로 보여 준다
-  await limit(() => Promise.all(codes.map(async c => { const d = await getDoc(ref('products', c)); if (d.exists()) known[c] = d.data(); })), 4000, 1).catch(() => {});
+  await recall(r.items);
   // 분류는 영수증 전체에 하나. 전에 기억한 상품들의 분류가 모두 같으면 그것으로 시작한다
   const cat = (keep && catNow()) || common(r.items.map(i => known[i.code]).filter(Boolean)) || catsOf('out')[0];
   editing ||= newEntry();
   openForm({
     date: r.date || (keep && $('date').value) || today(), store: r.store || (keep ? $('store').value : ''), memo: keep ? $('memo').value : '', total: r.total,
-    items: r.items.map(i => ({ code: i.code, qty: i.qty, amount: i.amount - i.discount, name: known[i.code]?.name || i.name, cat, look: !known[i.code] && (i.check || !/[가-힣]/.test(i.name)) })),
+    items: r.items.map(i => scanned(i, cat)),
   }, '영수증 확인');
   if (!r.date) say('formError', '날짜를 못 읽었어요. 맞는지 확인해 주세요.');
+};
+// 적던 내역에 사진 속 상품만 더한다. 이미 적은 값은 바꾸지 않고 빈 칸만 채운다
+window.onAdd = async r => {
+  await recall(r.items);
+  const first = !rows().length, blank = editing.isNew && snap() === clean;
+  show('form');
+  if (!r.items.length) return say('formError', '사진에서 상품을 찾지 못했어요. 다른 사진으로 해 주세요.');
+  // 분류를 아직 안 고른 내역(미분류)은 비워 두어 저장하기 전에 고르게 한다
+  const cat = catNow() || (first ? '' : catsOf('out')[0]);
+  if (blank && r.date) $('date').value = r.date;
+  if (!$('store').value.trim()) $('store').value = r.store;
+  if (first && !won($('total').value) && r.total) $('total').value = r.total.toLocaleString();   // 다른 품목이 있으면 사진의 합계는 전체 금액이 아니다
+  r.items.forEach(i => addRow(scanned(i, cat)));
+  refreshCommon(); check();
+  if (!cat) say('catNote', '분류를 골라 주세요.');
+  $('add').scrollIntoView({ block: 'center' });
 };
 
 const sameDay = async (id, date, total) => read(await getDocs(query(col('expenses'), where('date', '==', date)))).find(e => e.id !== id && e.total === total);
@@ -1079,6 +1100,7 @@ function trouble(err, what) {
 }
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || catsOf('out')[0] }).focus(); refreshCommon(); check(); };
+$('addPhoto').onclick = () => $('itemFile').click();
 $('cancel').onclick = () => go(cur === 'search' ? 'home' : SIDE[cur] ? back : from);
 
 // ---------- 자산 ----------
