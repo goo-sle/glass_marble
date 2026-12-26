@@ -1,7 +1,7 @@
 // 영수증 읽기. 사진을 봇(bot/main.py /scan)을 거쳐 Gemini로 읽고, 안 되면(한도·과부하·연결) 휴대폰 안의 글자 인식(ocr-worker.js)으로 읽는다. 사진은 저장하지 않는다.
 // 새 양식은 Gemini가 맡는다 → parse.js에 가게별 규칙을 늘리지 않는다.
 // 촬영은 휴대폰 기본 카메라로 한다(index.html #shot). 웹페이지 안 카메라는 영상 화면이라 초점·노이즈가 나빠 같은 영수증도 못 읽는다.
-// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과, 설명), askAI(JPEG base64 목록) → 봇의 답
+// app.js가 채우는 것: show(화면), say(칸, 글), onScan(결과), askAI(JPEG base64 목록) → 봇의 답
 const $ = id => document.getElementById(id);
 // 줄이 빠지거나 금액이 틀리게 읽히면 합계가 안 맞는다 → 크기와 자르는 방식을 바꿔 한 번 더 읽는다(whole: 글자 영역을 잘못 잡은 사진용으로 자르지 않음)
 const READS = [{ width: 1200 }, { width: 1500, whole: true }];
@@ -22,7 +22,6 @@ function fromAI(a) {
   if (!total && !items.length) return null;
   return {
     store: String(a.store || ''), date: /^20\d\d-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(a.date) ? a.date : '', total, matched: items.length > 0 && sum === total, items,
-    text: items.map(i => `${i.name} ×${i.qty} ${i.amount}${i.discount ? ` -${i.discount}` : ''}`).join('\n'),
   };
 }
 
@@ -157,20 +156,20 @@ async function pickFile(e) {
   try {
     img.src = url;
     await img.decode();
-    read(toCanvas(img, [0, 0, img.naturalWidth, img.naturalHeight], Math.min(3000, img.naturalWidth)), `${img.naturalWidth}×${img.naturalHeight}`);
+    read(toCanvas(img, [0, 0, img.naturalWidth, img.naturalHeight], Math.min(3000, img.naturalWidth)));
   } catch { fail('사진을 열지 못했어요. 다른 사진으로 해 주세요.'); } finally { URL.revokeObjectURL(url); }
 }
 
-async function read(f, size) {
+async function read(f) {
   show('busy');
-  const k = Math.min(1, 2400 / Math.max(f.width, f.height)), small = toCanvas(f, [0, 0, f.width, f.height], Math.round(f.width * k)), start = performance.now();
+  const k = Math.min(1, 2400 / Math.max(f.width, f.height)), small = toCanvas(f, [0, 0, f.width, f.height], Math.round(f.width * k));
   photos.push(small.toDataURL('image/jpeg', 0.85).split(',')[1]);
   free(small);
   $('status').textContent = '영수증 읽는 중...'; $('progress').removeAttribute('value');
   const ai = await askAI(photos).then(fromAI).catch(() => null);
   if (ai) {
     free(f); reads = [];
-    return onScan(ai, `사진 ${size} · AI가 읽음 ${((performance.now() - start) / 1000).toFixed(1)}초 · 품목 ${ai.items.length}개`);
+    return onScan(ai);
   }
   // 앞 사진을 AI가 읽었으면 휴대폰 인식에는 그 내용이 없어, 이어 읽으면 앞의 상품이 사라진다
   if (photos.length > 1 && !reads.length) { free(f); photos.pop(); return fail('이어 찍은 사진을 읽지 못했어요. 잠시 뒤 다시 해 주세요.'); }
@@ -178,7 +177,6 @@ async function read(f, size) {
   const before = reads.length;
   let r;
   try {
-    const t = performance.now();
     for (const [i, how] of READS.entries()) {
       $('status').textContent = i ? '한 번 더 확인하는 중...' : '영수증 읽는 중...';
       const c = toCanvas(f, how.whole ? [0, 0, f.width, f.height] : textBox(f), how.width);
@@ -189,7 +187,7 @@ async function read(f, size) {
       r = next;
       if (r.matched) break;
     }
-    await onScan(r, `사진 ${size} · ${reads.length - before}번 읽음 ${((performance.now() - t) / 1000).toFixed(1)}초 · 품목 ${r.items.length}개`);
+    await onScan(r);
   } catch (e) {
     reads.length = before; photos.pop();
     fail(`글자를 읽지 못했어요. 다시 해 주세요. (${e?.message || e})`);

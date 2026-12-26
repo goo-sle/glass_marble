@@ -508,9 +508,6 @@ summary .toggle { margin: 0 14px 0 auto; }
 #itemHead:has(+ :empty) { display: none; }
 #items li.look > input:first-child { border-color: var(--warn); }
 #items button { min-height: 46px; padding: 0; background: none; color: var(--sub); }
-#rawBox { padding-bottom: 12px; }
-#rawBox summary { min-height: 44px; padding: 10px 0; color: var(--sub); cursor: pointer; }
-pre { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
 .savebar { position: sticky; bottom: 0; z-index: 1; margin: 0 calc(var(--gut) * -1); padding: 10px var(--gut) calc(var(--nav) + 20px); background: linear-gradient(transparent, var(--bg) 14px); }
 
 .chipset + .chipset { margin-top: 18px; }

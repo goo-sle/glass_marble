@@ -958,7 +958,7 @@ function openForm(e, title) {
   options($('asset'), [['', '선택 안 함'], ...(e.asset && !assets.some(a => a.id === e.asset) ? [[e.asset, '연결된 계좌']] : []), ...assets.filter(a => ASSET[a.type][1]).map(a => [a.id, a.name])]);
   $('asset').value = e.asset || '';
   setKind(k, e.items.length ? common(e.items) : first); $('take').checked = minus;
-  $('shopBox').hidden = true; $('remove').hidden = !!editing.isNew; $('rawBox').hidden = !Scan.active; saving(false);
+  $('shopBox').hidden = true; $('remove').hidden = !!editing.isNew; saving(false);
   refreshCommon(); check(); say('title', title); show('form');
   clean = Scan.active ? '' : snap();   // 방금 읽은 영수증은 손대지 않았어도 나갈 때 물어본다
 }
@@ -1003,7 +1003,7 @@ window.askAI = async photos => {
   if (!r.ok) throw new Error(r.status);
   return r.json();
 };
-window.onScan = async (r, info) => {
+window.onScan = async r => {
   const keep = editing?.isNew && rows().length;   // 이어 찍은 경우 이미 고른 값을 유지
   const codes = [...new Set(r.items.map(i => i.code).filter(c => /^\d{12,14}$/.test(c) && !known[c]))];
   // 전에 고친 이름을 불러온다. 늦으면 읽은 이름 그대로 보여 준다
@@ -1011,7 +1011,6 @@ window.onScan = async (r, info) => {
   // 분류는 영수증 전체에 하나. 전에 기억한 상품들의 분류가 모두 같으면 그것으로 시작한다
   const cat = (keep && catNow()) || common(r.items.map(i => known[i.code]).filter(Boolean)) || catsOf('out')[0];
   editing ||= newEntry();
-  say('raw', r.text); say('info', info);
   openForm({
     date: r.date || (keep && $('date').value) || today(), store: r.store || (keep ? $('store').value : ''), memo: keep ? $('memo').value : '', total: r.total,
     items: r.items.map(i => ({ code: i.code, qty: i.qty, amount: i.amount - i.discount, name: known[i.code]?.name || i.name, cat, look: !known[i.code] && (i.check || !/[가-힣]/.test(i.name)) })),
@@ -1081,9 +1080,6 @@ function trouble(err, what) {
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || catsOf('out')[0] }).focus(); refreshCommon(); check(); };
 $('cancel').onclick = () => go(cur === 'search' ? 'home' : SIDE[cur] ? back : from);
-$('copy').onclick = async () => {
-  try { await navigator.clipboard.writeText([$('info').textContent, $('check').textContent, $('raw').textContent].join('\n')); toast('복사했습니다.'); } catch { toast('복사하지 못했어요. 글자를 직접 선택해 주세요.'); }
-};
 
 // ---------- 자산 ----------
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
