@@ -735,10 +735,10 @@ function drawJar(list) {
   const balls = list.map(([cat, n]) => { const r = Math.sqrt(n / list[0][1]); x += prev ? 2 * Math.sqrt(r * prev) : r; prev = r; return { cat, r, x }; });
   const k = Math.min(62, 346 / Math.max(1, ...balls.map(b => b.x + b.r)));
   $('jar').toggleAttribute('hidden', !list.length);   // 칸 높이는 늘 같다(index.html viewBox). 달마다 다르면 아래 목록이 오르내린다
-  $('jar').replaceChildren(...balls.map((b, i) => {
+  $('jar').replaceChildren(...balls.map((b, i) => {   // 작은 구슬은 이름이 짧아도 글자를 넣지 않는다(두 글자만 보이면 들쭉날쭉하다)
     const r = b.r * k, cx = b.x * k + 2, cy = 125 - r;
     return svg('g', {}, svg('circle', { cx, cy, r, 'fill-opacity': [1, .85, .72, .5, .38][i] || .28 }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
-      ...(r > labelOf(b.cat).length * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
+      ...(r > Math.max(3, labelOf(b.cat).length) * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
   }));
 }
 let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
@@ -755,7 +755,7 @@ function drawStats() {
   // 이번 달은 아직 안 끝났으므로 지난달 같은 날까지와 비교한다
   const now = month === today().slice(0, 7), past = of(prev).filter(e => !now || e.date <= dueDate(prev, +today().slice(8))), before = sum(past), diff = total - before, had = Object.fromEntries(byCat(past));
   roll('statSum', total);
-  $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 기간' : ''}보다 ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '같습니다.'}`));
+  $('statDiff').replaceChildren(...whole(!before ? '비교할 지난달 기록이 없어요.' : `지난달${now ? ' 같은 기간' : ''}${diff ? `보다 ${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼습니다.` : '과 같습니다.'}`));
 
   const months = Array.from({ length: 6 }, (_, i) => addMonth(month, i - 5)), sums = months.map(k => sum(of(k))), max = Math.max(1, ...sums);
   const tall = [...$('trend').querySelectorAll('i')].map(i => getComputedStyle(i).height);
@@ -907,7 +907,7 @@ $('catForm').onsubmit = e => submit(e, async () => {
       return { ...added, names, ...looks() };
     }
     if (same && (kindOf(same) !== kind || !added.hide.includes(same))) no(`${KINDS[kindOf(same)]} 분류에서 쓰는 이름이에요. 다른 이름으로 적어 주세요.`);
-    if (!same && known.includes(name)) no(`'${labelOf(name)}'(으)로 이름을 고친 분류예요. 다른 이름으로 적어 주세요.`);
+    if (!same && known.includes(name)) no(`지금 '${labelOf(name)}' 분류의 원래 이름이에요. 다른 이름으로 적어 주세요.`);
     cat = same || name;
     return { ...added, hide: added.hide.filter(c => c !== cat), ...(!same && { [kind]: [...added[kind], name] }), ...looks() };
   });
@@ -1149,7 +1149,7 @@ function drawLine() {
   enter('assets', 'linePlot');
   const path = points.map(p => `${p.x} ${p.y}`).join('L');
   $('linePlot').replaceChildren(svg('svg', { viewBox: '0 0 100 100', preserveAspectRatio: 'none', 'aria-hidden': 'true' }, svg('path', { class: 'under', d: `M0 100L${path}L100 100z` }), svg('path', { class: 'over', d: `M${path}` })), el('i'));
-  $('lineSum').replaceChildren(...whole(`${dot(points[0].m)}보다 ${diff ? `${big(Math.abs(diff))}${Math.abs(diff) < 1e4 ? '' : '원'} ${diff > 0 ? '늘었어요.' : '줄었어요.'}` : '달라지지 않았어요.'}`));
+  $('lineSum').replaceChildren(...whole(`${dot(points[0].m)}${diff ? `보다 ${big(Math.abs(diff))}${Math.abs(diff) < 1e4 ? '' : '원'} ${diff > 0 ? '늘었어요.' : '줄었어요.'}` : ' 이후 달라지지 않았어요.'}`));
   $('lineMonths').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => el('span', { textContent: name(points[Math.round(i / 5 * last)]) })));
   $('linePick').max = last; pickMonth(last);
 }
@@ -1271,16 +1271,16 @@ function drawReport(s, failed) {
   if (!told) { say('reportHead', '…'); say('reportSub', ''); return $('reportCards').replaceChildren(...skeleton(3)); }
   enter('report', 'reportCards', 'pacePlot');
   if (size === 1) drawPace(told.list, s.now);
-  const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}보다`;
+  const r = report(told.list, s, MONTHLY), diff = r.total - r.before, pct = (n, of) => Math.round(n / of * 100), than = `${{ 1: '지난달', 3: '지난 분기', 6: '지난 반기', 12: '지난해' }[size]}${s.now ? ' 같은 기간' : ''}`;
   $('reportHead').replaceChildren(...whole(r.total ? `${fmt(r.total)} 썼습니다.` : '적은 지출이 없습니다.'));
-  $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than} ${diff ? `${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : '같아요.'}`));
+  $('reportSub').replaceChildren(...whole(!r.hasPrev ? '비교할 이전 기록이 없어요.' : `${than}${diff ? `보다 ${fmt(Math.abs(diff))} ${diff > 0 ? '더' : '덜'} 썼어요.` : `${s.now || size === 1 ? '과' : '와'} 같아요.`}`));
   const card = (title, text, ...kids) => el('section', { className: 'card told' }, el('h2', { textContent: title }), el('p', {}, ...whole(text)), ...kids);
   const line = (look, name, note, n) => el('div', { className: 'entry' }, look, el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', {}, ...whole(note))), el('span', { className: 'won', textContent: fmt(n) }));
   const tiles = list => el('dl', { className: 'tiles' }, ...list.map(([k, n]) => el('div', {}, el('dt', { textContent: k }), el('dd', { textContent: fmt(n) }))));
   const DAYS = '일월화수목금토', best = r.week.indexOf(Math.max(...r.week)), [first] = r.cats, cards = [];
   if (r.total > 0) {
     if (size > 1 && r.months.length > 1) cards.push(card('달별 지출', `한 달 평균 ${fmt(Math.round(r.total / r.months.length))} 썼습니다.`, bars(r.months.map(([m, n]) => [`${+m.slice(5)}월`, n]))));
-    cards.push(card('많이 쓴 분류', `${labelOf(first.cat)}에 가장 많이 썼습니다. 전체의 ${pct(first.n, r.total)}%예요.`, ...r.cats.filter(c => c.n > 0).slice(0, 5).map(c => line(icon(c.cat), labelOf(c.cat), !r.hasPrev ? `${pct(c.n, r.total)}%` : c.diff ? `${than} ${short(Math.abs(c.diff))}${Math.abs(c.diff) < 1e4 ? '원' : ' 원'} ${c.diff > 0 ? '늘었어요' : '줄었어요'}` : '그대로예요', c.n))));
+    cards.push(card('많이 쓴 분류', `${labelOf(first.cat)}에 가장 많이 썼습니다. 전체의 ${pct(first.n, r.total)}%예요.`, ...r.cats.filter(c => c.n > 0).slice(0, 5).map(c => line(icon(c.cat), labelOf(c.cat), !r.hasPrev ? `${pct(c.n, r.total)}%` : c.diff ? `${than}보다 ${short(Math.abs(c.diff))}${Math.abs(c.diff) < 1e4 ? '원' : ' 원'} ${c.diff > 0 ? '늘었어요' : '줄었어요'}` : '그대로예요', c.n))));
     if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.`, tiles([['수입', r.income], ['저축', r.saved], ['남은 돈', r.income - r.saved - r.total]])));
     if (r.steady > 0) cards.push(card('매달 나가는 돈', `월세·공과금처럼 매달 나가는 돈이 전체의 ${pct(r.steady, r.total)}%입니다.`, tiles([['매달 나가는 돈', r.steady], ['생활에 쓴 돈', r.total - r.steady]])));
     if (r.week[best] > 0) cards.push(card('요일별 하루 평균', `${DAYS[best]}요일에 가장 많이 썼습니다. 매달 나가는 돈은 뺀 금액이에요.`, bars(r.week.map((n, i) => [DAYS[i], n]))));
