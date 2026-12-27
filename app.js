@@ -501,14 +501,17 @@ setInterval(watch, 10000);
 // ---------- 홈 ----------
 const time = e => e.at?.seconds ?? 0;
 const recent = list => [...list].sort((a, b) => b.date.localeCompare(a.date) || time(b) - time(a));
-const nameOf = e => e.store || e.memo || (e.items[0].name && e.items[0].name + (e.items.length > 1 ? ` 외 ${e.items.length - 1}개` : '')) || [...new Set(e.items.map(i => labelOf(i.cat)))].join('·');
+// 받은 경조사는 준 사람 이름만 제목으로 쓴다('장모님 생일'로 적으면 준 사람의 생일로 읽힌다). 누구 쪽·행사는 둘째 줄에 보인다
+const giver = e => (e.event && kindOfEntry(e) === 'in' ? person(e.store, e.event).name : '');
+const giftNote = e => (e.side && kindOfEntry(e) === 'in' ? [e.side !== '없음' && e.side, e.event] : []);
+const nameOf = e => giver(e) || e.store || e.memo || (e.items[0].name && e.items[0].name + (e.items.length > 1 ? ` 외 ${e.items.length - 1}개` : '')) || [...new Set(e.items.map(i => labelOf(i.cat)))].join('·');
 
 // 수입은 +, 저축은 보라색(꺼낸 돈은 -)
 const money = (n, cat) => el('span', { className: `won ${kindOf(cat)}`, textContent: (kindOf(cat) === 'in' ? '+' : '') + fmt(n) });
 function entry(e) {
   const cats = byCat([e]), more = cats.length - 1;
   const b = pickable(e, icon(cats[0][0]),
-    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, ...giftNote(e), e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
   if (e.id === fresh?.id) { b.classList.add('fresh'); b.style.setProperty('--t', ago(fresh.at ||= performance.now())); }
   return b;
 }
@@ -871,7 +874,7 @@ function drawSearch() {
   const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
   // 여러 상품 중 하나만 보이는 줄은 고를 수 없다(고르면 안 보이는 상품의 분류까지 바뀐다)
   const line = e => i => (e.items.length > 1 ? (...kids) => el('button', { className: 'entry', onclick: () => { if (picks) toast('상품이 여러 개인 내역은 눌러서 열고 바꿔 주세요.'); else openEntry(e); } }, ...kids) : (...kids) => pickable(e, ...kids))(icon(i.cat),
-    el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
+    el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [giver(e) || e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
   $('found').replaceChildren(...whole(list.length ? `${list.length}건 · ${sums.join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.'));
   $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (hit(e) ? [entry(e)] : items(e).map(line(e))), part));
 }
