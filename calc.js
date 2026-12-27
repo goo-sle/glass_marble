@@ -12,6 +12,8 @@ export const kindOf = cat => (CATS_IN.includes(cat) || added.in.includes(cat) ? 
 export const only = (list, kind) => list.filter(e => kindOf(e.items[0].cat) === kind);
 export const sum = list => list.reduce((s, e) => s + e.total, 0);
 
+// 화면의 연도는 두 자리(25년). 1900년대는 헷갈리지 않게 네 자리 그대로
+export const yy = s => `${s}`.replace(/^20(?=\d\d)/, '');
 export function addMonth(m, n) {
   const [y, k] = m.split('-').map(Number), d = new Date(y, k - 1 + n, 1);
   return `${d.getFullYear()}-${z(d.getMonth() + 1)}`;
@@ -250,7 +252,7 @@ export function gifts(list, side = '') {
 export function span(size, month, today) {
   const [y, k] = month.split('-').map(Number), at = Math.floor((k - 1) / size), start = `${y}-${z(at * size + 1)}`, last = addMonth(start, size - 1), before = addMonth(start, -size);
   const from = start + '-01', end = dueDate(last, 31), now = from <= today && today < end, to = now ? today : end, prevEnd = dueDate(addMonth(start, -1), 31), same = plus(before + '-01', (Date.parse(to) - Date.parse(from)) / DAY);
-  return { name: `${y}년${{ 1: ` ${k}월`, 3: ` ${at + 1}분기`, 6: at ? ' 하반기' : ' 상반기', 12: '' }[size]}`, start, last, before, from, to, now, prevTo: now && same < prevEnd ? same : prevEnd };
+  return { name: `${yy(y)}년${{ 1: ` ${k}월`, 3: ` ${at + 1}분기`, 6: at ? ' 하반기' : ' 상반기', 12: '' }[size]}`, start, last, before, from, to, now, prevTo: now && same < prevEnd ? same : prevEnd };
 }
 // list는 직전 기간의 첫 달(before)부터 이번 기간 끝까지의 내역, fixed는 매달 나가는 돈의 분류
 export function report(list, s, fixed) {

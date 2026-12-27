@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=57';
+import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=58';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -60,7 +60,7 @@ function today() { return new Date().toLocaleDateString('sv'); }
 const won = s => Math.trunc(Number(String(s).replace(/[^\d-]/g, ''))) || 0;
 const fmt = n => n.toLocaleString() + '원';
 const short = n => (Math.abs(n) < 10000 ? n.toLocaleString() : `${+(n / 10000).toFixed(Math.abs(n) < 100000 ? 1 : 0)}만`);
-const dayName = (d, year) => new Date(d + 'T00:00').toLocaleDateString('ko', { year: year ? 'numeric' : undefined, month: 'long', day: 'numeric', weekday: 'short' });
+const dayName = (d, year) => yy(new Date(d + 'T00:00').toLocaleDateString('ko', { year: year ? 'numeric' : undefined, month: 'long', day: 'numeric', weekday: 'short' }));
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 const options = (sel, list) => sel.replaceChildren(...list.map(([value, text]) => el('option', { value, textContent: text })));
 const svg = (tag, attrs, ...kids) => { const e = document.createElementNS('http://www.w3.org/2000/svg', tag); for (const [k, v] of Object.entries(attrs)) e.setAttribute(k, v); e.append(...kids); return e; };
@@ -401,7 +401,7 @@ function move(m) {
 // 달 이름을 누르면 바로 아래에 해와 달을 펼친다. 리포트는 고른 달이 든 기간을 보여 준다
 let year, openedAt = 0;
 function drawMonths() {
-  say('yearName', `${year}년`); $('yearPrev').disabled = year <= 2000; $('yearNext').disabled = year >= 2099;
+  say('yearName', `${yy(year)}년`); $('yearPrev').disabled = year <= 2000; $('yearNext').disabled = year >= 2099;
   $('months').replaceChildren(...Array.from({ length: 12 }, (_, i) => {
     const m = `${year}-${String(i + 1).padStart(2, '0')}`;
     return el('button', { className: m === today().slice(0, 7) ? 'this' : '', textContent: `${i + 1}월`, ariaCurrent: m === month ? 'true' : null, onclick: () => { $('monthMenu').hidePopover(); if (m !== month) move(m); } });
@@ -596,7 +596,7 @@ const REPEAT = { year: '매년', month: '매달', 100: '100일마다', once: '�
 const isOn = (a, date) => nextDay(a, date)?.left === 0;
 const isBirth = a => /생일|생신/.test(a.name);
 // 등록한 날의 양력과 음력. 매달은 날짜(일)만 쓰므로 뺀다
-const bothDates = a => (a.repeat === 'month' ? [] : [['양력', a.lunar ? toSolar(a.date) : a.date], ['음력', a.lunar ? a.date : toLunar(a.date)]].map(([k, d]) => `${k} ${d.split('-').map(Number).join('.')}`));
+const bothDates = a => (a.repeat === 'month' ? [] : [['양력', a.lunar ? toSolar(a.date) : a.date], ['음력', a.lunar ? a.date : toLunar(a.date)]].map(([k, d]) => `${k} ${yy(d.split('-').map(Number).join('.'))}`));
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
 const dayIcon = a => [GLYPH[a.icon] || GLYPH[isBirth(a) ? '케이크' : { month: '반복', once: '달력' }[a.repeat] || '하트'],
   a.color || (/생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b')];
@@ -711,7 +711,7 @@ async function dropCancelled(e, box) {
 }
 function draw(failed) {
   const [y, m] = month.split('-'), now = month === today().slice(0, 7);
-  for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
+  for (const h of document.querySelectorAll('.monthName')) h.textContent = `${yy(y)}년 ${+m}월`;
   drawNow();
   if (cur === 'calendar') drawCalendar(failed);
   const keep = !expenses && !failed && $('list').childElementCount && !$('list').querySelector('.skeleton');
@@ -797,7 +797,7 @@ function drawJar(list) {
 let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
 function drawStats() {
   const [y, m] = month.split('-');
-  for (const h of document.querySelectorAll('.monthName')) h.textContent = `${y}년 ${+m}월`;
+  for (const h of document.querySelectorAll('.monthName')) h.textContent = `${yy(y)}년 ${+m}월`;
   drawNow();
   const wait = half?.m !== month, filled = !!$('trend').childElementCount;
   waiting('stats', wait && filled);
@@ -1215,9 +1215,9 @@ function drawLine() {
   $('lineMonths').replaceChildren(...[0, 1, 2, 3, 4, 5].map(i => el('span', { textContent: name(points[Math.round(i / 5 * last)]) })));
   $('linePick').max = last; pickMonth(last);
 }
-const dot = d => d.replaceAll('-', '.');
+const dot = d => yy(d.replaceAll('-', '.'));
 function pickMonth(i) {
-  const p = points[i], [y, m] = p.m.split('-'), text = `${y}년 ${+m}월 · ${fmt(p.n)}`, mark = $('linePlot').querySelector('i'), tip = $('lineTip');
+  const p = points[i], [y, m] = p.m.split('-'), text = `${yy(y)}년 ${+m}월 · ${fmt(p.n)}`, mark = $('linePlot').querySelector('i'), tip = $('lineTip');
   $('linePick').value = i; $('linePick').ariaValueText = text;
   mark.style.left = `${p.x}%`; mark.style.setProperty('--y', `${p.y}%`);
   tip.textContent = text; tip.style.left = `${p.x}%`; tip.style.transform = `translateX(-${p.x}%)`;   // 양 끝에서 화면 밖으로 나가지 않게
@@ -1283,7 +1283,7 @@ function drawGift() {
     const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].cat),
       el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [!giftSide && p.list[0].side !== '없음' && p.list[0].side, p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
       el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
-    ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [x.e.date.replaceAll('-', '.'), x.event, x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
+    ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [dot(x.e.date), x.event, ...new Set(x.e.items.filter(i => i.cat === x.cat).map(i => i.name)), x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
     d.dataset.name = p.name;
     return d;
   }) : [everyone.length ? el('p', { className: 'note', textContent: '해당하는 기록이 없습니다.' }) : empty('경조사 기록이 없습니다', '제목에 이름을 적으면 사람마다 모입니다.')]));
