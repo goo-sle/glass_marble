@@ -155,8 +155,11 @@ export function payout(a) {
   return Math.round(monthly * n + monthly * n * (n + 1) / 2 * a.rate / 1200 * .846);
 }
 
-// 예산에서 쓴 돈: 지출 중 예산에 안 넣는 분류(skip)를 뺀 합계. 영수증 하나에 분류가 섞일 수 있어 품목마다 센다
-export const budgetSpent = (list, skip) => only(list, 'out').flatMap(e => e.items).reduce((s, i) => s + (skip.includes(i.cat) ? 0 : i.amount), 0);
+// 예산에서 쓴 돈: 지출 중 예산에 안 넣는 분류(skip)와 공동이 아닌 경조사를 뺀 합계. 영수증 하나에 분류가 섞일 수 있어 품목마다 센다(봇 main.py budget_spent와 같다)
+export const budgetSpent = (list, skip) => only(list, 'out').reduce((s, e) => {
+  const gift = giftCats(e);
+  return s + e.items.reduce((n, i) => n + (skip.includes(i.cat) || (gift.includes(i.cat) && (e.side || sideOf(i.cat)) !== '공동') ? 0 : i.amount), 0);
+}, 0);
 
 // 분류별 합계, 큰 순서
 export function byCat(list) {
@@ -219,6 +222,8 @@ export const isGift = cat => /경조사/.test(cat + ' ' + labelOf(cat)) && kindO
 export const SIDES = ['유리', '구슬', '공동', '없음'];
 // 내역에 누구 쪽인지(side)가 없으면 분류 이름으로 짐작한다
 export const sideOf = cat => (/유리|신부/.test(cat) ? '유리' : /구슬|신랑/.test(cat) ? '구슬' : /공동/.test(cat) ? '공동' : '없음');
+// 내역의 분류 중 경조사인 것
+const giftCats = e => { const cats = [...new Set(e.items.map(i => i.cat))], marked = cats.filter(isGift); return marked.length || !e.side ? marked : cats; };
 const EVENT = /^(결혼|축의|조의|부의|장례|부고|돌|백일|생일|환갑|칠순|개업|집들이|화환|선물)(식|잔치|금|비|선물|축하)*$/;
 // 제목 '김철수 결혼 축의금' → { name: '김철수', event: '결혼 축의금' }. 행사를 따로 적은 내역은 제목 끝의 그 글자가 행사다
 export function person(store, event) {
@@ -230,8 +235,7 @@ export function person(store, event) {
 export function gifts(list, side = '') {
   const map = {};
   for (const e of [...list].sort((a, b) => b.date.localeCompare(a.date))) {
-    const cats = [...new Set(e.items.map(i => i.cat))], marked = cats.filter(isGift);
-    for (const cat of marked.length || !e.side ? marked : cats) {
+    for (const cat of giftCats(e)) {
       const whose = e.side || sideOf(cat), key = kindOf(cat) === 'in' ? 'got' : 'given', part = e.items.filter(i => i.cat === cat);
       if (side && whose !== side) continue;
       const { name, event } = person(e.store, e.event), amount = part.reduce((s, i) => s + i.amount, 0), p = map[name] ||= { name, given: 0, got: 0, list: [] };

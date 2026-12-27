@@ -55,6 +55,10 @@ const { budgetSpent } = await import('./calc.js');
 assert.equal(budgetSpent([...list, pay, out], ['공과금']), 1000);
 assert.equal(budgetSpent([{ items: [{ cat: '공과금', amount: 300 }, { cat: '식료품', amount: 200 }] }], ['공과금']), 200);
 assert.equal(budgetSpent(list, []), 1301);
+// 경조사는 공동만 예산에 센다. 경조사 분류가 아니어도 누구 쪽인지 적었으면 경조사다
+const gift = (cat, amount, side) => ({ items: [{ cat, amount }], ...(side && { side }) });
+assert.equal(budgetSpent([gift('경조사비', 1, '구슬'), gift('경조사비', 10, '유리'), gift('경조사비', 100, '없음'), gift('경조사비', 1000), gift('생활비', 10000, '구슬'), gift('경조사비', 100000, '공동'), gift('생활비', 1000000)], []), 1100000);
+assert.equal(budgetSpent([{ side: '구슬', items: [{ cat: '경조사비', amount: 500 }, { cat: '식료품', amount: 30 }] }, gift('경조사비', 7, '공동')], ['경조사비']), 30);
 // 공휴일·절기: 한국천문연구원 달력자료(2025·2027·2028)와 대조한 값
 const { holidays } = await import('./calc.js');
 const offs = y => Object.entries(holidays(y)).filter(([, l]) => l.some(x => x.off)).map(([d]) => d.slice(5)).sort().join(' ');
