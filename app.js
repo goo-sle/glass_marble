@@ -1275,7 +1275,7 @@ async function loadGift() {
 }
 function drawGift() {
   if (!all) { say('giftGiven', '…'); say('giftGot', '…'); return $('giftList').replaceChildren(...skeleton(2)); }
-  const everyone = gifts(all, giftSide), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
+  const everyone = gifts(recent(all), giftSide), q = $('giftQ').value.trim().toLowerCase(), add = k => everyone.reduce((s, p) => s + p[k], 0), named = p => p.name || '이름 없는 기록';
   const list = everyone.filter(p => (!giftShow || p[giftShow]) && named(p).toLowerCase().includes(q));
   say('giftGiven', fmt(add('given'))); say('giftGot', fmt(add('got')));
   const open = new Set([...$('giftList').querySelectorAll('details[open]')].map(d => d.dataset.name));
