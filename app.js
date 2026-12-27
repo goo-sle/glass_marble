@@ -1281,7 +1281,7 @@ function drawGift() {
   const open = new Set([...$('giftList').querySelectorAll('details[open]')].map(d => d.dataset.name));
   $('giftList').replaceChildren(...(list.length ? list.map(p => {
     const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].cat),
-      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), el('small', { textContent: [!giftSide && p.list[0].side !== '없음' && p.list[0].side, p.list[0].event || p.list[0].e.memo, dayName(p.list[0].e.date, true)].filter(Boolean).join(' · ') })),
+      el('span', { className: 'what' }, el('strong', { textContent: named(p) }), !giftSide && p.list[0].side !== '없음' ? el('small', { textContent: `· ${p.list[0].side}` }) : ''),
       el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
     ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [dot(x.e.date), x.event, ...new Set(x.e.items.filter(i => i.cat === x.cat).map(i => i.name)), x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
     d.dataset.name = p.name;

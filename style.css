@@ -397,6 +397,8 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 .sub > :nth-child(2) { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sub small { width: 32px; }
 #giftList .sub > :nth-child(2) { white-space: normal; }
+#giftList summary .what { display: flex; align-items: baseline; gap: 5px; }
+#giftList summary .what small { flex: none; }
 .tiles { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin: 14px 0 0; }
 #flow dd { font-size: clamp(12px, calc(3.7vw / var(--z)), 16px); letter-spacing: -.4px; }
 #sum > .note, .hero > .note { margin: 0; }
