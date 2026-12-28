@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=87"></script>
-<link rel="stylesheet" href="style.css?v=87">
+<script src="boot.js?v=88"></script>
+<link rel="stylesheet" href="style.css?v=88">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -311,6 +311,17 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
+<dialog id="salarySheet" aria-labelledby="salaryTitle">
+  <form id="salaryForm">
+    <h2 id="salaryTitle">이번 달 급여 얼마 들어왔어요?</h2>
+    <label class="amount"><input id="salary" class="money" inputmode="numeric" placeholder="0" autocomplete="off" aria-label="급여"><b>원</b></label>
+    <div class="fields"><label>날짜<input id="salaryDate" type="date" min="2000-01-01" max="2099-12-31" required></label></div>
+    <p class="error sheetError" role="alert"></p>
+    <div class="two"><button type="button" class="ghost closeSheet">나중에</button><button class="primary">저장</button></div>
+    <button type="button" id="salarySkip" class="text">이번 달은 건너뛰기</button>
+  </form>
+</dialog>
+
 <dialog id="budgetSheet" aria-labelledby="budgetTitle">
   <form id="budgetForm">
     <h2 id="budgetTitle">한 달 예산</h2>
@@ -423,8 +434,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=87"></script>
-<script src="scan.js?v=87"></script>
-<script type="module" src="app.js?v=87"></script>
+<script src="parse.js?v=88"></script>
+<script src="scan.js?v=88"></script>
+<script type="module" src="app.js?v=88"></script>
 </body>
 </html>

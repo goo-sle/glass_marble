@@ -344,7 +344,7 @@ async function loadMonth() {
   try {
     const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -1), addMonth(m, 1)), loadShared()]));   // 앞뒤 달은 넘길 때 바로 보여 주려고 함께 받는다
     if (stale()) return;
-    expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw();
+    expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw(); askSalary(list);
     // 통계·리포트를 처음 열 때 빈칸부터 보이지 않게 미리 받아 둔다. 실패하면 그 화면에서 다시 받는다
     if (m === today().slice(0, 7) && !have(addMonth(m, -6), m)) fetchMonths(addMonth(m, -6), addMonth(m, -2)).catch(() => {});
   } catch (err) {
@@ -664,6 +664,32 @@ async function erase(id, title, body, target) {
   LOAD[cur]?.();
 }
 $('dayRemove').onclick = () => erase('daySheet', '이 기념일을 삭제할까요?', mine ? '' : '두 사람 모두에게서 사라집니다.', ref('days', dayId));
+
+// ---------- 급여 ----------
+// 급여는 알림이 오지 않아 급여일부터 그달 안에 본인에게만 묻는다. 급여일은 캘린더의 기념일(days 문서)을 따른다
+const SALARY = { icKXttirHJdlrKB44vOIH0m5VqB2: ['notion-04', '구슬 급여'], QvGB3fBVSmgsE7t0fRaO0LSnC1J2: ['notion-05', '유리 급여'] };
+const salaryId = m => `salary-${ME}-${m}`;   // 한 사람이 한 달에 하나라 두 기기에서 저장해도 한 번만 적힌다
+let salaryAsked = '', salaryNow = '';   // 물어본 날(닫으면 앱을 새로 열거나 다음 날 다시 묻는다), 지금 묻는 기록의 id
+function askSalary(list) {
+  const now = today(), m = now.slice(0, 7), day = days.find(d => d.id === SALARY[ME][0] && d.repeat === 'month'), id = salaryId(m);
+  if (mine || !day || month !== m || cur !== 'home' || document.hidden || picks || salaryAsked === now || localStorage.salarySkip === id || document.querySelector('dialog[open]')) return;
+  const due = dueDate(m, +day.date.slice(8));
+  if (due > now || list.some(e => e.id === id || e.paidBy === ME && e.date.startsWith(m) && e.items.some(i => i.cat === '고정수입'))) return;
+  salaryAsked = now; salaryNow = id;
+  $('salary').value = list.find(e => e.id === salaryId(addMonth(m, -1)))?.total.toLocaleString() || ''; $('salaryDate').value = due;
+  sheet('salarySheet');
+}
+$('salarySkip').onclick = () => { localStorage.salarySkip = salaryNow; $('salarySheet').close(); };
+$('salaryForm').onsubmit = e => submit(e, async () => {
+  const total = won($('salary').value);
+  if (total <= 0) throw { say: '금액을 적어 주세요.' };
+  await limit(() => {
+    const batch = writeBatch(db);
+    stage(batch, salaryNow, { date: $('salaryDate').value, store: SALARY[ME][1], memo: '', paidBy: ME, total, items: [{ name: '', amount: total, cat: '고정수입', who: 'both', qty: 1, code: '' }] });
+    return commit(batch);
+  });
+  fresh = { id: salaryNow }; changed();
+}, '급여를 저장했습니다.');
 
 // ---------- 확인할 내역 ----------
 // 봇이 분류를 몰라 미분류로 적은 것과 취소된 것 같은 결제. 두 사람 중 누구나 홈에서 정한다
