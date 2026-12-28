@@ -381,7 +381,8 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #trend [aria-current] .val { font-weight: 800; }
 #trend [aria-current] i { background: #fff; }
 #cats progress { --c: var(--hi); }
-#jar { display: block; width: 100%; margin: 8px 0 6px; overflow: visible; }
+#whereBox { padding-top: 4px; }
+#jar { display: block; width: 100%; margin: 4px 0 6px; overflow: visible; }
 #jar circle { fill: var(--main); }
 #jar path { fill: none; stroke: #fff; stroke-opacity: .6; stroke-linecap: round; }
 #jar text { fill: #fff; font-weight: 800; text-anchor: middle; }
