@@ -439,7 +439,7 @@ $('reload').onclick = async () => {
 let thisMonth = month;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) return;
-  // 앱을 켜 둔 채 달이 바뀌었으면 새 달로 넘긴다(그대로면 새 내역의 날짜가 지난달 1일로 채워진다)
+  // 앱을 켜 둔 채 달이 바뀌었으면 새 달로 넘긴다
   const now = today().slice(0, 7), turned = now !== thisMonth && month === thisMonth;
   thisMonth = now;
   if (turned) { month = now; expenses = null; picked = ''; }
@@ -1064,7 +1064,7 @@ $('more').onclick = () => Scan.more();
 $('manual').onclick = async () => {
   if (!await leave()) return;
   Scan.reset(); editing = newEntry();
-  openForm({ date: onDay() || (month === today().slice(0, 7) ? today() : month + '-01'), store: '', memo: '', total: 0, items: [] }, '내역 적기');
+  openForm({ date: onDay() || today(), store: '', memo: '', total: 0, items: [] }, '내역 적기');
 };
 function openEntry(e) {
   from = cur; Scan.reset(); editing = e;
