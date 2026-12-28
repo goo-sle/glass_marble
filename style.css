@@ -385,7 +385,6 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #jar circle { fill: var(--main); }
 #jar path { fill: none; stroke: #fff; stroke-opacity: .6; stroke-linecap: round; }
 #jar text { fill: #fff; font-weight: 800; text-anchor: middle; }
-#jar .ink { fill: var(--ink); }
 .folds details + details { border-top: 1px solid var(--line); }
 .folds summary { display: flex; align-items: center; gap: 12px; padding: 12px 0; cursor: pointer; list-style: none; }
 .folds summary::-webkit-details-marker { display: none; }

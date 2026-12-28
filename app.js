@@ -791,10 +791,10 @@ function drawJar(list) {
   const balls = list.map(([cat, n]) => { const r = Math.sqrt(n / list[0][1]); x += prev ? 2 * Math.sqrt(r * prev) : r; prev = r; return { cat, r, x }; });
   const k = Math.min(62, 346 / Math.max(1, ...balls.map(b => b.x + b.r)));
   $('jar').toggleAttribute('hidden', !list.length);   // 칸 높이는 늘 같다(index.html viewBox). 달마다 다르면 아래 목록이 오르내린다
-  $('jar').replaceChildren(...balls.map((b, i) => {   // 작은 구슬은 이름이 짧아도 글자를 넣지 않는다(두 글자만 보이면 들쭉날쭉하다)
+  $('jar').replaceChildren(...balls.map((b, i) => {   // 이름은 앞의 3개에만. 그중에도 작은 구슬은 이름이 짧아도 글자를 넣지 않는다(두 글자만 보이면 들쭉날쭉하다)
     const r = b.r * k, cx = b.x * k + 2, cy = 125 - r;
     return svg('g', {}, svg('circle', { cx, cy, r, 'fill-opacity': [1, .85, .72, .5, .38][i] || .28 }), svg('path', { d: `M${cx - r * .68} ${cy - r * .25}Q${cx - r * .55} ${cy - r * .66} ${cx - r * .12} ${cy - r * .74}`, 'stroke-width': r * .11 }),
-      ...(r > Math.max(3, labelOf(b.cat).length) * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13, class: i > 2 ? 'ink' : '' }, labelOf(b.cat))] : []));
+      ...(i < 3 && r > Math.max(3, labelOf(b.cat).length) * 8 ? [svg('text', { x: cx, y: cy + 5, 'font-size': r > 48 ? 18 : 13 }, labelOf(b.cat))] : []));
   }));
 }
 let dropped = 0;   // 구슬이 떨어지기 시작한 때. 처음 열 때와 달을 넘길 때마다 다시 떨어진다
