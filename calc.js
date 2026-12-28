@@ -157,11 +157,15 @@ export function payout(a) {
   return Math.round(monthly * n + monthly * n * (n + 1) / 2 * a.rate / 1200 * .846);
 }
 
-// 예산에서 쓴 돈: 지출 중 예산에 안 넣는 분류(skip)와 공동이 아닌 경조사를 뺀 합계. 영수증 하나에 분류가 섞일 수 있어 품목마다 센다(봇 main.py budget_spent와 같다)
-export const budgetSpent = (list, skip) => only(list, 'out').reduce((s, e) => {
+// 한 구분의 합계에서 skip 분류와 공동이 아닌 경조사를 뺀 금액. 영수증 하나에 분류가 섞일 수 있어 품목마다 센다
+const shared = (list, kind, skip) => only(list, kind).reduce((s, e) => {
   const gift = giftCats(e);
   return s + e.items.reduce((n, i) => n + (skip.includes(i.cat) || (gift.includes(i.cat) && (e.side || sideOf(i.cat)) !== '공동') ? 0 : i.amount), 0);
 }, 0);
+// 예산에서 쓴 돈(봇 main.py budget_spent와 같다). skip은 예산에 안 넣는 분류
+export const budgetSpent = (list, skip) => shared(list, 'out', skip);
+// 수입 합계. 공동이 아닌 경조사로 받은 돈은 기록용이라 뺀다(경조사 화면의 받은 돈에는 나온다)
+export const earned = list => shared(list, 'in', []);
 
 // 분류별 합계, 큰 순서
 export function byCat(list) {
@@ -268,6 +272,6 @@ export function report(list, s, fixed) {
   const shops = l => { const m = {}; for (const e of l) if (e.store && e.total > 0) (m[e.store] ||= []).push(e.total); return m; }, mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length), was = shops(prev);
   const shop = Object.entries(shops(out)).filter(([k, a]) => a.length > 1 && was[k]?.length > 1).map(([name, a]) => ({ name, now: mean(a), before: mean(was[name]) })).sort((a, b) => Math.abs(b.now - b.before) - Math.abs(a.now - a.before))[0];
   const few = out.filter(e => e.total > 0 && e.total < 10000);
-  return { total, before: sum(prev), hasPrev: prev.length > 0, income: sum(only(now, 'in')), saved: sum(only(now, 'save')), steady, cats: byCat(out).map(([cat, n]) => ({ cat, n, diff: n - (old[cat] || 0) })),
+  return { total, before: sum(prev), hasPrev: prev.length > 0, income: earned(now), saved: sum(only(now, 'save')), steady, cats: byCat(out).map(([cat, n]) => ({ cat, n, diff: n - (old[cat] || 0) })),
     top: Object.entries(day).sort((a, b) => b[1] - a[1])[0], week: week.map((n, i) => (count[i] ? Math.round(n / count[i]) : 0)), few: { n: few.length, sum: sum(few) }, months: Object.entries(months).sort(), shop: shop && shop.now !== shop.before ? shop : null };
 }

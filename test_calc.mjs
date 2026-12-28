@@ -51,7 +51,7 @@ for (const [name, qty, show, text] of [['시험맥주 500ml', 3, '시험맥주',
 }
 assert.deepEqual([joinVol('시험맥주', '500ml 2'), joinVol('시험맥주', ''), joinVol('시험맥주', '2개')], [{ name: '시험맥주 500ml', qty: 2 }, { name: '시험맥주', qty: 1 }, { name: '시험맥주', qty: 2 }]);
 // 예산에 안 넣는 분류
-const { budgetSpent } = await import('./calc.js');
+const { budgetSpent, earned } = await import('./calc.js');
 assert.equal(budgetSpent([...list, pay, out], ['공과금']), 1000);
 assert.equal(budgetSpent([{ items: [{ cat: '공과금', amount: 300 }, { cat: '식료품', amount: 200 }] }], ['공과금']), 200);
 assert.equal(budgetSpent(list, []), 1301);
@@ -59,6 +59,8 @@ assert.equal(budgetSpent(list, []), 1301);
 const gift = (cat, amount, side) => ({ items: [{ cat, amount }], ...(side && { side }) });
 assert.equal(budgetSpent([gift('경조사비', 1, '구슬'), gift('경조사비', 10, '유리'), gift('경조사비', 100, '없음'), gift('경조사비', 1000), gift('생활비', 10000, '구슬'), gift('경조사비', 100000, '공동'), gift('생활비', 1000000)], []), 1100000);
 assert.equal(budgetSpent([{ side: '구슬', items: [{ cat: '경조사비', amount: 500 }, { cat: '식료품', amount: 30 }] }, gift('경조사비', 7, '공동')], ['경조사비']), 30);
+// 수입도 경조사는 공동만 센다
+assert.equal(earned([gift('고정수입', 1), gift('받은 경조사', 10, '구슬'), gift('받은 경조사', 100, '유리'), gift('받은 경조사', 1000, '없음'), gift('받은 경조사', 10000), gift('받은 경조사', 100000, '공동'), gift('경조사비', 1000000, '공동')]), 100001);
 // 공휴일·절기: 한국천문연구원 달력자료(2025·2027·2028)와 대조한 값
 const { holidays } = await import('./calc.js');
 const offs = y => Object.entries(holidays(y)).filter(([, l]) => l.some(x => x.off)).map(([d]) => d.slice(5)).sort().join(' ');

@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=58';
+import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=59';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -751,7 +751,7 @@ function draw(failed) {
   if (!expenses) { say('sumLabel', ''); hold('sumMain'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
   if (enter('home', 'list', 'mix')) ['flow', 'mixBox', 'leftRow', 'soonBox'].forEach((id, n) => $(id).animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 550, delay: n * 80, easing: EASE, fill: 'backwards' }));
-  const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = sum(only(expenses, 'in')), saved = sum(only(expenses, 'save'));
+  const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = earned(expenses), saved = sum(only(expenses, 'save'));
   say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
   const when = now ? '이번 달' : `${+m}월`;
   say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); roll('sumMain', budget ? Math.abs(left) : total);
@@ -785,7 +785,7 @@ function drawCalendar(failed) {
   enter('calendar');
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
   drawNow();
-  const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, sum(only(expenses, k))]);
+  const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, k === 'in' ? earned(expenses) : sum(only(expenses, k))]);
   $('calSum').replaceChildren(...whole(sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · ')));
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
