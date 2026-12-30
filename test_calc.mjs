@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { yy, isGift, sideOf, addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar, worth, saved, taken } from './calc.js';
+import { yy, isGift, sideOf, addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar, worth, saved, taken, moved, budgetSpent } from './calc.js';
 
 assert.equal(addMonth('2026-01', -1), '2025-12');
 assert.equal(addMonth('2026-12', 1), '2027-01');
@@ -18,7 +18,10 @@ assert.equal(sum(only([...list, pay, out], 'in')), 5000);
 assert.equal(sum(only([...list, pay, out], 'save')), -700);
 // 저축에서 꺼내도 저축한 금액은 줄지 않는다
 const put = { ...out, total: 1000, items: [{ name: '', cat: '예적금', amount: 1000 }] };
-assert.deepEqual([saved([put, out, pay]), taken([put, out, pay]), saved([out]), taken([put])], [1000, 700, 0, 0]);
+assert.deepEqual([saved([put, out, pay]), saved([out])], [1000, 0]);
+// 저축에서 꺼내 쓴 지출은 쓴 돈에는 들어가고 예산에서는 빠지며, 계좌 잔액을 줄인다
+const trip = { ...list[0], asset: 'a' }, putA = { ...put, asset: 'a' };
+assert.deepEqual([sum(only([trip, putA], 'out')), taken([trip, putA, list[1]]), budgetSpent([trip, list[1]], []), moved([trip, putA])], [1000, 1000, 301, 0]);
 assert.equal(kindOf('월세'), 'out');
 const lines = csv(list).split('\r\n');
 assert.equal(lines.length, 4);
@@ -54,7 +57,7 @@ for (const [name, qty, show, text] of [['시험맥주 500ml', 3, '시험맥주',
 }
 assert.deepEqual([joinVol('시험맥주', '500ml 2'), joinVol('시험맥주', ''), joinVol('시험맥주', '2개')], [{ name: '시험맥주 500ml', qty: 2 }, { name: '시험맥주', qty: 1 }, { name: '시험맥주', qty: 2 }]);
 // 예산에 안 넣는 분류
-const { budgetSpent, earned } = await import('./calc.js');
+const { earned } = await import('./calc.js');
 assert.equal(budgetSpent([...list, pay, out], ['공과금']), 1000);
 assert.equal(budgetSpent([{ items: [{ cat: '공과금', amount: 300 }, { cat: '식료품', amount: 200 }] }], ['공과금']), 200);
 assert.equal(budgetSpent(list, []), 1301);
@@ -115,7 +118,7 @@ assert.deepEqual([told.shop, told.week], [{ name: '카페', now: 8000, before: 5
 assert.equal(report([], span(12, '2026-05', '2026-05-10'), []).total, 0);
 // 자산 변화: 저축 기록으로 지난달을 되살리고, 값은 고친 달부터 바뀐다
 const { keepValue, assetLine } = await import('./calc.js');
-const bank = { id: 'b', type: '예금', value: 100, buy: 0, date: '2026-10-05' }, home = { id: 'h', type: '부동산', value: 0, buy: 1000, date: '' }, put1 = [{ asset: 'b', date: '2026-11-03', total: 10 }, { asset: 'b', date: '2026-12-01', total: 20 }];
+const bank = { id: 'b', type: '예금', value: 100, buy: 0, date: '2026-10-05' }, home = { id: 'h', type: '부동산', value: 0, buy: 1000, date: '' }, put1 = [{ asset: 'b', date: '2026-11-03', total: 10, items: [{ cat: '예적금' }] }, { asset: 'b', date: '2026-12-01', total: 20, items: [{ cat: '예적금' }] }];
 const line = (...a) => assetLine(...a).map(p => p.n);
 assert.deepEqual(line([bank, home], put1, '2026-12', 6), [1000, 1000, 1000, 1100, 1110, 1130]);
 assert.deepEqual(assetLine([bank], put1, '2026-12', 0).map(p => p.m)[0], '2026-07');

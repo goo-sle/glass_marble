@@ -322,7 +322,6 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 .told > p { margin: 0 0 6px; font-size: 18px; font-weight: 700; line-height: 1.45; }
 .told + .told { border-top: 1px solid var(--line); }
 .told .tiles { margin: 10px 0; }
-.told .tiles:has(> :nth-child(4)) { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .told .tiles dd { font-size: clamp(12px, calc(3.7vw / var(--z)), 17px); letter-spacing: -.4px; white-space: nowrap; }
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; margin: 12px 0; text-align: center; }
 .bars div { display: grid; gap: 4px; }
@@ -409,7 +408,11 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 #sum > .note, .hero > .note { margin: 0; }
 .billTotal { font-size: 17px; font-weight: 800; }
 .billTotal b { font-weight: 800; }
+#leftNote { display: block; }
+#leftNote:empty { display: none; }
 #billList { margin-bottom: 14px; border-bottom: 1px solid var(--line); }
+#flowList { margin-bottom: 14px; }
+#flowEdit { margin-bottom: 8px; }
 .tiles button { display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 4px; padding: 14px 4px; border-radius: 16px; background: var(--field); color: var(--ink); text-align: center; }
 .tiles button b { font-size: clamp(12px, calc(3.7vw / var(--z)), 19px); letter-spacing: -.4px; white-space: nowrap; font-weight: 800; font-variant-numeric: tabular-nums; }
 .tiles div { padding: 14px 4px; border-radius: 16px; background: var(--field); text-align: center; }
@@ -584,7 +587,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   .open #adds { visibility: visible; opacity: 1; scale: 1; transition: opacity .2s, scale .35s cubic-bezier(.34, 1.4, .5, 1); }
   #nav #adds button { color: var(--ink); }
   #adds .ico { color: var(--hi); }
-  #appbar { max-width: none; padding: 14px 28px 6px 12px; background: var(--pc); color: var(--ink); box-shadow: none; clip-path: none; }
+  #appbar { max-width: none; padding: 14px 28px 6px 12px; background: linear-gradient(90deg, transparent, var(--pc) 12px); color: var(--ink); box-shadow: none; clip-path: none; }
   #logo, #openAssets, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
   #form { max-width: 960px; }   /* 입력 칸은 너무 길면 보기 어렵다 */
@@ -627,8 +630,10 @@ summary .toggle { margin: 0 14px 0 auto; }
   :is(#assets, #gift) .hero { padding-top: 22px; }
   :is(#stats, #report) .hero { padding-top: 10px; }
   /* 자산: 종류마다 카드 한 장, 금액은 이름 바로 아래(한 줄로 두면 화면 양 끝으로 벌어진다) */
-  #assetList { columns: 3; column-gap: 18px; }
-  #assetList .days { break-inside: avoid; margin-bottom: 18px; padding: 18px 14px 10px; border-radius: 24px; background: var(--card); }
+  #assetList .days { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 12px; align-items: start; }
+  #assetList h3 { grid-column: 1 / -1; }
+  #assetList .entry { border-top: 0; }
+  #assetList .days { margin-bottom: 18px; padding: 18px 14px 10px; border-radius: 24px; background: var(--card); }
   #assetList h3 { padding: 0 8px; }
   #assetList h3 .won { color: var(--sub); font-size: 14px; font-weight: 600; }
   #assetList .days:not(:has(.entry + .entry)) h3 .won { display: none; }   /* 하나뿐이면 바로 아래 금액과 같다 */

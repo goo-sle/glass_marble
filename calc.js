@@ -12,6 +12,10 @@ export const kindOf = cat => (CATS_IN.includes(cat) || added.in.includes(cat) ? 
 export const only = (list, kind) => list.filter(e => kindOf(e.items[0].cat) === kind);
 export const sum = list => list.reduce((s, e) => s + e.total, 0);
 
+// 계좌가 연결된 지출은 저축에서 꺼내 쓴 돈이다 → 그 계좌의 잔액에서 뺀다
+export const isTaken = e => !!e.asset && kindOf(e.items[0].cat) === 'out';
+export const moved = list => list.reduce((s, e) => s + (isTaken(e) ? -e.total : e.total), 0);
+
 // 화면의 연도는 두 자리(25년). 1900년대는 헷갈리지 않게 네 자리 그대로
 export const yy = s => `${s}`.replace(/^20(?=\d\d)/, '');
 export function addMonth(m, n) {
@@ -140,10 +144,10 @@ export function assetLine(assets, list, now, size) {
   const starts = rows.map(r => r.start || r.first).filter(Boolean).sort(), least = addMonth(now, -5), out = [];
   const from = size ? addMonth(now, 1 - size) : starts[0] < least ? starts[0] : least;
   for (let m = from; m <= now; m = addMonth(m, 1)) out.push({ m, n: rows.reduce((s, { a, flow, hist, start }) => {
-    if (m === now) return s + worth(a, sum(flow));
+    if (m === now) return s + worth(a, moved(flow));
     if (start > m) return s;
     const value = (hist.findLast(([k]) => k <= m) || hist[0] || [0, a.value])[1];
-    return s + worth({ ...a, value }, sum(flow.filter(e => e.date.slice(0, 7) <= m)));
+    return s + worth({ ...a, value }, moved(flow.filter(e => e.date.slice(0, 7) <= m)));
   }, 0) });
   return out;
 }
@@ -163,12 +167,13 @@ const shared = (list, kind, skip) => only(list, kind).reduce((s, e) => {
   return s + e.items.reduce((n, i) => n + (skip.includes(i.cat) || (gift.includes(i.cat) && (e.side || sideOf(i.cat)) !== '공동') ? 0 : i.amount), 0);
 }, 0);
 // 예산에서 쓴 돈(봇 main.py budget_spent와 같다). skip은 예산에 안 넣는 분류
-export const budgetSpent = (list, skip) => shared(list, 'out', skip);
+export const budgetSpent = (list, skip) => shared(list.filter(e => !isTaken(e)), 'out', skip);
 // 수입 합계. 공동이 아닌 경조사로 받은 돈은 기록용이라 뺀다(경조사 화면의 받은 돈에는 나온다)
 export const earned = list => shared(list, 'in', []);
-// 저축한 금액과 저축에서 꺼낸 돈(양수). 꺼내도 저축한 금액은 줄지 않는다
+// 저축한 금액. 저축에서 꺼내도 줄지 않는다
 export const saved = list => sum(only(list, 'save').filter(e => e.total > 0));
-export const taken = list => saved(list) - sum(only(list, 'save'));
+// 저축에서 꺼내 쓴 지출의 합계. 쓴 돈에는 들어가지만 예산과 남은 돈에서는 빼지 않는다
+export const taken = list => sum(list.filter(isTaken));
 
 // 분류별 합계, 큰 순서
 export function byCat(list) {

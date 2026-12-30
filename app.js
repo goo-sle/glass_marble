@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=60';
+import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=61';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -511,7 +511,7 @@ const money = (n, cat) => el('span', { className: `won ${kindOf(cat)}`, textCont
 function entry(e) {
   const cats = byCat([e]), more = cats.length - 1;
   const b = pickable(e, icon(cats[0][0]),
-    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, ...giftNote(e), e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, ...giftNote(e), isTaken(e) && '저축에서 꺼냄', e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
   if (e.id === fresh?.id) { b.classList.add('fresh'); b.style.setProperty('--t', ago(fresh.at ||= performance.now())); }
   return b;
 }
@@ -752,8 +752,8 @@ function draw(failed) {
   // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
   if (enter('home', 'list', 'mix')) ['flow', 'mixBox', 'leftRow', 'soonBox'].forEach((id, n) => $(id).animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 550, delay: n * 80, easing: EASE, fill: 'backwards' }));
   const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = earned(expenses), put = saved(expenses), took = taken(expenses);
-  say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(put)); say('sumLeft', fmt(income + took - put - total));
-  $('leftHow').replaceChildren(...whole(took ? `수입에 저축에서 꺼낸 ${fmt(took)}을 더하고 저축과 지출을 빼면` : '수입에서 저축과 지출을 빼고'));
+  say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(put)); say('sumLeft', fmt(income - put - total + took));
+  $('leftNote').replaceChildren(...whole(took ? `저축에서 꺼내 쓴 ${fmt(took)}은 빼지 않았어요` : ''));
   const when = now ? '이번 달' : `${+m}월`;
   say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); roll('sumMain', budget ? Math.abs(left) : total);
   $('flow').hidden = !budget && !income && !put; $('sumIn').parentElement.hidden = $('leftRow').hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
@@ -898,11 +898,11 @@ function drawSearch() {
   const items = e => e.items.filter(i => has(i.name) || has(labelOf(i.cat))), hit = e => has(e.store) || has(e.memo);
   const list = recent(all.filter(e => hit(e) || items(e).length));
   // 상품으로 찾으면 그 상품만 한 줄씩, 상호·메모로 찾으면 지출 전체를 보여 주고 더한다
-  const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), put = only(list, 'save'), sums = [['지출', only(list, 'out')], ['수입', only(list, 'in')], ['저축', put.filter(e => e.total > 0)], ['꺼낸 돈', put.filter(e => e.total < 0)]].filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0) * (name === '꺼낸 돈' ? -1 : 1))}`);
+  const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k).filter(e => k !== 'save' || e.total > 0)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
   // 여러 상품 중 하나만 보이는 줄은 고를 수 없다(고르면 안 보이는 상품의 분류까지 바뀐다)
   const line = e => i => (e.items.length > 1 ? (...kids) => el('button', { className: 'entry', onclick: () => { if (picks) toast('상품이 여러 개인 내역은 눌러서 열고 바꿔 주세요.'); else openEntry(e); } }, ...kids) : (...kids) => pickable(e, ...kids))(icon(i.cat),
     el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [giver(e) || e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
-  $('found').replaceChildren(...whole(list.length ? `${list.length}건 · ${sums.join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.'));
+  $('found').replaceChildren(...whole(list.length ? `${[`${list.length}건`, ...sums].join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.'));
   $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (hit(e) ? [entry(e)] : items(e).map(line(e))), part));
 }
 // PC는 검색창이 늘 보이므로 적기 시작하면 결과 화면을 연다
@@ -934,9 +934,12 @@ options($('side'), [['', '선택'], ...SIDES.map(s => [s, s === '없음' ? '해�
 function drawGiftRows() { const on = giftOn(); $('eventRow').hidden = $('sideRow').hidden = !on; say('storeName', on ? '이름' : '제목'); }
 function setKind(k, cat) {
   kind = k; setRadio('kind', k); setCat(cat ?? catsOf(k)[0]);
-  $('itemBox').hidden = k !== 'out'; $('takeRow').hidden = $('assetRow').hidden = k !== 'save';
-  if (k !== 'save') { $('take').checked = false; $('asset').value = ''; }
+  $('itemBox').hidden = k !== 'out'; if (k === 'in') { $('take').checked = false; $('asset').value = ''; }
+  drawTake();
 }
+// 지출은 저축에서 꺼낸 돈일 때만 계좌를 고른다. 저축의 체크 칸은 금액이 음수로 저장된 기록을 고칠 때만 보인다
+function drawTake() { $('takeRow').hidden = kind === 'in' || (kind === 'save' && !$('take').checked); $('assetRow').hidden = kind === 'in' || (kind === 'out' && !$('take').checked); }
+$('take').onchange = drawTake;
 $('kind').onchange = () => setKind(chosen('kind'));
 
 function addRow(x) {
@@ -1044,7 +1047,7 @@ function openForm(e, title) {
   // 자산 목록을 못 불러왔거나 지운 계좌여도 연결이 사라지지 않게 한다
   options($('asset'), [['', '선택 안 함'], ...(e.asset && !assets.some(a => a.id === e.asset) ? [[e.asset, '연결된 계좌']] : []), ...assets.filter(a => ASSET[a.type][1]).map(a => [a.id, a.name])]);
   $('asset').value = e.asset || '';
-  setKind(k, e.items.length ? common(e.items) : first); $('take').checked = minus;
+  setKind(k, e.items.length ? common(e.items) : first); $('take').checked = minus || isTaken({ ...e, items: [{ cat: first }] }); drawTake();
   $('shopBox').hidden = true; $('remove').hidden = !!editing.isNew; saving(false);
   refreshCommon(); check();
   const guess = e.side || sideOf(first), who = giftOn() ? person(e.store, e.event) : { name: e.store, event: '' };
@@ -1141,12 +1144,14 @@ const saving = on => { $('save').disabled = $('remove').disabled = on; say('save
 
 $('save').onclick = async () => {
   const date = $('date').value, event = $('event').value.trim(), store = [$('store').value.trim(), event].filter(Boolean).join(' '), gift = giftOn(), memo = $('memo').value.trim(), e = editing;
-  const items = formItems().filter(i => i.name || i.amount), parts = items.reduce((s, i) => s + i.amount, 0), total = $('take').checked ? -Math.abs(won($('total').value)) : won($('total').value) || parts;
+  const items = formItems().filter(i => i.name || i.amount), parts = items.reduce((s, i) => s + i.amount, 0), total = kind === 'save' && $('take').checked ? -Math.abs(won($('total').value)) : won($('total').value) || parts;
   if (!/^20\d\d-\d\d-\d\d$/.test(date)) return say('formError', '날짜를 정해 주세요.');
   if (!total) return say('formError', '금액을 적어 주세요.');
   if (items.length ? items.some(i => !i.cat) : !catNow()) return say('formError', '분류를 골라 주세요.');
   // 품목 합계와 결제금액이 늘 같아야 분류별·사람별 합계가 맞는다
   if (total !== parts) items.push({ name: items.length ? (total > parts ? '기타' : '할인') : '', amount: total - parts, cat: catNow() || items[0].cat, who: 'both', qty: 1, code: '' });
+  let asset = kind === 'save' || $('take').checked ? $('asset').value : '';
+  if (kind === 'out' && $('take').checked && !asset) return say('formError', '어느 계좌에서 꺼냈는지 골라 주세요.');
   if (gift && !$('side').value) return say('formError', '누구 쪽인지 골라 주세요.');
   if (store.length > 100) return say('formError', '이름이 너무 길어요.');
   if (items.length > 200) return say('formError', '품목이 너무 많아요.');
@@ -1157,12 +1162,12 @@ $('save').onclick = async () => {
       const swap = same && Scan.active && kindOfEntry(same) === 'out';   // 먼저 적어 둔 지출의 영수증을 찍은 경우
       const what = !same || await ask('같은 내역이 이미 있어요', `${dayName(date)} ${nameOf(same)} ${fmt(total)}. ${swap ? '이 내역을 영수증으로 바꾸거나, 따로 하나 더 저장할 수 있어요.' : '그래도 저장할까요?'}`, swap ? '따로 저장' : '저장', false, swap && '영수증으로 바꾸기');
       if (!what) return saving(false);
-      if (what === 'alt') { e.id = same.id; e.cancel = same.cancel; e.paidBy = same.paidBy; e.memo = same.memo; }
+      if (what === 'alt') { e.id = same.id; e.cancel = same.cancel; e.paidBy = same.paidBy; e.memo = same.memo; asset ||= same.asset; }
     }
     e.sent = true;
     await limit(() => {
       const batch = writeBatch(db);
-      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...($('asset').value && { asset: $('asset').value }), ...(e.cancel && { cancel: true }), ...(gift && { side: $('side').value, event }) });
+      stage(batch, e.id, { date, store, memo: memo || (e.isNew && e.memo) || '', paidBy: e.paidBy || ME, total, items, ...(asset && { asset }), ...(e.cancel && { cancel: true }), ...(gift && { side: $('side').value, event }) });
       return commit(batch);
     });
     for (const i of items) if (learn(i)) known[i.code] = { name: i.name, cat: i.cat };
@@ -1198,14 +1203,16 @@ $('cancel').onclick = () => go(cur === 'search' ? 'home' : SIDE[cur] ? back : fr
 // ---------- 자산 ----------
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
 const ASSET = { 예금: [[BANK, '#0b78a0'], '예적금'], 적금: [[PIG, '#6a4be0'], '예적금'], 현금: [[SWAP, '#0b7d52'], '현금이체'], 청약: [[KEY, '#a86000'], '청약'], 연금: [[SPROUT, '#3f6f3a'], '연금저축'], 주식: [[CHART, '#d03f1b'], '주식코인'], 코인: [[COIN, '#8a5a00'], '주식코인'], 부동산: [[HOUSE, '#2146e0'], ''] };
+// 자산 화면의 묶음(이 순서로 한 줄씩)
+const HOLD = { 적금: ['적금', '청약'], 예금: ['예금', '현금'], 투자: ['주식', '코인', '연금', '부동산'] };
 const assetLook = a => { const [d, c] = ASSET[a.type][0]; return [GLYPH[a.icon] || d, a.color || c]; };
-$('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a) setCat(ASSET[a.type][1]); };
+$('asset').onchange = () => { const a = assets.find(x => x.id === $('asset').value); if (a && kind === 'save') setCat(ASSET[a.type][1]); };
 async function loadAssets() {
   drawAssets();
   try {
     const [list] = await limit(() => Promise.all([getDocs(query(col('expenses'), where('asset', '>', ''))).then(read), loadShared()]));
     if (!auth.currentUser) return;
-    flows = list; linked = {}; for (const e of list) linked[e.asset] = (linked[e.asset] || 0) + e.total;
+    flows = list; linked = {}; for (const e of list) linked[e.asset] = (linked[e.asset] || 0) + moved([e]);
     say('assetError', ''); drawAssets();
   } catch (err) { say('assetError', `자산을 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`); }
 }
@@ -1218,15 +1225,24 @@ function drawAssets() {
   if (!linked) { hold('assetSum'); return $('assetList').replaceChildren(...skeleton(2)); }
   const now = a => worth(a, linked[a.id]), add = l => l.reduce((s, a) => s + now(a), 0), all = add(assets);
   roll('assetSum', all); say('assetNote', assets.length ? '' : '통장, 적금, 집처럼 가진 것을 추가해 보세요.');
-  const groups = Object.keys(ASSET).map(t => [t, assets.filter(a => a.type === t)]).filter(([, l]) => l.length).sort((x, y) => add(y[1]) - add(x[1]));
-  $('assetList').replaceChildren(...groups.map(([t, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: t }), el('span', { className: 'won', textContent: fmt(add(l)) })),
+  const groups = Object.entries(HOLD).map(([name, types]) => [name, assets.filter(a => types.includes(a.type))]).filter(([, l]) => l.length);
+  $('assetList').replaceChildren(...groups.map(([name, l]) => el('section', { className: 'card days' }, el('h3', {}, el('span', { textContent: name }), el('span', { className: 'won', textContent: fmt(add(l)) })),
     ...l.sort((x, y) => now(y) - now(x) || x.name.localeCompare(y.name)).map(a => {
-      const paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy, term = TERM.includes(t), end = t === '적금' && a.end, get = end && payout(a);
-      return el('button', { className: 'entry wrap', onclick: () => openAsset(a) }, bead(assetLook(a)),
-        el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', {}, ...whole([a.place, paid && gain && `산 값보다 ${gain > 0 ? '+' : '-'}${big(Math.abs(gain))} (${Math.round(gain / a.buy * 100)}%)`, !term && a.date && `${dot(a.date)}부터`, a.note].filter(Boolean).join(' · '))),
+      const t = a.type, paid = VALUED.includes(t) && a.buy, gain = now(a) - a.buy, term = TERM.includes(t), end = t === '적금' && a.end, get = end && payout(a);
+      return el('button', { className: 'entry wrap', onclick: () => openFlows(a) }, bead(assetLook(a)),
+        el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', {}, ...whole([t !== name && t, a.place, paid && gain && `산 값보다 ${gain > 0 ? '+' : '-'}${big(Math.abs(gain))} (${Math.round(gain / a.buy * 100)}%)`, !term && a.date && `${dot(a.date)}부터`, a.note].filter(Boolean).join(' · '))),
           ...(term ? [a.date && `시작일 ${dot(a.date)}`, end && `만기일 ${dot(end)}`, a.rate && `연 ${a.rate}%`, get && `만기 예상 수령액 ${fmt(get)}`].filter(Boolean).map(s => el('small', {}, ...whole(s))) : [])),
         el('span', { className: 'won', textContent: fmt(now(a)) }));
     }))));
+}
+// 자산을 누르면 연결된 저축과 꺼내 쓴 지출을 띄운다. 자산 고치기는 이 창에서
+function openFlows(a) {
+  const list = recent(flows.filter(e => e.asset === a.id));
+  say('flowTitle', a.name); say('flowNow', fmt(worth(a, linked[a.id])));
+  $('flowList').replaceChildren(...(list.length ? list.map(e => el('button', { className: 'entry', onclick: () => { $('flowSheet').close(); openEntry(e); } }, icon(e.items[0].cat),
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [dayName(e.date, true), e.store && e.memo].filter(Boolean).join(' · ') })), el('span', { className: 'won', textContent: fmt(moved([e])) }))) : [el('p', { className: 'note', textContent: '이 자산에 연결한 내역이 없습니다. 저축을 적을 때 계좌를 고르면 여기에 모입니다.' })]));
+  $('flowEdit').onclick = () => { $('flowSheet').close(); openAsset(a); };
+  sheet('flowSheet');
 }
 // 자산 변화 그래프
 let points = [];
@@ -1376,7 +1392,7 @@ function drawReport(s, failed) {
   if (r.total > 0) {
     if (size > 1 && r.months.length > 1) cards.push(card('달별 지출', `한 달 평균 ${fmt(Math.round(r.total / r.months.length))} 썼습니다.`, bars(r.months.map(([m, n]) => [`${+m.slice(5)}월`, n]))));
     cards.push(card('많이 쓴 분류', `${labelOf(first.cat)}에 가장 많이 썼습니다. 전체의 ${pct(first.n, r.total)}%예요.`, ...r.cats.filter(c => c.n > 0).slice(0, 5).map(c => line(icon(c.cat), labelOf(c.cat), !r.hasPrev ? `${pct(c.n, r.total)}%` : c.diff ? `${than}보다 ${short(Math.abs(c.diff))}${Math.abs(c.diff) < 1e4 ? '원' : ' 원'} ${c.diff > 0 ? '늘었어요' : '줄었어요'}` : '그대로예요', c.n))));
-    if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.`, tiles([['수입', r.income], ['저축', r.saved], ...(r.taken ? [['꺼낸 돈', r.taken]] : []), ['남은 돈', r.income + r.taken - r.saved - r.total]])));
+    if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.${r.taken ? ` 저축에서 꺼내 쓴 ${fmt(r.taken)}은 남은 돈에서 빼지 않았어요.` : ''}`, tiles([['수입', r.income], ['저축', r.saved], ['남은 돈', r.income - r.saved - r.total + r.taken]])));
     if (r.steady > 0) cards.push(card('매달 나가는 돈', `월세·공과금처럼 매달 나가는 돈이 전체의 ${pct(r.steady, r.total)}%입니다.`, tiles([['매달 나가는 돈', r.steady], ['생활에 쓴 돈', r.total - r.steady]])));
     if (r.week[best] > 0) cards.push(card('요일별 하루 평균', `${DAYS[best]}요일에 가장 많이 썼습니다. 매달 나가는 돈은 뺀 금액이에요.`, bars(r.week.map((n, i) => [DAYS[i], n]))));
     cards.push(card('가장 많이 쓴 날', `${dayName(r.top[0])}에 ${fmt(r.top[1])} 썼습니다.`));
