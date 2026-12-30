@@ -166,6 +166,9 @@ const shared = (list, kind, skip) => only(list, kind).reduce((s, e) => {
 export const budgetSpent = (list, skip) => shared(list, 'out', skip);
 // 수입 합계. 공동이 아닌 경조사로 받은 돈은 기록용이라 뺀다(경조사 화면의 받은 돈에는 나온다)
 export const earned = list => shared(list, 'in', []);
+// 저축한 금액과 저축에서 꺼낸 돈(양수). 꺼내도 저축한 금액은 줄지 않는다
+export const saved = list => sum(only(list, 'save').filter(e => e.total > 0));
+export const taken = list => saved(list) - sum(only(list, 'save'));
 
 // 분류별 합계, 큰 순서
 export function byCat(list) {
@@ -272,6 +275,6 @@ export function report(list, s, fixed) {
   const shops = l => { const m = {}; for (const e of l) if (e.store && e.total > 0) (m[e.store] ||= []).push(e.total); return m; }, mean = a => Math.round(a.reduce((x, y) => x + y, 0) / a.length), was = shops(prev);
   const shop = Object.entries(shops(out)).filter(([k, a]) => a.length > 1 && was[k]?.length > 1).map(([name, a]) => ({ name, now: mean(a), before: mean(was[name]) })).sort((a, b) => Math.abs(b.now - b.before) - Math.abs(a.now - a.before))[0];
   const few = out.filter(e => e.total > 0 && e.total < 10000);
-  return { total, before: sum(prev), hasPrev: prev.length > 0, income: earned(now), saved: sum(only(now, 'save')), steady, cats: byCat(out).map(([cat, n]) => ({ cat, n, diff: n - (old[cat] || 0) })),
+  return { total, before: sum(prev), hasPrev: prev.length > 0, income: earned(now), saved: saved(now), taken: taken(now), steady, cats: byCat(out).map(([cat, n]) => ({ cat, n, diff: n - (old[cat] || 0) })),
     top: Object.entries(day).sort((a, b) => b[1] - a[1])[0], week: week.map((n, i) => (count[i] ? Math.round(n / count[i]) : 0)), few: { n: few.length, sum: sum(few) }, months: Object.entries(months).sort(), shop: shop && shop.now !== shop.before ? shop : null };
 }

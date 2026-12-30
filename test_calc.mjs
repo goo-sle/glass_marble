@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { yy, isGift, sideOf, addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar, worth } from './calc.js';
+import { yy, isGift, sideOf, addMonth, daysIn, dueDate, byCat, csv, sum, only, kindOf, nextDay, toLunar, toSolar, worth, saved, taken } from './calc.js';
 
 assert.equal(addMonth('2026-01', -1), '2025-12');
 assert.equal(addMonth('2026-12', 1), '2027-01');
@@ -16,6 +16,9 @@ const out = { date: '2026-01-26', store: '적금 해지', memo: '', total: -700,
 assert.equal(sum(only([...list, pay, out], 'out')), 1301);
 assert.equal(sum(only([...list, pay, out], 'in')), 5000);
 assert.equal(sum(only([...list, pay, out], 'save')), -700);
+// 저축에서 꺼내도 저축한 금액은 줄지 않는다
+const put = { ...out, total: 1000, items: [{ name: '', cat: '예적금', amount: 1000 }] };
+assert.deepEqual([saved([put, out, pay]), taken([put, out, pay]), saved([out]), taken([put])], [1000, 700, 0, 0]);
 assert.equal(kindOf('월세'), 'out');
 const lines = csv(list).split('\r\n');
 assert.equal(lines.length, 4);

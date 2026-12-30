@@ -1,7 +1,7 @@
 import { initializeApp } from './lib/firebase-app.js';
 import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
-import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=59';
+import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=60';
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -751,12 +751,13 @@ function draw(failed) {
   if (!expenses) { say('sumLabel', ''); hold('sumMain'); $('mixBox').hidden = $('leftRow').hidden = $('flow').hidden = $('soonBox').hidden = true; return $('list').replaceChildren(...skeleton(3)); }
   // 휴대폰 첫 화면에는 내역이 두어 줄뿐이라 그 위의 칸부터 차례로 떠오르고 내역이 뒤를 잇는다
   if (enter('home', 'list', 'mix')) ['flow', 'mixBox', 'leftRow', 'soonBox'].forEach((id, n) => $(id).animate([{ opacity: 0, transform: 'translateY(24px)' }, {}], { duration: 550, delay: n * 80, easing: EASE, fill: 'backwards' }));
-  const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = earned(expenses), saved = sum(only(expenses, 'save'));
-  say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(saved)); say('sumLeft', fmt(income - saved - total));
+  const total = sum(only(expenses, 'out')), used = budgetSpent(expenses, skip), left = budget - used, income = earned(expenses), put = saved(expenses), took = taken(expenses);
+  say('sumAll', fmt(total)); say('sumIn', fmt(income)); say('sumSave', fmt(put)); say('sumLeft', fmt(income + took - put - total));
+  $('leftHow').replaceChildren(...whole(took ? `수입에 저축에서 꺼낸 ${fmt(took)}을 더하고 저축과 지출을 빼면` : '수입에서 저축과 지출을 빼고'));
   const when = now ? '이번 달' : `${+m}월`;
   say('sumLabel', !budget ? `${when} 쓴 돈` : left < 0 ? `${when} 예산을 넘은 돈` : `${when} 남은 예산`); roll('sumMain', budget ? Math.abs(left) : total);
-  $('flow').hidden = !budget && !income && !saved; $('sumIn').parentElement.hidden = $('leftRow').hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
-  $('sumSave').parentElement.hidden = !saved;
+  $('flow').hidden = !budget && !income && !put; $('sumIn').parentElement.hidden = $('leftRow').hidden = !income;   // 수입을 안 적은 달은 남은 돈을 알 수 없다
+  $('sumSave').parentElement.hidden = !put;
   const mix = byCat(only(expenses, 'out')).filter(([, n]) => n > 0);
   $('mixBox').hidden = !mix.length;
   $('mix').replaceChildren(...mix.map(([c, n]) => { const i = tint(el('i'), colorOf(c)); i.style.flexGrow = n; return i; }));
@@ -785,7 +786,7 @@ function drawCalendar(failed) {
   enter('calendar');
   if (!picked.startsWith(month)) picked = month === today().slice(0, 7) ? today() : '';
   drawNow();
-  const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, k === 'in' ? earned(expenses) : sum(only(expenses, k))]);
+  const first = new Date(month + '-01T00:00').getDay(), sums = Object.keys(KINDS).map(k => [k, k === 'in' ? earned(expenses) : k === 'save' ? saved(expenses) : sum(only(expenses, k))]);
   $('calSum').replaceChildren(...whole(sums.filter(([k, n]) => n || k === 'out').map(([k, n]) => `${KINDS[k]} ${fmt(n)}`).join(' · ')));
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
@@ -897,7 +898,7 @@ function drawSearch() {
   const items = e => e.items.filter(i => has(i.name) || has(labelOf(i.cat))), hit = e => has(e.store) || has(e.memo);
   const list = recent(all.filter(e => hit(e) || items(e).length));
   // 상품으로 찾으면 그 상품만 한 줄씩, 상호·메모로 찾으면 지출 전체를 보여 주고 더한다
-  const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
+  const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), put = only(list, 'save'), sums = [['지출', only(list, 'out')], ['수입', only(list, 'in')], ['저축', put.filter(e => e.total > 0)], ['꺼낸 돈', put.filter(e => e.total < 0)]].filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0) * (name === '꺼낸 돈' ? -1 : 1))}`);
   // 여러 상품 중 하나만 보이는 줄은 고를 수 없다(고르면 안 보이는 상품의 분류까지 바뀐다)
   const line = e => i => (e.items.length > 1 ? (...kids) => el('button', { className: 'entry', onclick: () => { if (picks) toast('상품이 여러 개인 내역은 눌러서 열고 바꿔 주세요.'); else openEntry(e); } }, ...kids) : (...kids) => pickable(e, ...kids))(icon(i.cat),
     el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [giver(e) || e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
@@ -1375,7 +1376,7 @@ function drawReport(s, failed) {
   if (r.total > 0) {
     if (size > 1 && r.months.length > 1) cards.push(card('달별 지출', `한 달 평균 ${fmt(Math.round(r.total / r.months.length))} 썼습니다.`, bars(r.months.map(([m, n]) => [`${+m.slice(5)}월`, n]))));
     cards.push(card('많이 쓴 분류', `${labelOf(first.cat)}에 가장 많이 썼습니다. 전체의 ${pct(first.n, r.total)}%예요.`, ...r.cats.filter(c => c.n > 0).slice(0, 5).map(c => line(icon(c.cat), labelOf(c.cat), !r.hasPrev ? `${pct(c.n, r.total)}%` : c.diff ? `${than}보다 ${short(Math.abs(c.diff))}${Math.abs(c.diff) < 1e4 ? '원' : ' 원'} ${c.diff > 0 ? '늘었어요' : '줄었어요'}` : '그대로예요', c.n))));
-    if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.`, tiles([['수입', r.income], ['저축', r.saved], ['남은 돈', r.income - r.saved - r.total]])));
+    if (r.income) cards.push(card('수입과 지출', `지출은 수입의 ${pct(r.total, r.income)}%입니다.`, tiles([['수입', r.income], ['저축', r.saved], ...(r.taken ? [['꺼낸 돈', r.taken]] : []), ['남은 돈', r.income + r.taken - r.saved - r.total]])));
     if (r.steady > 0) cards.push(card('매달 나가는 돈', `월세·공과금처럼 매달 나가는 돈이 전체의 ${pct(r.steady, r.total)}%입니다.`, tiles([['매달 나가는 돈', r.steady], ['생활에 쓴 돈', r.total - r.steady]])));
     if (r.week[best] > 0) cards.push(card('요일별 하루 평균', `${DAYS[best]}요일에 가장 많이 썼습니다. 매달 나가는 돈은 뺀 금액이에요.`, bars(r.week.map((n, i) => [DAYS[i], n]))));
     cards.push(card('가장 많이 쓴 날', `${dayName(r.top[0])}에 ${fmt(r.top[1])} 썼습니다.`));
