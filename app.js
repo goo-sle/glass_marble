@@ -937,10 +937,14 @@ function setKind(k, cat) {
   $('itemBox').hidden = k !== 'out'; if (k === 'in') { $('take').checked = false; $('asset').value = ''; }
   drawTake();
 }
-// 지출은 저축에서 꺼낸 돈일 때만 계좌를 고른다. 저축의 체크 칸은 금액이 음수로 저장된 기록을 고칠 때만 보인다
-function drawTake() { $('takeRow').hidden = kind === 'in' || (kind === 'save' && !$('take').checked); $('assetRow').hidden = kind === 'in' || (kind === 'out' && !$('take').checked); }
+// 지출은 저축에서 꺼낸 돈일 때만 계좌를 고른다. 저축에서 체크하면 음수로 저장된다(만기·해지로 뽑거나 다른 계좌로 옮길 때)
+function drawTake() { $('takeRow').hidden = kind === 'in'; $('assetRow').hidden = kind === 'in' || (kind === 'out' && !$('take').checked); }
 $('take').onchange = drawTake;
-$('kind').onchange = () => setKind(chosen('kind'));
+$('kind').onchange = () => {
+  const k = chosen('kind');
+  if (k === 'save' && !(editing.total < 0)) $('take').checked = false;   // 지출에서 체크한 것이 저축으로 따라가 음수로 저장되지 않게
+  setKind(k);
+};
 
 function addRow(x) {
   const v = splitVol(x.name, x.qty || 1);
