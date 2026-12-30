@@ -88,8 +88,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 .iconbtn { display: grid; place-items: center; width: 44px; min-height: 44px; padding: 0; background: none; color: inherit; }
 #nav { position: fixed; z-index: 3; }
 #nav button { color: var(--sub); font-weight: 600; }
-#nav [aria-current] { color: var(--ink); font-weight: 800; }
-#nav [aria-current] .ico { color: var(--hi); }
+#nav [aria-current] { color: var(--hi); font-weight: 800; }
 /* 휴대폰 하단 메뉴: 유리 알약 + 따로 뜬 +. --h·--gap과 폭만 바꾸면 안의 것이 함께 줄어든다.
    바탕은 흐림 효과가 안 되는 기기에서도 메뉴 이름이 읽힐 만큼 진하게 둘 것 */
 @media (max-width: 999.98px) {
@@ -103,6 +102,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
   .mini #navTabs button span { max-height: 0; opacity: 0; }
   #nav .ico { transition: transform .35s var(--spring); }
   #nav button:active .ico { transform: scale(.8); }
+  #navTabs [aria-current] { color: var(--hi); }
   #lens { position: absolute; inset: 6px auto 6px calc(7px + (100% - 14px) * var(--i) / 4); width: calc((100% - 14px) / 4); border-radius: 27px; background: #fff; box-shadow: 0 1px 3px rgb(20 30 80 / .16), 0 4px 14px rgb(20 30 80 / .16); pointer-events: none; }
   :root[data-theme=dark] #lens { background: #4a5473; box-shadow: 0 4px 14px rgb(0 0 0 / .4); }
   #nav #plus { position: absolute; right: 0; top: 0; display: grid; place-items: center; width: var(--h); height: var(--h); min-height: 0; padding: 0; border-radius: 50%; background: var(--main); color: #fff; box-shadow: var(--drop); transition: width .45s var(--spring), height .45s var(--spring), scale .4s var(--spring); }
@@ -559,7 +559,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   #nav #start, #goGift, .tabs, body[data-page=form] #nav #plus { display: none !important; }
   #openSettings { order: 1; }
   #lens, #trail { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; pointer-events: none; }
-  #lens { background: #fff; box-shadow: 0 1px 2px rgb(20 30 80 / .1), 0 4px 14px rgb(20 30 80 / .12); }   /* 고른 메뉴는 떠 있는 흰 판, 파랑은 아이콘에만 */
+  #lens { background: #fff; box-shadow: 0 1px 2px rgb(20 30 80 / .1), 0 4px 14px rgb(20 30 80 / .12); }   /* 고른 메뉴는 떠 있는 흰 판, 파랑은 아이콘과 글자에만 */
   :root[data-theme=dark] #lens { background: #333c52; box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
   /* 마우스를 올린 메뉴를 따라다니는 옅은 알약 */
   #trail { display: block; top: 0; background: var(--pill); translate: 0 var(--ty, 0); opacity: 0; transition: translate .28s cubic-bezier(.3, 1.3, .5, 1), opacity .18s; }
@@ -577,7 +577,6 @@ summary .toggle { margin: 0 14px 0 auto; }
   :is(#navTabs button, .side):hover .ico:not(.chev) { transform: scale(1.14); }
   :is(#navTabs button, .side):active .ico:not(.chev) { transform: scale(.85); }
   #nav:has(.side[aria-current]) #navTabs [aria-current] { color: var(--sub); }
-  #nav:has(.side[aria-current]) #navTabs [aria-current] .ico { color: inherit; }
   /* 오른쪽 아래에 뜬 +. 입력 화면에서는 저장 버튼을 가리므로 숨긴다 */
   #nav #plus { position: fixed; right: 32px; bottom: 28px; justify-content: center; width: 60px; height: 60px; padding: 0; border-radius: 50%; background: var(--main); color: #fff; box-shadow: var(--drop); transition: scale .35s cubic-bezier(.34, 1.4, .5, 1); }
   #nav #plus:hover { scale: 1.06; }
