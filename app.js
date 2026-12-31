@@ -1,6 +1,6 @@
 import { indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';
-import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, forget } from './base.js?v=1';
+import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, forget } from './base.js?v=2';
 import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report, isBirth, feastColor } from './calc.js?v=62';
 
 // 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.

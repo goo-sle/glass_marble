@@ -1,7 +1,7 @@
 // 부부 다이어리: 내 다이어리(나만 봄)와 공용 다이어리(두 사람). 로그인은 가계부와 함께 쓴다
 import { onAuthStateChanged } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from './lib/firebase-firestore-lite.js';
-import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace } from './base.js?v=1';
+import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace } from './base.js?v=2';
 import { holidays, nextDay, only, setCats, feastColor } from './calc.js?v=62';
 import makeIsle from './isle.js?v=1';
 import wedArt from './wed.js?v=1';
@@ -28,9 +28,9 @@ const day = n => new Date(n * 864e5).toISOString().slice(0, 10), move = (d, n) =
 const local = t => `${t.getFullYear()}-${pad(t.getMonth() + 1)}-${pad(t.getDate())}`, today = () => local(new Date());
 
 /* 저장: 한 달이 문서 하나(diary/<YYYY-MM>), 나머지 설정이 문서 하나(diary/set), 사진은 한 장씩(diaryPhotos). 공용은 맨 위, 내 것은 personal/<uid> 아래라 firestore.rules가 본인만 허용한다 */
-const fresh = () => ({ days: {}, pics: {}, weather: {}, hours: [], pens: ['집중 업무', '미팅', '소통·메일', '기획', '학습', '개인', '휴식'], habits: US ? [] : ['물 2L', '러닝', '책 읽기'], ddays: [], repeats: [], place: '서울' });
+const fresh = () => ({ days: {}, pics: {}, weather: {}, hours: [], pens: ['집중 업무', '미팅', '소통·메일', '기획', '학습', '개인', '휴식'], habits: US ? [] : ['물 2L', '러닝', '책 읽기'], ddays: [], place: '서울' });
 const blank = () => ({ off: false, comment: '', tasks: [], time: {}, notes: {}, memo: ['', '', ''], habit: [] });
-const SET = ['pens', 'habits', 'ddays', 'repeats', 'place', 'isle', 'skip', 'wed', 'met'];
+const SET = ['pens', 'habits', 'ddays', 'place', 'isle', 'skip', 'wed', 'met'];
 const root = US ? [] : ['personal', ME], ref = (...p) => doc(db, ...root, ...p);
 let S = fresh(), last;
 const past = [], future = [];
@@ -114,7 +114,10 @@ async function pull(left = []) {
 }
 // 적는 중·창이 열림·누르는 중에는 화면을 건드리지 않고, 끝난 뒤에 따라잡는다
 let stale = false;
-const busy = () => held || document.hidden || document.activeElement?.matches('input, textarea, select') || document.querySelector('dialog[open], [popover]:popover-open, .turn');
+// 커서만 두고 20초 넘게 쓰지 않으면 적는 중이 아니다(적는 대로 저장되는 칸만)
+let typed = 0; for (const e of ['focusin', 'input']) addEventListener(e, () => { typed = Date.now(); }, true);
+const typing = () => { const e = document.activeElement; return e?.matches('input, textarea, select') && (Date.now() - typed < 2e4 || !e.matches('.line, .comment input, .notes textarea, .task input')); };
+const busy = () => held || document.hidden || typing() || document.querySelector('dialog[open], [popover]:popover-open, .turn');
 let pulling = false;
 async function catchUp() {
   if (first || pulling || busy()) return;
@@ -124,13 +127,13 @@ async function catchUp() {
     try { await inTurn(() => pull()); if (now() !== was) { past.length = future.length = 0; stale = true; } if (unsaved().length) save(); } catch { news = true; }
     pulling = false; if (busy()) return;
   }
-  if (daysNew) { daysNew = false; try { await loadDays(); stale = true; } catch { daysNew = true; } if (busy()) return; }
+  if (daysNew) { daysNew = false; try { await loadDays(); if (US) { older = got; got = {}; stale = true; } } catch { daysNew = true; } if (busy()) return; }
   if (stale) { stale = false; if (view !== 'mem') draw(); }   // 추억은 여기서 바뀌지 않는다. 다시 그리면 찾던 글자가 사라진다
 }
 setInterval(catchUp, 1000);
 const live = signal(() => (US ? 'diary' : `me/${ME}`), fresh => { if (fresh) news = true; }, false);
-// 공용은 캐시북의 신호도 듣는다. 거기서 기념일을 고치면 바로 따라간다
-const ledger = signal(() => 'us', fresh => { if (fresh) daysNew = true; }, false);
+// 공용은 캐시북의 신호도 듣는다. 거기서 기념일·지출을 고치면 바로 따라간다. 내 다이어리는 공용의 신호로 유리 휴무를 따라간다
+const ledger = signal(() => (US ? 'us' : 'diary'), fresh => { if (fresh) daysNew = true; }, false);
 
 const tellAll = (msg, ms) => { const e = $('note'); e.textContent = msg; e.hidden = !msg; clearTimeout(tellAll.t); if (ms) tellAll.t = setTimeout(() => { e.hidden = true; }, ms); };
 // 되돌리기는 적은 내용만. 사진과 날씨는 뺀다
@@ -192,6 +195,13 @@ function carry(d, t, on) {
   else if (same >= 0) p.tasks[same] = { t: '', c: null, m: 0 };
 }
 
+// 할 일 지우기: 줄째 빼고, 적은 것이면 잠시 되돌릴 수 있게 한다
+function drop(d, i) {
+  const t = get(d).tasks[i]; edit(d).tasks.splice(i, 1); commit(); draw(); if (!t?.t) return;
+  tellAll(`'${t.t}' 지웠어요`, 6000);
+  $('note').append(h('button', { onclick: () => { tellAll(''); const l = edit(d).tasks; if (l.some(x => x?.t === t.t)) return; if (l.filter(x => x?.t).length >= ROWS) return tellAll(`하루에 ${ROWS}개까지 적을 수 있어요`, 2500); l.splice(i, 0, t); commit(); draw(); } }, '되돌리기'));
+}
+const dropKey = (d, i, name) => h('button', { className: 'drop', title: '지우기', 'aria-label': name + ' 지우기', onclick: () => drop(d, i) }, svg('<path d="M6 6l12 12M18 6L6 18"/>'));
 function taskRow(page, d, i, grow) {
     const t = get(d).tasks[i], mark = h('button', { className: 'mark' }), input = h('input', { value: t?.t || '', 'aria-label': `할 일 ${i + 1}`, maxLength: 60 });
     const cur = () => get(d).tasks[i]; let want = null;   // 글을 적기 전에 고른 분류
@@ -200,7 +210,7 @@ function taskRow(page, d, i, grow) {
     input.onchange = commit;
     input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { grow(i); page.querySelectorAll('.task input')[i + 1]?.focus(); } };
     mark.onclick = () => { const q = edit(d), x = q.tasks[i]; if (!x?.t) { input.focus(); return tellAll('할 일을 먼저 적어 주세요', 2500); } pickMark(mark, x.m || 0, m => { const y = edit(d).tasks[i], was = y.m; if (was === 3) carry(d, y, false); y.m = m; if (m === 3) carry(d, y, true); commit(); paint(); const next = book.querySelector(`[data-d="${move(d, 1)}"]`); if (next && (m === 3 || was === 3)) { next.replaceWith(planPage(move(d, 1))); paintAll(); } }); };
-    const line = h('div', { className: 'task' }, h('button', { className: 'cat', title: '분류 고르기', 'aria-haspopup': 'dialog', onclick: e => { const q = edit(d), b = e.currentTarget; if (!q.tasks[i]?.t) return pickCat(b, want ?? -1, c => { want = c; b.textContent = S.pens[c]; input.focus(); }); pickCat(b, q.tasks[i].c, c => { edit(d).tasks[i].c = c; commit(); paint(); paintCats(page, d); }); } }), input, mark);
+    const line = h('div', { className: 'task' }, h('button', { className: 'cat', title: '분류 고르기', 'aria-haspopup': 'dialog', onclick: e => { const q = edit(d), b = e.currentTarget; if (!q.tasks[i]?.t) return pickCat(b, want ?? -1, c => { want = c; b.textContent = S.pens[c]; input.focus(); }); pickCat(b, q.tasks[i].c, c => { edit(d).tasks[i].c = c; commit(); paint(); paintCats(page, d); }); } }), input, mark, dropKey(d, i, `할 일 ${i + 1}`));
     paint();
     return line;
 }
@@ -321,14 +331,6 @@ function moodRow(d) {
   const paint = () => box.replaceChildren(...MOODS.map((name, i) => h('button', { 'aria-pressed': get(d).mood === i + 1, 'aria-label': name, title: name, onclick: () => { const q = edit(d); q.mood = q.mood === i + 1 ? 0 : i + 1; commit(); paint(); } }, moodPic(i + 1))));
   paint(); return box;
 }
-// 되풀이하는 할 일(내 다이어리만)은 그날 쪽을 처음 펼칠 때 한 번만 적는다. 지운 것은 다시 나오지 않는다
-function repeat(d) {
-  if (US || d < today()) return;
-  const due = S.repeats.filter(r => (r.w === 'd' || +r.w === dow(d)) && !get(d).rep?.includes(r.w + r.t)); if (!due.length) return;
-  const q = edit(d); q.rep = [...(q.rep || []), ...due.map(r => r.w + r.t)];
-  for (const r of due) if (!q.tasks.some(t => t?.t === r.t)) push(q, r.t, 5);
-  last = shot(); save();
-}
 function push(q, t, c) { let i = 0; while (q.tasks[i]?.t) i++; if (i >= ROWS) return false; q.tasks[i] = { t, c, m: 0 }; return true; }
 // 지난 7일에 못 끝낸 일
 function leftover() {
@@ -369,7 +371,6 @@ function planTime(d) {
   return wrap;
 }
 function planPage(d) {
-  repeat(d);
   const p = get(d), page = h('article', { className: 'page plan', style: `--c: ${dayColor(d)}`, 'aria-label': `${d} 일간` }), m = minutes(p), near = ddays(d).slice(0, 3); page.dataset.d = d;
   const tasks = h('div', { className: 'tasks' }), more = plusKey(() => { const l = tasks.lastElementChild?.querySelector('input'); if (!l || l.value) line(); tasks.lastElementChild.querySelector('input').focus(); }), line = () => { const i = tasks.childElementCount; if (i < ROWS) tasks.append(taskRow(page, d, i, grow)); more.hidden = i >= ROWS - 1; fit(); }, grow = i => { if (i === tasks.childElementCount - 1 && get(d).tasks[i]?.t) line(); };
   const n = Math.min(ROWS, p.tasks.findLastIndex(t => t?.t) + 1); more.hidden = n >= ROWS; for (let i = 0; i < n; i++) tasks.append(taskRow(page, d, i, grow));
@@ -404,7 +405,7 @@ function wedding() {
 let SH; try { SH = JSON.parse(localStorage.shift); } catch { /* 처음 */ } if (!SH?.months) SH = { months: {}, yuri: null, see: null };
 const keepShift = () => { try { localStorage.shift = JSON.stringify(SH); } catch { /* 저장소에는 따로 저장한다 */ } };
 const shiftRef = doc(db, 'diary', 'shift');
-function takeShift(d) { for (const [M, cells] of Object.entries(d?.months || {})) { const p = SH.months[M]?.find(isYuri); if (p) p.cells = cells; else SH.months[M] = [{ img: null, look: null, cells }]; } }
+function takeShift(d) { for (const [M, cells] of Object.entries(d?.months || {})) { const p = SH.months[M]?.find(isYuri); if (!p || !same(p.cells, cells)) stale = true; if (p) p.cells = cells; else SH.months[M] = [{ img: null, look: null, cells }]; } }
 // 이름은 글자로 읽지 않고 이름 칸의 모양으로 같은 사람을 찾는다(달마다 줄 순서가 바뀌어도 이어진다)
 const samePerson = (people, look) => { if (!look) return -1; const far = people.map(p => p.look ? apart(look, p.look) : 99), best = Math.min(...far); return best < 18 && far.filter(x => x < best * 1.25 + 1).length === 1 ? far.indexOf(best) : -1; };
 function seen(M) { const P = SH.months[M]; if (!P || SH.see === 'none') return null; return P[SH.see ? samePerson(P, SH.see) : P.length === 1 ? 0 : samePerson(P, SH.yuri)] || null; }
@@ -413,9 +414,9 @@ const isYuri = p => !p.look || !!SH.yuri && samePerson([p], SH.yuri) === 0;
 const nameTag = p => h('span', { className: 'nameTag' }, p.img ? h('img', { src: p.img, alt: '' }) : null, isYuri(p) ? '유리' : null);
 // 캘린더 아래: 지금 누구의 휴무를 보는지. 누르면 다른 사람을 고른다
 function offKey(M) {
-  const P = SH.months[M], p = seen(M);
+  const P = SH.months[M], p = seen(M), mine = MYNAME === NICK.yuri; if (!P && !mine) return '';   // 일정표는 유리만 올린다
   return h('div', { className: 'offKey' }, P ? h('button', { 'aria-haspopup': 'dialog', 'aria-label': '휴무 볼 사람 고르기', onclick: e => openSee(e.currentTarget, M) }, p ? [nameTag(p), h('span', { className: 'offTag' }, `휴무 ${p.cells.filter(x => x === 1).length}일`)] : '휴무 볼 사람 고르기', svg('<path d="M6 9.500l6 6 6-6"/>')) : null,
-    h('button', { className: 'up', onclick: openOff }, P ? '일정표 다시 올리기' : `${+M.slice(5)}월 일정표 올리기`));
+    mine ? h('button', { className: 'up', onclick: openOff }, P ? '일정표 다시 올리기' : `${+M.slice(5)}월 일정표 올리기`) : null);
 }
 function openSee(b, M) {
   const P = SH.months[M], now = seen(M), set = v => () => { SH.see = v; keepShift(); $('when').hidePopover(); draw(); };
@@ -458,7 +459,7 @@ function openOff() {
   const say = h('p', { className: 'note', role: 'status' }), names = h('div', { className: 'pickName' }), box = h('div'), ok = h('button', { className: 'ok', onclick: async () => {
     const cells = Array.from({ length: lastDay(M + '-01') }, (_, i) => P[me].cells[i] || 0); ok.disabled = true;
     try { await limit(() => setDoc(shiftRef, { months: { [M]: cells } }, { merge: true })); } catch (err) { ok.disabled = false; say.textContent = `저장하지 못했어요. (${why(err)})`; return; }
-    if (US) live.ping(); SH.months[M] = P.map(p => ({ ...p, cells: Array.from({ length: lastDay(M + '-01') }, (_, i) => p.cells[i] || 0) })); if (P[me].look) SH.yuri = P[me].look; SH.see = null; keepShift();
+    (US ? live : ledger).ping(); SH.months[M] = P.map(p => ({ ...p, cells: Array.from({ length: lastDay(M + '-01') }, (_, i) => p.cells[i] || 0) })); if (P[me].look) SH.yuri = P[me].look; SH.see = null; keepShift();
     if (view === 'home') mon = M; else at = M + '-01'; dlg.close(); draw(); } }, '캘린더에 등록');
   const shift = n => () => { M = local(new Date(+M.slice(0, 4), M.slice(5) - 1 + n, 1)).slice(0, 7); if (!shot1) { P = stored(); find(); } paint(); };
   const paint = () => {
@@ -477,11 +478,11 @@ function openOff() {
   P = stored(); find(); paint(); dlg.replaceChildren(h('h2', {}, '휴무 일정표'), h('label', { className: 'file' }, '일정표 사진 고르기', file), say, names, box, ok); if (!dlg.open) dlg.showModal();
 }
 /* 쓴 돈: 내 다이어리는 여기에만 적고, 공용은 공동 가계부의 지출을 날짜별로 읽어 온다(적는 칸 없음) */
-let got = {};   // 달 → { ok, bad, days: 날짜 → 그날의 지출 }
+let older = {}, got = {};   // 다시 읽는 동안에는 앞서 읽은 값(older)을 보인다. 달 → { ok, bad, days: 날짜 → 그날의 지출 }
 function spent(M) {
   if (got[M]) return got[M].days;
-  const g = got[M] = { days: {} }, done = k => { g[k] = true; stale = true; catchUp(); };
-  limit(() => getDocs(query(collection(db, 'expenses'), where('date', '>=', M + '-01'), where('date', '<=', M + '-31')))).then(s => { for (const e of only(s.docs.map(d => d.data()), 'out')) (g.days[e.date] ??= []).push({ t: e.store, n: e.total }); done('ok'); }).catch(() => done('bad'));
+  const g = got[M] = { days: {}, ...older[M] }, done = k => { if (g[k]) return; g[k] = true; stale = true; catchUp(); };
+  limit(() => getDocs(query(collection(db, 'expenses'), where('date', '>=', M + '-01'), where('date', '<=', M + '-31')))).then(s => { const old = g.days; g.days = {}; for (const e of only(s.docs.map(d => d.data()), 'out')) (g.days[e.date] ??= []).push({ t: e.store, n: e.total }); if (!same(old, g.days)) g.ok = false; done('ok'); }).catch(() => done('bad'));
   return g.days;
 }
 const spendOf = d => (US ? spent(d.slice(0, 7))[d] : get(d).spend) || [];
@@ -684,7 +685,7 @@ function heads(d) {
 }
 // 내 다이어리 메인: 인사, 섬, 오늘 한 줄과 기분. 자세한 것은 일간에서 본다
 function minePage() {
-  const d = today(); repeat(d);
+  const d = today();
   const hour = Math.floor(mins() / 60), hello = hour < 5 || hour >= 21 ? '잘 자요' : hour < 12 ? '좋은 아침이에요' : hour < 17 ? '좋은 오후예요' : '좋은 저녁이에요';
   const puff = c => { const s = svg('<path d="M8 27h44a8 8 0 0 0 1-16 13 13 0 0 0-24-4 9 9 0 0 0-14 6 7 7 0 0 0-7 14z"/>'); s.setAttribute('viewBox', '0 0 64 32'); s.setAttribute('class', 'puff ' + c); return s; };
   return h('article', { className: 'sheet home mine', 'aria-label': '내 메인' }, bookPick(),
@@ -694,10 +695,9 @@ function minePage() {
 }
 function homePages() {
   if (!US) return [minePage()];
-  repeat(today());
   const d = today(), p = get(d), c = `--c: ${dayColor(d)}`;
   const list = h('div', { className: 'todo' });
-  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t || t.m === 3 ? [] : [h('button', { 'aria-pressed': t.m === 1, onclick: () => { const x = edit(d).tasks[i]; x.m = x.m === 1 ? 0 : 1; commit(); paint(); } }, h('i', {}, t.m ? svg(MARK[t.m]) : null), h('span', { style: t.m === 1 && t.c != null ? `background: ${COLORS[t.c]}` : '' }, t.t))]));
+  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t || t.m === 3 ? [] : [h('div', { className: 'todoRow' }, h('button', { 'aria-pressed': t.m === 1, onclick: () => { const x = edit(d).tasks[i]; x.m = x.m === 1 ? 0 : 1; commit(); paint(); } }, h('i', {}, t.m ? svg(MARK[t.m]) : null), h('span', { style: t.m === 1 && t.c != null ? `background: ${COLORS[t.c]}` : '' }, t.t)), dropKey(d, i, t.t))]));
   paint();
   const add = plusKey(() => draftRow(list, d, paint));
   const sheet = (name, ...k) => h('article', { className: 'page home', style: c, 'aria-label': name }, ...k);
@@ -798,10 +798,8 @@ function openSet() {
   const D = dd.map(x => [h('input', { value: x.name || '', placeholder: '이름', maxLength: 14, 'aria-label': '디데이 이름' }), h('input', { type: 'date', value: x.date || '', 'aria-label': '디데이 날짜' })]);
   const place = h('select', { 'aria-label': '날씨 지역' }, Object.keys(PLACES).map(n => h('option', {}, n))); place.value = S.place;
   const pn = names(S.pens, '펜');
-  const reps = [...S.repeats, {}, {}].slice(0, Math.max(3, S.repeats.length + 1)).map(x => { const w = h('select', { 'aria-label': '되풀이하는 날' }, h('option', { value: 'd' }, '매일'), [...KDOW].map((k, i) => h('option', { value: String(i) }, `매주 ${k}`))); w.value = x.w ?? 'd'; return [h('input', { value: x.t || '', placeholder: '예: 분리수거', maxLength: 40, 'aria-label': '되풀이하는 할 일' }), w]; });
-  dlg.replaceChildren(profile(), ...isleSet(), h('h2', {}, '날씨 지역'), place, h('h2', {}, 'D-day'), ...D.map(r => h('div', { className: 'row' }, r)), h('h2', {}, '되풀이하는 할 일'), ...reps.map(x => h('div', { className: 'row rep' }, x)), h('h2', {}, '펜 이름'), h('div', { className: 'row' }, pn.map((x, i) => h('label', { className: 'penRow' }, penPic(COLORS[i]), x))),
+  dlg.replaceChildren(profile(), ...isleSet(), h('h2', {}, '날씨 지역'), place, h('h2', {}, 'D-day'), ...D.map(r => h('div', { className: 'row' }, r)), h('h2', {}, '펜 이름'), h('div', { className: 'row' }, pn.map((x, i) => h('label', { className: 'penRow' }, penPic(COLORS[i]), x))),
     h('button', { className: 'ok', onclick: () => {
-      S.repeats = reps.map(([a, b]) => ({ t: a.value.trim(), w: b.value })).filter(x => x.t);
       S.ddays = D.map(([a, b]) => ({ name: a.value.trim(), date: b.value })).filter(x => x.name && x.date); S.pens = pn.map((x, i) => x.value.trim() || S.pens[i]);
       if (S.place !== place.value) { S.place = place.value; S.hours = []; for (const d in S.weather) if (d >= today()) delete S.weather[d]; loadWeather(); }
       save(); dlg.close(); draw(); } }, '저장'));
@@ -837,7 +835,7 @@ addEventListener('pageshow', e => { if (e.persisted) { news = true; got = {}; dr
 if (US && sessionStorage.goMems) view = 'mem';
 sessionStorage.removeItem('goMems');
 async function loadDays() {
-  if (!US) return;
+  if (!US) return takeShift((await limit(() => getDoc(shiftRef))).data());
   const [a, c] = await limit(() => Promise.all([getDocs(collection(db, 'days')), getDoc(doc(db, 'shared', 'cats'))]));
   days = a.docs.map(d => ({ id: d.id, ...d.data() })); setCats(c.data());
 }
@@ -846,10 +844,10 @@ async function start() {
   if (!boot.isConnected) { book.replaceChildren(boot); drawBoot(); }   // 다시 시도
   try {
     let left = []; try { left = JSON.parse(localStorage[LEFT] || '[]'); } catch { /* 망가진 것은 버린다 */ }
-    await Promise.all([inTurn(() => pull(left)), loadDays(), US || limit(() => getDoc(shiftRef)).then(d => takeShift(d.data()))]); first = false;
+    await Promise.all([inTurn(() => pull(left)), loadDays()]); first = stale = false;
   } catch (err) { return book.replaceChildren(h('div', { className: 'opening' }, h('p', { role: 'alert' }, `다이어리를 불러오지 못했어요. (${why(err)})`), h('button', { onclick: start }, '다시 시도'), h('a', { href: LEDGER }, '캐시북으로 가기'))); }
   keepLeft(); if (unsaved().length) save();
-  draw(); loadWeather(); live.listen(); if (US) ledger.listen(); document.fonts.ready.then(() => { paintAll(); fit(); });
+  draw(); loadWeather(); live.listen(); ledger.listen(); document.fonts.ready.then(() => { paintAll(); fit(); });
   readFace().then(x => x && drawNav()).catch(() => {});
   if (S.isle?.pic) limit(() => getDoc(ref('diaryPhotos', 'isle'))).then(x => { S.islePic = isPhoto(x.data()?.src) ? x.data().src : ''; if (view === 'home') homeNow(); }).catch(() => {});
 }

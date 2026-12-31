@@ -39,9 +39,16 @@ export function signal(path, changed, own = true) {
   let live = null, opening = false, retry = 0, wait = 1000, last;
   async function ping(again = true) {
     try {
-      // 내 신호로 덮기 전에, 그사이 다른 기기가 바꾼 것이 있는지 본다(덮은 뒤에는 알 수 없다)
-      if (!own) { const now = await (await fetch(await url())).json(); if (last !== undefined && now !== last) { last = now; changed(true); } }
-      const r = await fetch(await url(), { method: 'PUT', keepalive: true, body: '{".sv":"timestamp"}' }); if (!r.ok) throw 0; if (!own) last = await r.json();
+      const put = more => url().then(u => fetch(u, { method: 'PUT', keepalive: true, headers: more, body: '{".sv":"timestamp"}' }));
+      if (own) { if (!(await put({})).ok) throw 0; return; }
+      // 내 신호로 덮기 전에, 그사이 다른 기기가 바꾼 것이 있는지 본다(덮은 뒤에는 알 수 없다). 보고 쓰는 틈에 또 바뀌었으면(412) 다시 본다
+      for (let n = 0; n < 5; n++) {
+        const g = await fetch(await url(), { headers: { 'X-Firebase-ETag': 'true' } }); if (!g.ok) throw 0;
+        const now = await g.json(); if (last !== undefined && now !== last) { last = now; changed(true); }
+        const r = await put({ 'if-match': g.headers.get('etag') }); if (r.ok) { last = await r.json(); return; }
+        if (r.status !== 412) throw 0;
+      }
+      throw 0;
     }
     catch { if (again) setTimeout(() => auth.currentUser && ping(false), 3000); }
   }
