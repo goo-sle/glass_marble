@@ -259,6 +259,10 @@ export function gifts(list, side = '') {
   return Object.values(map);
 }
 
+// 기념일 색: 직접 고른 색, 없으면 이름·반복에 따라. 캐시북과 다이어리가 같이 쓴다
+export const isBirth = a => /생일|생신/.test(a.name);
+export const feastColor = a => a.color || (/생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b');
+
 // ---------- 리포트 ----------
 // size달(1·3·6·12)짜리 기간. 진행 중이면 직전 기간은 같은 날수까지만 비교한다
 export function span(size, month, today) {

@@ -478,7 +478,9 @@ body { padding-top: 0; }
 .offday > b, .offday .n b { padding: 0 4px; margin-left: -4px; background: linear-gradient(#f4aec4, #f4aec4) 0 100% / 100% 62% no-repeat; }
 .halfday > b, .halfday .n b { background-size: 50% 62%; }
 .month .n b { font-weight: 400; }
-.month .mark1 { text-overflow: clip; }
+.markTag { margin-right: 5px; padding: 0 5px; background: color-mix(in srgb, var(--c) 26%, #fff); color: var(--ink); }
+.month .markTag { width: 100%; margin: 0; padding: 0 3px; overflow: hidden; font: 400 16px/1.25 var(--hand); white-space: nowrap; }
+@media (max-width: 999.98px) { .month .markTag { padding: 0 2px; font-size: 13px; } }
 .offTag { padding: 0 5px; background: #f8cdda; color: var(--ink) !important; font: 400 15px/1.3 var(--hand); white-space: nowrap; }
 .offKey { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .offKey button { display: flex; align-items: center; gap: 6px; min-height: 44px; font: 400 17px var(--hand); }

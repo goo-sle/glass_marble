@@ -2,7 +2,7 @@
 import { onAuthStateChanged } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from './lib/firebase-firestore-lite.js';
 import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace } from './base.js?v=1';
-import { holidays, nextDay, only, setCats } from './calc.js?v=61';
+import { holidays, nextDay, only, setCats, feastColor } from './calc.js?v=62';
 import makeIsle from './isle.js?v=1';
 import wedArt from './wed.js?v=1';
 
@@ -265,7 +265,7 @@ function weekSheet() {
     const d = move(first, i), p = get(d), w = !US && S.weather[d], m = minutes(p), list = p.tasks.filter(t => t?.t);
     return h('button', { className: 'wday' + (d === today() ? ' today' : ''), style: `--c: ${dayColor(d)}`, onclick: () => open(d) }, h('span', { className: 'd' }, String(+d.slice(8)), h('small', {}, KDOW[i])),
       h('span', { className: 'mini' }, w ? [svg(sky(w.code)[1]), h('span', {}, `${w.min}° / ${w.max}°`)] : null),
-      h('span', { className: 'lines' }, marksOf(d.slice(0, 7))[d] ? h('div', { className: 'mark1' }, marksOf(d.slice(0, 7))[d].join(', ')) : null, h('div', {}, p.off ? 'DAY OFF' : p.comment), h('div', { className: 'note', style: 'margin: 0; font-size: 16px' }, list.map(t => t.t).join(', '))),
+      h('span', { className: 'lines' }, marksOf(d.slice(0, 7))[d] ? h('div', {}, marksOf(d.slice(0, 7))[d].map(markTag)) : null, h('div', {}, p.off ? 'DAY OFF' : p.comment), h('div', { className: 'note', style: 'margin: 0; font-size: 16px' }, list.map(t => t.t).join(', '))),
       h('span', { className: 'sum' }, m ? (span(m)) : ''));
   }));
 }
@@ -273,7 +273,7 @@ function monthSheet() {
   const first = at.slice(0, 8) + '01', many = new Date(Date.UTC(+at.slice(0, 4), +at.slice(5, 7), 0)).getUTCDate(), marks = marksOf(at.slice(0, 7));
   return h('section', { className: 'sheet' }, h('div', { className: 'monthHead' }, h('h1', {}, `${at.slice(0, 4)}년 ${+at.slice(5, 7)}월`), offKey(at.slice(0, 7))), h('div', { className: 'month' }, ([...KDOW]).map(x => h('span', {}, x)), Array.from({ length: dow(first) }, () => h('i', {})), Array.from({ length: many }, (_, i) => {
     const d = move(first, i), p = get(d), w = !US && S.weather[d], m = minutes(p), list = p.tasks.filter(t => t?.t);
-    return h('button', { className: (d === today() ? 'today ' : '') + offCls(d), style: `--c: ${dow(d) % 6 && !holiday(d) ? 'var(--ink)' : dayColor(d)}`, 'aria-label': d, onclick: () => open(d) }, h('span', { className: 'n' }, h('b', {}, String(i + 1)), !US && p.mood ? (x => (x.classList.add('face'), x))(moodPic(p.mood)) : w ? svg(sky(w.code)[1]) : null), OFF(d) ? h('span', { className: 'offTag' }, OFF(d)) : null, (marks[d] || []).map(x => h('span', { className: 't mark1' }, x)), h('span', { className: 't' }, p.off ? 'DAY OFF' : p.comment || holiday(d)), list.length ? h('span', {}, `할 일 ${list.filter(t => t.m === 1).length}/${list.length}`) : null, m ? h('span', {}, (span(m))) : null);
+    return h('button', { className: (d === today() ? 'today ' : '') + offCls(d), style: `--c: ${dow(d) % 6 && !holiday(d) ? 'var(--ink)' : dayColor(d)}`, 'aria-label': d, onclick: () => open(d) }, h('span', { className: 'n' }, h('b', {}, String(i + 1)), !US && p.mood ? (x => (x.classList.add('face'), x))(moodPic(p.mood)) : w ? svg(sky(w.code)[1]) : null), OFF(d) ? h('span', { className: 'offTag' }, OFF(d)) : null, (marks[d] || []).map(markTag), h('span', { className: 't' }, p.off ? 'DAY OFF' : p.comment || holiday(d)), list.length ? h('span', {}, `할 일 ${list.filter(t => t.m === 1).length}/${list.length}`) : null, m ? h('span', {}, (span(m))) : null);
   })));
 }
 
@@ -283,11 +283,12 @@ let days = [], daysNew = false;
 const CROSS = '<path d="M6 6l12 12M18 6L6 18"/>';
 // 매달 되풀이하는 날은 사흘 안으로 다가왔을 때만(캐시북 홈과 같다)
 const ddays = d => (US ? days.map(a => { const n = nextDay(a, d); return n && (a.repeat !== 'month' || n.left <= 3) && { name: a.name, date: n.date }; }).filter(Boolean) : S.ddays.filter(x => x.name && x.date >= d)).sort((a, b) => a.date < b.date ? -1 : 1);
-// 그 달의 날짜 → 기념일 이름
+// 그 달의 날짜 → 기념일 이름과 색
 function marksOf(M) {
-  const out = {}; for (const x of US ? days.map(a => ({ name: a.name, date: nextDay(a, M + '-01')?.date })) : S.ddays) if (x.name && x.date?.startsWith(M)) (out[x.date] ||= []).push(x.name);
+  const out = {}; for (const x of US ? days.map(a => ({ ...a, date: nextDay(a, M + '-01')?.date })) : S.ddays.map(x => ({ ...x, repeat: 'once' }))) if (x.name && x.date?.startsWith(M)) (out[x.date] ||= []).push({ name: x.name, color: feastColor(x) });
   return out;
 }
+const markTag = x => h('span', { className: 'markTag', style: `--c: ${x.color}` }, x.name);
 const holiday = d => (holidays(+d.slice(0, 4))[d] || []).find(x => x.off)?.name || '';
 const won = n => n.toLocaleString() + '원';
 
@@ -545,7 +546,7 @@ function calendar(pick = open, sel = '') {
   const marks = marksOf(mon);
   const box = h('section', { className: 'cal' }, h('div', { className: 'calTop' }, h('h3', {}, `${mon.slice(0, 4)}년 ${+mon.slice(5)}월`), h('button', { 'aria-label': '이전 달', onclick: shift(-1) }, svg(I.left)), h('button', { 'aria-label': '다음 달', onclick: shift(1) }, svg(I.right))),
     h('div', { className: 'grid' }, [...KDOW].map(k => h('span', {}, k)), Array.from({ length: dow(first) }, () => h('i')), Array.from({ length: n }, (_, i) => {
-      const d = move(first, i), p = get(d), red = holiday(d), mark = marks[d]?.join(', ') || red, left = p.tasks.filter(t => t?.t && (!t.m || t.m === 2)).length, some = left && d >= today();
+      const d = move(first, i), p = get(d), red = holiday(d), mark = marks[d]?.map(x => x.name).join(', ') || red, left = p.tasks.filter(t => t?.t && (!t.m || t.m === 2)).length, some = left && d >= today();
       return h('button', { className: (d === today() ? 'today ' : '') + (red || !dow(d) ? 'red ' : dow(d) === 6 ? 'sat ' : '') + offCls(d), 'aria-label': [title(d), mark, OFF(d), !US && p.mood && `기분 ${MOODS[p.mood - 1]}`, some && `할 일 ${left}개`].filter(Boolean).join(', '), 'aria-current': d === sel ? 'date' : 'false', onclick: () => pick(d) }, h('b', {}, String(i + 1)), !US && p.mood ? moodPic(p.mood) : null, some ? h('em', {}) : null, h('small', { className: mark ? 'mark1' : '' }, mark || p.comment));
     })), offKey(mon));
   return box;

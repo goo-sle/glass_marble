@@ -1,7 +1,7 @@
 import { indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';
 import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, forget } from './base.js?v=1';
-import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=61';
+import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report, isBirth, feastColor } from './calc.js?v=62';
 
 // 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.
 // 개인은 지금 쓰지 않아 주석으로 꺼 두었다. 주석만 풀면 바꾸기 메뉴까지 함께 돌아온다(저장된 개인 내역은 그대로 있다)
@@ -567,12 +567,11 @@ const empty = (text, note) => el('div', { className: 'card empty' }, bead(RECEIP
 // ---------- 기념일 ----------
 const REPEAT = { year: '매년', month: '매달', 100: '100일마다', once: '한 번만' };
 const isOn = (a, date) => nextDay(a, date)?.left === 0;
-const isBirth = a => /생일|생신/.test(a.name);
 // 등록한 날의 양력과 음력. 매달은 날짜(일)만 쓰므로 뺀다
 const bothDates = a => (a.repeat === 'month' ? [] : [['양력', a.lunar ? toSolar(a.date) : a.date], ['음력', a.lunar ? a.date : toLunar(a.date)]].map(([k, d]) => `${k} ${yy(d.split('-').map(Number).join('.'))}`));
 const nth = (a, n) => (!n ? '' : a.repeat === '100' ? ` · ${n}일` : isBirth(a) ? ` · 만 ${n}세` : ` · ${n}주년`);
 const dayIcon = a => [GLYPH[a.icon] || GLYPH[isBirth(a) ? '케이크' : { month: '반복', once: '달력' }[a.repeat] || '하트'],
-  a.color || (/생신/.test(a.name) ? '#6a4be0' : isBirth(a) ? '#c2307a' : { month: '#0b78a0', once: '#0b7d52', 100: '#a86000' }[a.repeat] || '#d03f1b')];
+  feastColor(a)];
 const dayEntry = (a, next, badge) => el('button', { className: 'entry wrap', onclick: () => openDay(a) }, bead(dayIcon(a)),
   el('span', { className: 'what' }, el('strong', { textContent: a.name }), el('small', { textContent: next ? dayName(next.date, next.date.slice(0, 4) !== today().slice(0, 4)) + nth(a, next.n) : dayName(a.date, true) }), el('small', {}, ...whole(bothDates(a).join(' · ')))), ...(badge ? [el('span', { className: 'pill', textContent: badge })] : []));
 const onDay = () => (cur === 'calendar' ? picked : '');   // 캘린더에서 고른 날짜에 바로 적는다
