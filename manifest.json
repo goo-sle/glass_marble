@@ -1,6 +1,6 @@
 {
-  "name": "우리집 가계부",
-  "short_name": "가계부",
+  "name": "캐시북(CashBook)",
+  "short_name": "캐시북",
   "lang": "ko",
   "start_url": "./",
   "display": "standalone",

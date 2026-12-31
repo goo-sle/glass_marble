@@ -9,18 +9,18 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self' data: https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://firestore.googleapis.com https://uri-ledger-1f13d9-default-rtdb.asia-southeast1.firebasedatabase.app https://ledger-bot-4ahxjopqpq-an.a.run.app; style-src 'self'; img-src 'self' blob: data:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-title" content="우리집 가계부">
+<meta name="apple-mobile-web-app-title" content="캐시북">
 <meta name="theme-color" content="#2146e0">
-<title>우리집 가계부</title>
+<title>캐시북(CashBook)</title>
 <link rel="manifest" href="manifest.json">
-<link rel="icon" href="icon.png">
-<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png?v=2">
+<link rel="apple-touch-icon" href="icon.png?v=2">
 <link rel="preload" as="image" href="img/boot-back.webp">
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=96"></script>
-<link rel="stylesheet" href="style.css?v=96">
+<script src="boot.js?v=97"></script>
+<link rel="stylesheet" href="style.css?v=97">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -28,7 +28,7 @@
   <img id="logo" class="logo" src="icon.png" alt="">
   <h1 id="title"></h1>
   <label id="searchBox" data-tip="검색" class="searchbox"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="내역 검색" aria-label="상품명, 제목, 메모 검색" autocomplete="off" enterkeyhint="search"></label>
-  <button id="topBook" popovertarget="bookMenu" aria-label="가계부 바꾸기"><span id="topBookName"></span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
+  <button id="topBook" popovertarget="bookMenu" aria-label="캐시북 바꾸기"><span id="topBookName"></span><svg class="ico chev" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 10l5 5 5-5"/></svg></button>
   <button id="goSearch" class="iconbtn" aria-label="검색"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg></button>
   <button id="face" popovertarget="meMenu" aria-label="내 메뉴"></button>
 </header>
@@ -63,12 +63,12 @@
       <g data-p="rightHand"><g data-p="bill"><g transform="scale(.17) translate(-1068 -585)"><path class="ink" stroke-width="22" fill="#fff" d="M915 268C918 250 930 247 945 249L1120 268C1135 270 1139 280 1137 293L1096 600L1000 602L965 576L944 594L915 572L884 583C876 584 875 578 876 570z"/><path stroke="#5a90ce" stroke-width="25" d="M978 328L1000 402L1026 332L1044 408L1072 338"/><path stroke="#5a90ce" stroke-width="18" d="M968 355L1078 364"/><path stroke="#c3cbd1" stroke-width="21" d="M937 448L1068 462M930 490L1014 498M926 530L990 537"/></g></g><g transform="scale(.17) translate(-1068 -585)"><path fill="#fff" d="M1036 640C1000 620 996 575 1020 545C1045 512 1110 512 1122 560C1132 610 1100 650 1055 645z"/><path fill="#cfe3f8" d="M1112 560C1112 610 1080 636 1046 640Q1108 652 1122 590z"/><path class="ink" stroke-width="24" d="M1032 638C1000 612 996 575 1020 545C1045 512 1110 512 1122 560C1132 610 1096 652 1052 646"/></g></g>
     </g>
   </svg>
-  <p class="note">우리집 가계부로 가는 중<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
+  <p class="note">캐시북으로 가는 중<span class="dots" aria-hidden="true"><i></i><i></i><i></i></span></p>
 </div>
 
 <main id="login" class="page" hidden>
   <img class="logo" src="icon.png" alt="">
-  <h1>우리집 가계부</h1>
+  <h1>캐시북(CashBook)</h1>
   <form id="loginForm" class="card fields">
     <label>아이디<input id="userId" name="username" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" required></label>
     <label>비밀번호<input id="password" name="password" type="password" autocomplete="current-password" required></label>
@@ -182,12 +182,12 @@
 
 <main id="settings" class="page" hidden>
   <section id="profile" class="card menu" aria-label="프로필">
-    <span id="myFace" aria-hidden="true"></span><div><strong class="nick"></strong><small>우리집 가계부 · 2명</small></div>
+    <span id="myFace" aria-hidden="true"></span><div><strong class="nick"></strong><small>캐시북 · 2명</small></div>
     <div class="acts"><button id="myPhoto"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6"/></svg>사진 변경</button><button id="openPw"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3"/></svg>비밀번호</button><button id="logout"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H5v16h9M10 12h10M16 8l4 4-4 4"/></svg>로그아웃</button></div>
     <input id="faceFile" type="file" accept="image/*" hidden>
   </section>
   <section class="card menu">
-    <h2>가계부</h2>
+    <h2>캐시북</h2>
     <div class="four">
       <button id="budgetRow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg><strong>예산</strong><small id="budgetNow"></small></button>
       <button id="catsRow"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h8l8 8-8 8-8-8zM8 8v0"/></svg><strong>분류</strong><small id="catsCount"></small></button>
@@ -301,13 +301,13 @@
   <div id="months"></div>
 </div>
 <div id="meMenu" popover aria-label="내 메뉴">
-  <div class="who"><span><strong class="nick"></strong><small>우리집 가계부 · 2명</small></span><button id="reload" class="iconbtn" aria-label="새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
+  <div class="who"><span><strong class="nick"></strong><small>캐시북 · 2명</small></span><button id="reload" class="iconbtn" aria-label="새로고침"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button></div>
   <button id="meDiary"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 6c-2-2-5-2-8-2v14c3 0 6 0 8 2 2-2 5-2 8-2V4c-3 0-6 0-8 2zM12 6v14"/></svg>다이어리</button>
   <button id="openAssets"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h15v12H4zM4 7l11-3v3M15 13h1"/></svg>우리 자산</button>
   <button id="goGift"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9h18v4H3zM5 13v8h14v-8M12 9v12M12 9C8 9 7 4 10 4c2 0 2 5 2 5s0-5 2-5c3 0 2 5-2 5"/></svg>경조사</button>
   <button id="meSettings"><svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9M15 5a2 2 0 1 0 0 4 2 2 0 0 0 0-4M9 15a2 2 0 1 0 0 4 2 2 0 0 0 0-4"/></svg>설정</button>
 </div>
-<div id="bookMenu" popover aria-label="가계부 바꾸기">
+<div id="bookMenu" popover aria-label="캐시북 바꾸기">
   <div id="bookList"></div>
   <p class="line"><small class="nick"></small><button id="bookSettings">설정</button><button id="bookLogout">로그아웃</button></p>
 </div>
@@ -452,8 +452,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=96"></script>
-<script src="scan.js?v=96"></script>
-<script type="module" src="app.js?v=96"></script>
+<script src="parse.js?v=97"></script>
+<script src="scan.js?v=97"></script>
+<script type="module" src="app.js?v=97"></script>
 </body>
 </html>

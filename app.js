@@ -5,7 +5,7 @@ import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, a
 
 // 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.
 // 개인은 지금 쓰지 않아 주석으로 꺼 두었다. 주석만 풀면 바꾸기 메뉴까지 함께 돌아온다(저장된 개인 내역은 그대로 있다)
-const BOOKS = { us: ['우리집 가계부', '공동 · 2명'], /* me: ['내 가계부', '개인 · 나만 보기'] */ }, book = localStorage.book in BOOKS ? localStorage.book : 'us', mine = book === 'me';
+const BOOKS = { us: ['캐시북', '공동 · 2명'], /* me: ['내 가계부', '개인 · 나만 보기'] */ }, book = localStorage.book in BOOKS ? localStorage.book : 'us', mine = book === 'me';
 const at = p => (mine ? ['personal', ME, ...p] : p), ref = (...p) => doc(db, ...at(p)), col = name => collection(db, ...at([name]));
 const IDS = Object.keys(NAMES);
 // 분류 → [아이콘 선, 색]. 색은 흰 글자가 읽히는 진하기로 고를 것(캘린더 칸·구슬 위에 흰 글자를 얹는다)
@@ -1460,7 +1460,7 @@ $('export').onclick = async () => {
   const b = $('export');
   b.disabled = true; say('settingsError', '');
   try {
-    const file = new File([csv(await loadAll())], `가계부_${today()}.csv`, { type: 'text/csv' });
+    const file = new File([csv(await loadAll())], `캐시북_${today()}.csv`, { type: 'text/csv' });
     await give(file);
   } catch (err) { say('settingsError', `파일을 만들지 못했어요. (${why(err)})`); }
   b.disabled = false;
@@ -1518,8 +1518,8 @@ async function pushSave(s, kinds, levels = pushLevels()) {
   localStorage.pushPicks = kinds.join(); localStorage.pushLevels = levels.join();
 }
 async function pushOn() {
-  if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 가계부에서 켜 주세요.' };
-  if (await Notification.requestPermission() !== 'granted') throw { say: '알림이 막혀 있어요. 휴대폰 설정에서 가계부 알림을 허용한 뒤 다시 눌러 주세요.' };
+  if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 캐시북에서 켜 주세요.' };
+  if (await Notification.requestPermission() !== 'granted') throw { say: '알림이 막혀 있어요. 휴대폰 설정에서 캐시북 알림을 허용한 뒤 다시 눌러 주세요.' };
   await navigator.serviceWorker.register('sw.js');
   const s = await (await navigator.serviceWorker.ready).pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: PUSH_KEY });
   try { await pushSave(s, ALL_KINDS); } catch (err) { await s.unsubscribe(); throw err; }
