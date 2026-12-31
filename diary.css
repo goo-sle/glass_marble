@@ -743,7 +743,20 @@ select, .ours select, dialog select, .memFind > select { appearance: none; borde
 #when:has(.catList) { width: 220px; }
 .catList .markBox { display: grid; place-items: center; border: 1px dotted #a9a8a2; border-radius: 0; color: #21806c; }
 .markBox svg { width: 18px; height: 18px; stroke-width: 2.6; }
-/* 여는 중·저장 알림 */
+/* 로딩 화면(diary-boot.js): 색은 고른 다이어리의 표지 색을 따른다 */
+#boot { --soft: color-mix(in srgb, var(--cover) 50%, var(--paper)); --cell: color-mix(in srgb, var(--cover) 42%, var(--paper)); position: fixed; inset: 0; width: min(100% - 28px, 540px, 68dvh); height: fit-content; margin: auto; padding: 16px 16px 20px; background: var(--paper); border: solid var(--cover); border-width: 0 3px 3px 0; box-shadow: 0 3px 14px rgb(70 50 30 / .16); font-family: var(--hand); }
+#boot p { margin: 0 0 12px; text-align: center; font-size: 30px; line-height: 1.2; }
+#boot p span { padding: 0 8px; background: linear-gradient(var(--soft) 0 0) 0 84% / 100% 26% no-repeat; }
+#boot svg { width: 100%; stroke: none; }
+#boot .ink { stroke: #362d2c; } #boot .lead { stroke: #4d474a; stroke-width: 2.7; }
+#boot [data-p=sun] { transform-origin: 62px 60px; animation: boil .9s steps(1) infinite; }
+@keyframes boil { 33% { transform: rotate(4deg); } 66% { transform: rotate(-3deg) scale(1.02); } }
+#boot div { display: grid; grid-template-columns: repeat(7, 1fr); margin-top: 14px; border: solid var(--cell); border-width: 1.5px 0 0 1.5px; }
+#boot i { display: grid; place-items: center; aspect-ratio: 1 / .94; border: solid var(--cell); border-width: 0 1.5px 1.5px 0; font: 400 clamp(26px, 8vw, 40px)/1 var(--hand); }
+#boot b { font-weight: 400; }
+body:has(#boot) #tools { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { #boot [data-p=sun] { animation: none; } }
+/* 불러오지 못함·저장 알림 */
 .opening { margin: 30vh auto; text-align: center; font: 400 24px var(--hand); }
 .opening :is(button, a) { display: inline-block; margin: 0 8px; padding: 12px 18px; background: var(--paper); color: var(--ink); font-size: 20px; text-decoration: none; }
 #note { position: fixed; z-index: 9; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); border-radius: 8px; padding: 10px 16px; background: var(--ink); color: #fff; font-size: 14px; }

@@ -17,11 +17,32 @@
 <link rel="apple-touch-icon" href="icon.png?v=2">
 <link rel="stylesheet" href="lib/font/pretendardvariable-dynamic-subset.css">
 <link rel="stylesheet" href="lib/font/hand/hand.css">
-<link rel="stylesheet" href="diary.css?v=3">
-<script type="module" src="diary.js?v=4"></script>
+<link rel="stylesheet" href="diary.css?v=4">
+<script type="module" src="diary.js?v=5"></script>
 </head>
 <body>
-<main id="main"><div id="book"><p class="opening">펼치는 중...</p></div></main>
+<main id="main"><div id="book"><section id="boot">
+  <p data-p="date"><span></span></p>
+  <svg data-p="pic" viewBox="0 0 360 330" aria-hidden="true">
+    <defs>
+      <clipPath id="bootFrame"><rect x="3" y="3" width="354" height="324" rx="5"/></clipPath>
+      <clipPath id="bootDone"><path d="M-10 250H236L204 340H-10z"/></clipPath>
+    </defs>
+    <g clip-path="url(#bootFrame)">
+      <path stroke="#bfe0ef" stroke-width="9" opacity=".5" d="M-6 22L30 6L16 40L78 4L44 58L128 5L96 52L176 6L150 46L226 5L204 42L276 6L252 50L322 5L300 46L366 10L340 56L370 40"/>
+      <g data-p="sun"><circle cx="62" cy="60" r="19" fill="url(#boot-sun)"/><circle cx="62" cy="60" r="20" stroke="#e8963a" stroke-width="2.6"/><path stroke="#e8963a" stroke-width="3.4" d="M62 30v-9M62 90v9M32 60h-9M92 60h9M41 39l-6-6M83 39l6-6M41 81l-6 6M83 81l6 6"/></g>
+      <g data-p="clouds"></g>
+      <g clip-path="url(#bootDone)"><path data-p="grass" stroke="#a9d08a" stroke-width="6" opacity=".7"/></g>
+      <g data-p="trail"></g>
+      <g data-p="pencil">
+        <g><path fill="#f7d9ae" d="M0 0L20 -8V8z"/><path fill="#4d474a" d="M0 0L8 -3.200V3.200z"/><path fill="#ffc94d" d="M20 -8H82V8H20z"/><path fill="#f0a63a" d="M20 2.500H82V8H20z"/><path fill="#cfd5da" d="M82 -8H90V8H82z"/><path fill="#f59aa9" d="M90 -8H97Q103 -8 103 0Q103 8 97 8H90z"/><path class="ink" stroke-width="3.600" d="M0 0L20 -8H97Q103 -8 103 0Q103 8 97 8H20zM20 -8V8M82 -8V8M90 -8V8"/></g>
+      </g>
+    </g>
+    <path stroke="#4d474a" stroke-width="2.600" d="M5 4C120 2 240 5 356 3C358 110 355 220 357 326C240 328 120 325 3 327C2 220 5 110 4 3"/>
+  </svg>
+  <div data-p="words" role="status"></div>
+</section></div></main>
+<script src="diary-boot.js?v=1"></script>
 <div id="tools">
   <nav id="nav" class="bar" aria-label="보기"></nav>
   <div id="pens" class="bar" role="group" aria-label="필기 도구" hidden></div>

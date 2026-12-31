@@ -847,8 +847,9 @@ async function loadDays() {
   const [a, c] = await limit(() => Promise.all([getDocs(collection(db, 'days')), getDoc(doc(db, 'shared', 'cats'))]));
   days = a.docs.map(d => ({ id: d.id, ...d.data() })); setCats(c.data());
 }
+const boot = $('boot');   // 로딩 화면(diary-boot.js). 책을 그리면 빠진다
 async function start() {
-  book.replaceChildren(h('p', { className: 'opening', role: 'status' }, '펼치는 중...'));
+  if (!boot.isConnected) { book.replaceChildren(boot); drawBoot(); }   // 다시 시도
   try {
     let left = []; try { left = JSON.parse(localStorage[LEFT] || '[]'); } catch { /* 망가진 것은 버린다 */ }
     await Promise.all([inTurn(() => pull(left)), loadDays(), US || limit(() => getDoc(shiftRef)).then(d => takeShift(d.data()))]); first = false;
