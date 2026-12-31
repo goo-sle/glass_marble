@@ -476,7 +476,11 @@ body { display: flex; flex-direction: column; padding-top: 0; }
 .snow i { animation: none; }
 }
 @media (min-width: 1000px) {
-.isday #book .page:not(.leafpage) { min-height: var(--tall, 0px); }
+.isday #book .page:not(.leafpage) { min-height: max(930px, var(--tall, 0px)); }
+/* 어느 탭이든 공책 크기가 같게: 두 쪽을 펼친 폭(1256px)과 높이에 같은 배율을 쓴다. 주간·월간·추억은 글자 크기를 줄이지 않으려고 폭과 높이에만 곱한다 */
+#book .home { min-height: 930px; }
+#book:has(> .sheet) { zoom: 1; }
+#book > .sheet { flex: none; width: calc(1256px * var(--k, 1)); max-width: none; min-height: calc(930px * var(--k, 1)); }
 }
 #nav #face span, .myface, #me { background: var(--paper); }
 #nav #face svg { width: 27px; height: 27px; stroke-width: 1.7; }
@@ -808,3 +812,14 @@ dialog .foot { --p: 22px; }
 }
 /* 창 안의 안내 글도 손글씨 */
 :where(dialog, #when) p { font: 400 18px/1.35 var(--hand); }
+/* 창을 열어 스크롤 막대가 사라져도 화면이 옆으로 밀리지 않게 */
+html { scrollbar-gutter: stable; }
+@media (max-width: 999.98px) {
+/* 스프링은 자리를 차지하지 않고 종이 위에 얹는다. 자리를 주면 일간의 종이만 옆으로 밀린다 */
+.spine { position: absolute; top: 0; bottom: 0; left: 0; margin: 0; }
+.isday .page { padding-left: 20px; }
+/* 내용이 짧은 탭도 종이가 화면 끝까지 내려온다 */
+#book:not(:has(.home)) > .page:not(.leafpage), #book > .sheet, #book > .home:last-child { min-height: calc(100dvh - 60px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); }
+body:not(.isday) { padding-bottom: env(safe-area-inset-bottom); }   /* 아래 자리는 펜이 뜨는 일간에만 */
+}
+@media (min-width: 716px) and (max-width: 999.98px) { .spine { left: -7px; } }

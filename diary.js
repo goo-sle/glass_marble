@@ -789,7 +789,8 @@ function fit() {
   const pg = book.querySelector('.page:not(.leafpage)');
   // 일간에서는 넘겨 본 장 중 가장 긴 높이를 유지한다. 장마다 공책 크기가 달라지면 넘기는 중에 앞뒤 종이가 어긋난다
   book.style.setProperty('--tall', wide() && view === 'day' && pg ? pg.offsetHeight + 'px' : '0px');
-  document.documentElement.style.setProperty('--k', wide() && pg ? Math.max(.62, Math.min((innerHeight - 28) / pg.offsetHeight, (innerWidth - 112) / 1262)) : 1);
+  // 배율은 창 크기로만 정한다. 내용 길이에 맞추면 탭마다 공책 크기가 달라진다(930은 diary.css의 종이 높이와 같은 값)
+  document.documentElement.style.setProperty('--k', wide() ? Math.max(.62, Math.min((innerHeight - 28) / 930, (document.documentElement.clientWidth - 112) / 1262)) : 1);
   // PC의 견출지는 공책 오른쪽 모서리에 붙는다
   const edge = [...book.querySelectorAll('.page:not(.leafpage), .sheet')].at(-1), tools = $('tools');
   document.documentElement.style.setProperty('--pull', wide() && edge ? Math.max(0, tools.offsetLeft - edge.getBoundingClientRect().right) + 'px' : '0px');

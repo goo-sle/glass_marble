@@ -581,7 +581,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   .open #adds { visibility: visible; opacity: 1; scale: 1; transition: opacity .2s, scale .35s cubic-bezier(.34, 1.4, .5, 1); }
   #nav #adds button { color: var(--ink); }
   #adds .ico { color: var(--hi); }
-  #appbar { max-width: none; padding: 14px 28px 6px 12px; background: linear-gradient(90deg, transparent, var(--pc) 12px); color: var(--ink); box-shadow: none; clip-path: none; }
+  #appbar { max-width: none; min-height: 64px; padding: 14px 28px 6px 12px; background: linear-gradient(90deg, transparent, var(--pc) 12px); color: var(--ink); box-shadow: none; clip-path: none; }
   #logo, #tabIcon, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
   #form { max-width: 960px; }   /* 입력 칸은 너무 길면 보기 어렵다 */
