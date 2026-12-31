@@ -85,7 +85,7 @@ window.show = id => {
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets', 'gift', 'report']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'search', 'settings', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('logo').hidden = id !== 'home'; $('face').hidden = ['form', 'search', 'busy'].includes(id);
+  $('cancel').hidden = !['form', 'search', 'settings', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('logo').hidden = id !== 'home'; $('tabIcon').replaceChildren(...['calendar', 'stats'].includes(tab) ? [$(TAB[tab]).querySelector('svg').cloneNode(true)] : []); $('face').hidden = ['form', 'search', 'busy'].includes(id);
   if (id in TITLE) say('title', id === 'report' && wide.matches ? '리포트' : TITLE[id]);
   for (const [page, b] of [['report', 'sideReport'], ...Object.entries(SIDE).map(([k, [x]]) => [k, x])]) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
