@@ -91,6 +91,26 @@ service cloud.firestore {
         && text(request.resource.data.p256dh, 200) && text(request.resource.data.auth, 100);
     }
 
+    // 공용 다이어리: 달마다 문서 하나, 설정(set), 유리의 휴무일(shift). 내 다이어리는 아래 personal에 있다
+    match /diary/{id} {
+      allow read: if member();
+      allow create, update: if member() && validDiary(id, request.resource.data);
+    }
+    function days(m) { return m is map && m.size() <= 31; }
+    function validDiary(id, d) {
+      return id == 'set' && d.keys().hasOnly(['pens', 'habits', 'ddays', 'repeats', 'place', 'isle', 'skip', 'wed', 'met'])
+          && names(d.get('pens', [])) && names(d.get('habits', [])) && names(d.get('ddays', [])) && names(d.get('repeats', []))
+        || id == 'shift' && d.keys().hasOnly(['months']) && d.months is map && d.months.size() <= 600
+        || id.matches('^20[0-9]{2}-[01][0-9]$') && d.keys().hasOnly(['days', 'pics'])
+          && days(d.get('days', {})) && days(d.get('pics', {}));
+    }
+    // 공용 다이어리의 하루 사진 한 장
+    match /diaryPhotos/{id} {
+      allow read, delete: if member();
+      allow create, update: if member() && id.matches('^20[0-9]{2}-[01][0-9]-[0-3][0-9]$') && request.resource.data.keys().hasOnly(['src'])
+        && text(request.resource.data.src, 1000000) && request.resource.data.src.matches('^data:image/(jpeg|gif);base64,.*');
+    }
+
     // "합계만 공개"한 개인 지출의 월 합계. 본인 것만 쓸 수 있다.
     match /sums/{id} {
       allow read: if member();

@@ -126,6 +126,26 @@ CASES += [
     ("알림 서버가 아닌 주소", False, ME, "create", PID, {**PUSH, "endpoint": "https://example.com/web.push.apple.com/"}),
     ("알림 정해지지 않은 항목", False, ME, "create", PID, {**PUSH, "x": 1}),
     ("알림 잘못된 문서 이름", False, ME, "create", "push/a", PUSH),
+    ("공용 다이어리 한 달", True, YOU, "create", "diary/2026-12", {"days": {"2026-12-31": {"comment": "x", "tasks": [{"t": "장보기", "c": 5, "m": 0}]}}, "pics": {"2026-12-31": 5}}),
+    ("공용 다이어리 설정", True, ME, "create", "diary/set", {"pens": ["개인"], "ddays": [{"name": "이사", "date": "2027-01-05"}], "skip": "2026-12-31"}),
+    ("공용 다이어리 휴무", True, ME, "create", "diary/shift", {"months": {"2027-01": [0, 1, 0.5]}}),
+    ("공용 다이어리 배우자 읽기", True, YOU, "list", "diary/2026-12", None),
+    ("공용 다이어리 외부인 읽기", False, OTHER, "get", "diary/2026-12", None),
+    ("공용 다이어리 로그인 없이 읽기", False, None, "list", "diary/2026-12", None),
+    ("공용 다이어리 외부인 쓰기", False, OTHER, "create", "diary/2026-12", {"days": {}}),
+    ("공용 다이어리 문서 지우기", False, ME, "delete", "diary/2026-12", None),
+    ("공용 다이어리 모르는 문서", False, ME, "create", "diary/x", {"days": {}}),
+    ("공용 다이어리 정해지지 않은 항목", False, ME, "create", "diary/2026-12", {"days": {}, "x": 1}),
+    ("공용 다이어리 날짜가 묶음이 아님", False, ME, "create", "diary/2026-12", {"days": "x"}),
+    ("공용 다이어리 펜이 목록이 아님", False, ME, "create", "diary/set", {"pens": "x"}),
+    ("다이어리 사진", True, YOU, "create", "diaryPhotos/2026-12-31", {"src": "data:image/jpeg;base64,/9j/"}),
+    ("다이어리 사진 지우기", True, ME, "delete", "diaryPhotos/2026-12-31", None),
+    ("다이어리 사진 외부인", False, OTHER, "get", "diaryPhotos/2026-12-31", None),
+    ("다이어리 사진이 바깥 주소", False, ME, "create", "diaryPhotos/2026-12-31", {"src": "https://example.com/a.jpg"}),
+    ("다이어리 사진이 SVG", False, ME, "create", "diaryPhotos/2026-12-31", {"src": "data:image/svg+xml;base64,PHN2Zz4="}),
+    ("내 다이어리", True, ME, "create", f"personal/{ME}/diary/2026-12", {"days": {}}),
+    ("배우자의 내 다이어리 읽기", False, YOU, "list", f"personal/{ME}/diary/2026-12", None),
+    ("배우자의 프로필 사진 읽기", False, YOU, "get", f"personal/{ME}/shared/face", None),
     ("정해지지 않은 저장 위치", False, ME, "create", "etc/a", {"x": 1}),
 ]
 
@@ -162,7 +182,7 @@ def live(method, path, body=None, uid=ME, admin=False):
         raise
 if not live("PUT", ".settings/rules", pathlib.Path(__file__).with_name("database.rules.json").read_bytes(), admin=True): sys.exit("실시간 신호 규칙을 적용하지 못함")
 STAMP = b'{".sv":"timestamp"}'
-CHECKS = [(u in (ME, YOU), m, "us", b, u) for u in (ME, YOU, OTHER, None) for m, b in (("GET", None), ("PUT", STAMP))]
+CHECKS = [(u in (ME, YOU), m, k, b, u) for k in ("us", "diary") for u in (ME, YOU, OTHER, None) for m, b in (("GET", None), ("PUT", STAMP))]
 CHECKS += [(u == ME, m, "me/" + ME, b, u) for u in (ME, YOU, OTHER, None) for m, b in (("GET", None), ("PUT", STAMP))]
 CHECKS += [(False, "PUT", "us", b'"x"', ME), (False, "PUT", "us", b"1", ME), (False, "DELETE", "us", None, ME), (False, "GET", "", None, ME), (False, "PUT", "etc", STAMP, ME), (False, "PUT", "me/" + OTHER, STAMP, OTHER)]
 bad = [c for c in CHECKS if live(*c[1:]) != c[0]]

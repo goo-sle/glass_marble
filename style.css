@@ -78,9 +78,7 @@ progress.over::-moz-progress-bar { background: var(--warn); }
 #appbar, .hero { background: var(--head); color: #fff; box-shadow: 0 0 0 100vmax var(--head); clip-path: inset(0 -100vmax); }
 #appbar { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; gap: 8px; max-width: 600px; min-height: calc(60px + env(safe-area-inset-top)); margin: auto; padding: calc(8px + env(safe-area-inset-top)) var(--gut) 8px; }
 #appbar h1 { flex: 1; }
-#appbar #openAssets { margin-right: -8px; }
 #appbar #cancel { margin-left: -12px; margin-right: -6px; }
-#appbar #reload { margin-left: -8px; margin-right: -8px; }
 #reload.spin { opacity: .7; }
 #reload.spin svg { animation: spin .8s linear infinite; }
 @keyframes spin { to { transform: rotate(1turn); } }
@@ -346,12 +344,9 @@ body[data-book=me] { --main: #2b3160; --deep: #1b2047; }
 /* 캘린더 */
 #calendar { --gut: 6px; }
 #calendar .hero { padding-left: 20px; padding-right: 20px; }
-#goGift { display: flex; align-items: center; gap: 4px; position: relative; width: auto; min-height: 30px; margin-left: auto; padding: 0 11px; border-radius: 15px; background: rgb(255 255 255 / .16); color: #fff; font-size: 14px; }
-#goGift::after { content: ""; position: absolute; inset: -7px 0; }   /* 보이는 것보다 넓게 눌린다(44px) */
-#goGift .ico { width: 16px; height: 16px; }
 .month button { flex: none; white-space: nowrap; }
-/* 글자 크게에서는 달·오늘·경조사가 한 줄에 안 들어간다 */
-@media (max-width: 420px) { [data-size=big] #calendar .month .iconbtn { width: 33px; } [data-size=big] #goGift .ico { display: none; } }
+/* 글자 크게에서는 달과 오늘 버튼이 한 줄에 안 들어간다 */
+@media (max-width: 420px) { [data-size=big] #calendar .month .iconbtn { width: 33px; } }
 #cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); grid-template-rows: auto; grid-auto-rows: minmax(84px, auto); padding: 6px 0 0; }
 #cal:empty { height: 480px; }
 .dow { padding: 4px 0 6px; color: var(--sub); font-size: 12px; font-weight: 600; text-align: center; }
@@ -556,7 +551,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   #nav button { position: relative; flex: none; display: flex !important; align-items: center; gap: 12px; min-height: 46px; padding: 0 12px; border-radius: 23px; background: none; font-size: 15px; white-space: nowrap; }
   #nav button .ico { flex: none; }
   #nav .name { transition: opacity .2s .16s; }
-  #nav #start, #goGift, .tabs, body[data-page=form] #nav #plus { display: none !important; }
+  #nav #start, .tabs, body[data-page=form] #nav #plus { display: none !important; }
   #openSettings { order: 1; }
   #lens, #trail { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; pointer-events: none; }
   #lens { background: #fff; box-shadow: 0 1px 2px rgb(20 30 80 / .1), 0 4px 14px rgb(20 30 80 / .12); }   /* 고른 메뉴는 떠 있는 흰 판, 파랑은 아이콘과 글자에만 */
@@ -587,7 +582,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   #nav #adds button { color: var(--ink); }
   #adds .ico { color: var(--hi); }
   #appbar { max-width: none; padding: 14px 28px 6px 12px; background: linear-gradient(90deg, transparent, var(--pc) 12px); color: var(--ink); box-shadow: none; clip-path: none; }
-  #logo, #openAssets, #goSearch { display: none; }
+  #logo, #goSearch { display: none; }
   .page { max-width: none; padding: 0 28px 90px; }
   #form { max-width: 960px; }   /* 입력 칸은 너무 길면 보기 어렵다 */
   #settings:not([hidden]) { columns: 2; column-gap: 24px; }
@@ -688,8 +683,24 @@ summary .toggle { margin: 0 14px 0 auto; }
 :is(.seg :checked + span, #cal [aria-pressed=true])::before { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 9px; background: var(--on); box-shadow: 0 1px 3px rgb(0 0 0 / .14); }
 #cal [aria-pressed=true]::before { border-radius: 12px; background: var(--pick); box-shadow: none; }
 :is(#form, #report) .seg :checked + span::before { background: #fff; }
-:is(.entry, .tiles button, .four button, .row, .primary, #setBudget, #goGift, #calDayBox .two button, #addAsset, .folds summary) { transition: scale .35s cubic-bezier(.34, 1.6, .5, 1); }
-:is(.entry, .tiles button, .four button, .row, .primary, #setBudget, #goGift, #calDayBox .two button, #addAsset, .folds summary):active { scale: .965; }
+:is(.entry, .tiles button, .four button, .row, .primary, #setBudget, #calDayBox .two button, #addAsset, .folds summary) { transition: scale .35s cubic-bezier(.34, 1.6, .5, 1); }
+:is(.entry, .tiles button, .four button, .row, .primary, #setBudget, #calDayBox .two button, #addAsset, .folds summary):active { scale: .965; }
 .folds details.opened[open] > .sub { animation: rise .3s cubic-bezier(.2, .8, .2, 1) calc(var(--n) * 35ms) backwards; }
 
 @media (prefers-reduced-motion: reduce) { *, ::backdrop { animation-duration: .01s !important; animation-iteration-count: 1 !important; transition-duration: .01s !important; transition-delay: 0s !important; } }
+
+/* 프로필: 머리글의 버튼, 펼치는 메뉴, 설정 맨 위 칸 */
+#appbar #goSearch { margin-right: -2px; }
+#face { flex: none; display: grid; place-items: center; width: 38px; height: 38px; min-height: 38px; padding: 0; border-radius: 50%; overflow: hidden; background: rgb(255 255 255 / .2); color: #fff; }
+#face img { width: 100%; height: 100%; object-fit: cover; }
+#settings #profile { display: flex; flex-wrap: wrap; align-items: center; gap: 14px; padding-top: 20px; padding-bottom: 20px; }
+#myFace { flex: none; display: grid; place-items: center; width: 60px; height: 60px; border-radius: 50%; overflow: hidden; background: var(--pick); color: var(--hi); } #myFace img { width: 100%; height: 100%; object-fit: cover; } #myFace .ico { width: 30px; height: 30px; }
+#profile > div:not(.acts) { flex: 1; min-width: 0; display: grid; } #profile strong { font-size: 18px; font-weight: 800; } #profile small { color: var(--sub); font-size: 14px; } #profile .acts { flex: 1 0 100%; display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; } #profile .acts button { display: grid; justify-items: center; align-content: center; gap: 4px; width: auto; min-height: 64px; padding: 0; border-radius: 16px; background: var(--soft); color: var(--ink); font-size: 14px; font-weight: 600; } #profile .acts .ico { color: var(--hi); }
+#meMenu { position: fixed; inset: auto; width: 220px; margin: 0; padding: 8px; border: 1px solid var(--line); border-radius: 20px; background: var(--card); color: var(--ink); box-shadow: 0 12px 36px rgb(10 14 25 / .24); }
+#meMenu:popover-open { animation: openMe .22s cubic-bezier(.3, 1.3, .5, 1); transform-origin: 100% 0; } @keyframes openMe { from { opacity: 0; scale: .85; } }
+#meMenu .who { display: flex; align-items: center; padding: 4px 2px 8px 12px; margin-bottom: 4px; border-bottom: 1px solid var(--line); } #meMenu .who span { flex: 1; display: grid; } #meMenu small { color: var(--sub); font-size: 13px; }
+#meMenu > button { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 0 12px; border-radius: 12px; background: none; color: var(--ink); font-size: 16px; font-weight: 600; text-align: left; } #meMenu button:hover { background: var(--field); } #meMenu #reload { border-radius: 50%; } #meMenu .ico { color: var(--hi); }
+@media (min-width: 1000px) {
+  #face { width: 42px; height: 42px; background: var(--card); color: var(--hi); box-shadow: 0 2px 8px rgb(20 30 80 / .14); }
+}
+@media (max-width: 999.98px) { body:not([data-page=boot], [data-page=login]) #appbar { min-height: calc(56px + env(safe-area-inset-top)); } }

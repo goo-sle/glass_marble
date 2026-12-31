@@ -1,19 +1,12 @@
-import { initializeApp } from './lib/firebase-app.js';
-import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
-import { getFirestore, collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
+import { indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
+import { collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';
+import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, forget } from './base.js?v=1';
 import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report } from './calc.js?v=61';
 
-if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
-
-// 웹용 공개 설정값(비밀이 아님). 데이터 보호는 firestore.rules가 한다.
-const fb = initializeApp({ projectId: 'uri-ledger-1f13d9', apiKey: 'AIzaSyB_ZHbL6JnS1YKexSnenOyPYbdfGqT1n-4', appId: '1:672181877975:web:a8befb53aad422d2b7c492' });
-const auth = initializeAuth(fb, { persistence: [indexedDBLocalPersistence, browserSessionPersistence] });
-const db = getFirestore(fb);
 // 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.
 // 개인은 지금 쓰지 않아 주석으로 꺼 두었다. 주석만 풀면 바꾸기 메뉴까지 함께 돌아온다(저장된 개인 내역은 그대로 있다)
 const BOOKS = { us: ['우리집 가계부', '공동 · 2명'], /* me: ['내 가계부', '개인 · 나만 보기'] */ }, book = localStorage.book in BOOKS ? localStorage.book : 'us', mine = book === 'me';
 const at = p => (mine ? ['personal', ME, ...p] : p), ref = (...p) => doc(db, ...at(p)), col = name => collection(db, ...at([name]));
-const NAMES = { icKXttirHJdlrKB44vOIH0m5VqB2: 'goosle', QvGB3fBVSmgsE7t0fRaO0LSnC1J2: 'yuri' };   // firestore.rules의 두 계정과 같아야 함
 const IDS = Object.keys(NAMES);
 // 분류 → [아이콘 선, 색]. 색은 흰 글자가 읽히는 진하기로 고를 것(캘린더 칸·구슬 위에 흰 글자를 얹는다)
 const HOUSE = 'M4 20V9l8-5 8 5v11zM9 20v-6h6v6', PIG = 'M12 4v10M8 10l4 4 4-4M4 19h16', CHART = 'M3 17l6-6 4 4 8-9M15 6h6v6', KEY = 'M8 11a4 4 0 1 0 0 8 4 4 0 0 0 0-8M11 12l9-9M16 7l3 3', SPROUT = 'M12 21v-9M12 12c0-5 3-7 8-7 0 5-3 7-8 7M12 15c0-4-3-6-8-6 0 4 3 6 8 6', BANK = 'M3 9l9-5 9 5zM5 20h14M7 10v7M12 10v7M17 10v7', COIN = 'M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v8M8 12h8', SWAP = 'M4 8h15l-4-4M20 16H5l4 4';
@@ -72,20 +65,7 @@ const bead = ([d, color]) => tint(el('span', { className: 'cico', ariaHidden: 't
 const icon = cat => bead(lookOf(cat));
 const skeleton = n => Array.from({ length: n }, () => el('div', { className: 'card skeleton', ariaHidden: 'true' }));
 const read = s => s.docs.map(d => ({ id: d.id, ...d.data() }));
-// 무료 한도(하루 읽기 5만 건)는 태평양 시간 자정에 풀린다
-const full = () => `오늘 쓸 수 있는 무료 사용량을 다 썼어요. ${new Date(Math.ceil((Date.now() - pacific()) / 864e5) * 864e5 + pacific()).toLocaleTimeString('ko', { hour: 'numeric' })}에 풀립니다. 적어 둔 기록은 그대로 있어요.`;
-const pacific = () => (new Date().toLocaleString('en', { timeZone: 'America/Los_Angeles', timeZoneName: 'short' }).endsWith('PDT') ? 7 : 8) * 36e5;
-const why = err => (err.code === 'resource-exhausted' ? full() : err.message === 'slow' ? '서버가 답하지 않아요' : err.code || err.message);
 const loadFail = err => (err.code === 'resource-exhausted' ? full() : `자료를 불러오지 못했어요. 오른쪽 위 새로고침을 눌러 주세요. (${why(err)})`);
-// 응답이 없으면 끊고 한 번 더 시도한다. job은 두 번 실행돼도 결과가 같아야 한다.
-async function limit(job, ms = 10000, tries = 2) {
-  for (;;) {
-    let timer;
-    try { return await Promise.race([job(), new Promise((_, no) => { timer = setTimeout(() => no(new Error('slow')), ms); })]); }
-    catch (err) { if (--tries < 1 || err.message !== 'slow') throw err; }
-    finally { clearTimeout(timer); }
-  }
-}
 
 // ---------- 화면 틀 ----------
 const TITLE = { home: BOOKS[book][0], gift: '경조사', report: '통계', calendar: '캘린더', stats: '통계', search: '검색', settings: '설정', assets: '자산', busy: '' };   // 읽는 화면은 가운데 안내 문구가 있어 제목을 비운다
@@ -105,11 +85,11 @@ window.show = id => {
   for (const s of ['boot', 'login', 'home', 'calendar', 'stats', 'search', 'busy', 'form', 'settings', 'assets', 'gift', 'report']) $(s).hidden = s !== id;
   $('appbar').hidden = $('nav').hidden = out;
   $('nav').inert = id === 'busy';
-  $('cancel').hidden = !['form', 'search', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('openAssets').hidden = !['home', 'calendar', 'stats', 'settings'].includes(tab); $('logo').hidden = id !== 'home'; $('reload').hidden = !['home', 'calendar', 'stats', 'settings', ...Object.keys(SIDE)].includes(tab);
+  $('cancel').hidden = !['form', 'search', 'settings', ...Object.keys(SIDE)].includes(id); $('goSearch').hidden = !['home', 'calendar', 'stats'].includes(tab); $('logo').hidden = id !== 'home'; $('face').hidden = ['form', 'search', 'busy'].includes(id);
   if (id in TITLE) say('title', id === 'report' && wide.matches ? '리포트' : TITLE[id]);
   for (const [page, b] of [['report', 'sideReport'], ...Object.entries(SIDE).map(([k, [x]]) => [k, x])]) $(b).ariaCurrent = id === page ? 'page' : null;
   if (!['search', 'form'].includes(id)) $('q').value = '';   // 검색에서 내역을 열었다 돌아오면 찾던 말이 남아 있게
-  for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : SIDE[id] ? back : from) ? 'page' : null;
+  for (const [page, b] of Object.entries(TAB)) $(b).ariaCurrent = page === tabOf(TAB[tab] ? id : id === 'assets' ? '' : SIDE[id] ? back : from) ? 'page' : null;
   // 휴대폰의 뒤로 가기가 앱을 닫지 않고 앞 화면으로 가도록 기록을 하나 둔다
   if (id !== 'home' && !['boot', 'login'].includes(id) && !history.state?.inside) history.pushState({ inside: true }, '');
   moveLens();
@@ -123,6 +103,18 @@ async function go(id) {
   return true;
 }
 for (const [page, tab] of Object.entries(TAB)) $(tab).onclick = () => go(page);
+// 프로필 메뉴. 고르면 닫고 연다(새로고침은 도는 것이 보이게 열어 둔다)
+$('meMenu').addEventListener('click', e => { const b = e.target.closest('button'); if (b && b.id !== 'reload') $('meMenu').hidePopover(); });
+$('meMenu').addEventListener('beforetoggle', () => { const f = $('face').getBoundingClientRect(), z = getComputedStyle(document.body).getPropertyValue('--z'); $('meMenu').style.top = `${f.bottom / z + 8}px`; $('meMenu').style.right = `${(document.documentElement.clientWidth - f.right) / z}px`; });
+$('meSettings').onclick = () => go('settings');
+const toDiary = async () => { if (await leave()) location.href = 'diary.html'; };
+$('goDiary').onclick = $('meDiary').onclick = toDiary;
+const drawFace = () => { for (const id of ['face', 'myFace']) { const src = face(); $(id).replaceChildren(src ? el('img', { src, alt: '' }) : svg('svg', { viewBox: '0 0 24 24', class: 'ico' }, svg('path', { d: 'M12 5a4 4 0 1 0 0 8 4 4 0 0 0 0-8M4.5 20.5a7.5 7.5 0 0 1 15 0' }))); } };
+$('myPhoto').onclick = () => $('faceFile').click();
+$('faceFile').onchange = async () => {
+  const f = $('faceFile').files[0]; $('faceFile').value = ''; if (!f) return;
+  try { await saveFace(f); drawFace(); toast('저장했습니다.'); } catch (err) { toast(err.say || `저장하지 못했어요. (${why(err)})`); }
+};
 for (const b of document.querySelectorAll('.tabs button')) b.onclick = async e => { if (await go(b.dataset.go) && !e.detail) document.querySelector(`#${cur} .tabs [aria-current]`).focus(); };   // detail 0은 키보드로 누른 것
 $('sideReport').onclick = () => go('report');
 $('goSearch').addEventListener('click', () => $('q').focus());   // 누르면 바로 적을 수 있게
@@ -240,8 +232,6 @@ for (const b of document.querySelectorAll('.closeSheet')) b.onclick = () => b.cl
 function openSheet(d) { d.showModal(); d.tabIndex = -1; d.focus(); }
 function sheet(id) { for (const p of document.querySelectorAll('.sheetError')) p.textContent = ''; openSheet($(id)); }
 
-// 봇(bot/main.py). index.html의 connect-src와 같은 주소여야 한다
-const BOT = 'https://ledger-bot-4ahxjopqpq-an.a.run.app';
 // 공동 내역이나 예산을 바꾼 뒤 봇에게 예산을 확인하게 한다(고른 %를 넘었으면 봇이 두 사람에게 알림). 로그인 토큰만 보내고, 실패하면 아침 9시 확인이 대신한다
 async function checkBudget() {
   if (mine) return;
@@ -292,7 +282,7 @@ onAuthStateChanged(auth, user => {
   if (ME && ME !== user?.uid) return location.reload();   // 앞 사람의 자료가 화면이나 변수에 남지 않게 앱을 새로 연다
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
-  drawBook(); show('home'); loadMonth(); listen(); openLink(location.hash);
+  drawBook(); drawFace(); show('home'); loadMonth(); live.listen(); openLink(location.hash); readFace().then(x => x && drawFace()).catch(() => {});
 });
 
 // 아이디만 기억한다. 비밀번호는 앱이 저장하지 않고 휴대폰의 암호 저장 기능에 맡긴다
@@ -389,7 +379,7 @@ async function loadSearch() {
   try { await loadAll(); if (auth.currentUser) drawSearch(); } catch (err) { if (!all) say('found', `자료를 불러오지 못했어요. 검색 탭을 다시 눌러 주세요. (${why(err)})`); }
 }
 async function loadSettings() {
-  say('whoami', NAMES[ME]); drawSettings(); drawPush();
+  drawSettings(); drawPush();
   try { await limit(loadShared); say('settingsError', ''); drawSettings(); } catch (err) { say('settingsError', `설정을 불러오지 못했어요. (${why(err)})`); }
 }
 
@@ -429,11 +419,11 @@ $('reload').onclick = async () => {
   if (b.classList.contains('spin')) return;
   b.classList.add('spin');
   // 금방 끝나도 한 바퀴는 돌아 눌린 것이 보이게
-  Promise.allSettled([LOAD[cur]?.(), new Promise(r => setTimeout(r, 800))]).then(() => b.classList.remove('spin'));
+  Promise.allSettled([LOAD[cur]?.(), new Promise(r => setTimeout(r, 800))]).then(() => { b.classList.remove('spin'); $('meMenu').hidePopover(); });
   const html = await fetch('./', { cache: 'reload' }).then(r => (r.ok ? r.text() : '')).catch(() => '');
   const v = html.match(/app\.js(\?v=\d+)/)?.[1];
   // 확인하는 사이 입력 화면이나 창을 열었으면 적던 내용이 사라지지 않게 그대로 둔다
-  if (v && v !== new URL(import.meta.url).search && !$('reload').hidden && !document.querySelector('dialog[open]')) location.reload();
+  if (v && v !== new URL(import.meta.url).search && !['form', 'busy'].includes(cur) && !document.querySelector('dialog[open]')) location.reload();
 };
 // 배우자가 적은 것은 앱으로 돌아올 때 새로 불러온다
 let thisMonth = month;
@@ -447,30 +437,11 @@ document.addEventListener('visibilitychange', () => {
 });
 
 // ---------- 실시간 ----------
-// 내용은 Firestore에만 있고, 여기에는 '방금 바뀌었다'는 시각 하나만 둔다(database.rules.json). 저장은 이 연결을 거치지 않아 끊겨도 막히지 않는다
-// index.html의 connect-src와 같은 주소여야 한다
-const SIGNAL = 'https://uri-ledger-1f13d9-default-rtdb.asia-southeast1.firebasedatabase.app/';
-const signalUrl = async () => `${SIGNAL}${mine ? `me/${ME}` : 'us'}.json?auth=${await auth.currentUser.getIdToken()}`;
-let live = null, opening = false, retry = 0, wait = 1000, lastSignal, due = false, quiet = 0;
+const live = signal(() => (mine ? `me/${ME}` : 'us'), news => { if (news) due = true; catchUp(); });
+let due = false, quiet = 0;
 // 저장·삭제는 모두 이것으로 끝내야 다른 휴대폰에 바로 보인다
-async function commit(batch) { await batch.commit(); ping(); }
-async function ping(again = true) {
-  quiet = Date.now() + 3000;   // 내가 저장한 신호로 새 내역 표시가 끊기지 않게 잠시 뒤에 다시 읽는다
-  try { if (!(await fetch(await signalUrl(), { method: 'PUT', keepalive: true, body: '{".sv":"timestamp"}' })).ok) throw 0; }
-  catch { if (again) setTimeout(() => auth.currentUser && ping(false), 3000); }   // 그래도 안 되면 아래의 watch가 알아낸다
-}
-async function listen() {
-  if (live || opening || document.hidden || !auth.currentUser) return;
-  opening = true; clearTimeout(retry);
-  try {
-    const es = live = new EventSource(await signalUrl());
-    // 처음 연결할 때도 지금 값이 오므로, 끊겨 있던 사이에 바뀐 것도 알 수 있다
-    es.addEventListener('put', e => { const v = JSON.parse(e.data).data; wait = 1000; if (lastSignal !== undefined && v !== lastSignal) due = true; lastSignal = v; catchUp(); });
-    for (const k of ['error', 'cancel', 'auth_revoked']) es.addEventListener(k, () => { if (live === es) again(); });   // 로그인 토큰은 1시간마다 바뀌므로 새 토큰으로 다시 연다
-  } catch { again(); } finally { opening = false; }
-}
-function hangUp() { live?.close(); live = null; clearTimeout(retry); }
-function again() { hangUp(); retry = setTimeout(listen, wait); wait = Math.min(wait * 2, 60000); }
+// 내가 저장한 신호로 새 내역 표시가 끊기지 않게 잠시 뒤에 다시 읽는다. 신호를 못 보내면 다른 휴대폰의 watch가 알아낸다
+async function commit(batch) { await batch.commit(); quiet = Date.now() + 3000; live.ping(); }
 // 적는 중·창이 열림·여러 건 고르는 중에는 화면을 건드리지 않고, 끝난 뒤에 따라잡는다
 const LIVE = ['home', 'calendar', 'stats', 'report', 'search', 'gift', 'assets', 'settings'];
 // 누르는 동안과 손을 뗀 직후에 다시 그리면 누르던 줄이 사라져 길게 누르기나 클릭이 끊긴다
@@ -483,11 +454,10 @@ function catchUp() {
   due = false; seen = new Map(); LOAD[cur]();
 }
 setInterval(catchUp, 1000);
-document.addEventListener('visibilitychange', () => { if (document.hidden) hangUp(); else { wait = 1000; listen(); } });
 // 신호를 못 받을 때를 대비해 가장 늦게 저장된 내역 1건과 건수를 직접 묻는다(한 번에 읽기 2건). 연결돼 있으면 1분, 끊겼으면 10초마다
 let lastSeen = '', asking = false, turn = 0;
 async function watch() {
-  if (asking || busyNow() || live?.readyState === 1 && ++turn % 6) return;
+  if (asking || busyNow() || live.on() && ++turn % 6) return;
   asking = true;
   try {
     const [top, n] = await limit(() => Promise.all([getDocs(query(col('expenses'), orderBy('at', 'desc'), first(1))), getCount(col('expenses'))]), 10000, 1);
@@ -1202,7 +1172,7 @@ function trouble(err, what) {
 
 $('add').onclick = () => { addRow({ name: '', amount: 0, cat: catNow() || catsOf('out')[0] }).focus(); refreshCommon(); check(); };
 $('addPhoto').onclick = () => $('itemFile').click();
-$('cancel').onclick = () => go(cur === 'search' ? 'home' : SIDE[cur] ? back : from);
+$('cancel').onclick = () => go(['search', 'settings'].includes(cur) ? 'home' : SIDE[cur] ? back : from);
 
 // ---------- 자산 ----------
 // 종류 → [그림, 저축 기록을 연결하면 고를 분류]
@@ -1410,7 +1380,7 @@ function drawReport(s, failed) {
 function drawBook() {
   $('topBook').hidden = Object.keys(BOOKS).length < 2;   // 하나뿐이면 바꿀 것이 없다
   for (const b of document.querySelectorAll('.bookName')) b.textContent = BOOKS[book][0];
-  say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); say('bookUser', NAMES[ME]); document.body.dataset.book = book; dress();
+  say('topBookName', mine ? '개인' : '공동'); say('sideBookSub', BOOKS[book][1]); for (const b of document.querySelectorAll('.nick')) b.textContent = NICK[NAMES[ME]]; document.body.dataset.book = book; dress();
   $('bookList').replaceChildren(...Object.entries(BOOKS).map(([k, [name, sub]]) => el('button', { className: 'entry', ariaCurrent: k === book ? 'true' : null, onclick: () => changeBook(k) },
     el('span', { className: `mark ${k}`, ariaHidden: 'true', textContent: name[0] }), el('span', { className: 'what' }, el('strong', { textContent: name }), el('small', { textContent: sub })))));
   say('budgetNote', `${mine ? '' : '두 사람에게 똑같이 적용됩니다. '}비워 두면 예산을 쓰지 않습니다.`);
@@ -1508,7 +1478,7 @@ $('pwForm').onsubmit = e => submit(e, async () => {
 $('logout').onclick = async () => {
   if (!await ask('로그아웃할까요?', '이 휴대폰의 알림도 꺼집니다. 다시 쓰려면 비밀번호가 필요합니다.', '로그아웃')) return;
   try { await pushOff(await pushSub()); } catch { /* 알림을 못 꺼도 로그아웃은 한다 */ }
-  signOut(auth);
+  forget(); signOut(auth);
 };
 
 // ---------- 토스 결제 연결 ----------
@@ -1577,6 +1547,12 @@ $('pushRow').onchange = async () => {
 };
 // 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
 async function openLink(link) {
+  // 다이어리에서 로그인·비밀번호·로그아웃을 하러 온 것
+  if (['#diary', '#password', '#logout'].includes(link) && auth.currentUser) {
+    history.replaceState(history.state, '', './');
+    if (link === '#diary') return toDiary();
+    await go('settings'); return $(link === '#logout' ? 'logout' : 'openPw').click();
+  }
   const [, id, m] = /^#(home|stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
   if (!id || !auth.currentUser || !await leave()) return;
   if (mine) { localStorage.book = 'us'; history.replaceState(history.state, '', link); return location.reload(); }   // 알림은 공동 가계부의 것
