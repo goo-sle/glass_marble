@@ -625,7 +625,7 @@ body { padding-top: 0; }
 #nav .views button:nth-child(5) { --t: #f3bcc8; }
 .memHead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 4px 20px; }
 .memHead h1 { margin: 0; }
-.memFind { display: grid; grid-template-columns: minmax(0, 1fr) 96px; gap: 8px; flex: 0 1 380px; }
+.memFind { display: grid; grid-template-columns: 104px minmax(0, 1fr) 88px; gap: 8px; flex: 0 1 480px; }
 .memFind > * { min-width: 0; height: 44px; border: 1px solid var(--rule); border-radius: 8px; padding: 0 10px; background: #fff; color: var(--ink); font-size: 16px; }
 .album { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 24px 20px; padding: 0 4px 16px; }
 .album h2, .album p { grid-column: 1 / -1; margin: 10px 0 -8px; font: 400 25px var(--hand); }

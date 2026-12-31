@@ -597,7 +597,7 @@ for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { held
 const toBook = v => { localStorage.diaryBook = v; leave(() => location.reload()); };
 const bookPick = () => h('div', { className: 'books', role: 'group', 'aria-label': '다이어리 고르기' }, [['', '내 다이어리'], ['us', '공용 다이어리']].map(([v, n]) => h('button', { 'aria-pressed': US === !!v, onclick: () => { if (US !== !!v) toBook(v); } }, n)));
 // 노션 "우리, 함께한 시간들". 공용 다이어리에만 나온다. 노션 키는 봇에만 있고, 봇이 로그인한 두 사람에게만 읽어 준다(저장하지 않는다)
-let memOn = null, memTop = 0, mems = null, memWait = false;
+let memOn = null, memTop = 0, memPick = ['', '', ''], mems = null, memWait = false;
 const askMems = async id => { const r = await fetch(`${BOT}/memories`, { method: 'POST', body: await auth.currentUser.getIdToken() + (id ? '\n' + id : ''), signal: AbortSignal.timeout(40000) }); if (!r.ok) throw Error(r.status); return r.json(); };
 // 목록은 제목·날짜만 받고, 글과 사진은 화면에 보이는 것부터 하나씩 받는다. 한꺼번에 세 개까지(노션이 1초에 3번쯤만 받아 준다)
 const line = []; let going = 0;
@@ -653,10 +653,11 @@ function memSheet() {
       m.full ? null : h('p', { className: 'note', role: 'status' }, m.bad ? '글과 사진을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.' : '불러오는 중...'),
       m.x ? h('p', { className: 'memText' }, m.x.split(/(https?:\/\/\S+)/).map((t, i) => i % 2 ? linkKey(t) : t)) : null);
   }
-  const q = h('input', { type: 'search', placeholder: '제목, 가게, 메뉴 찾기', 'aria-label': '기록 찾기', oninput: () => paint() }), kind = h('select', { 'aria-label': '종류', onchange: () => paint() }, h('option', { value: '' }, '전체'), [...new Set(all.map(m => m.c).filter(Boolean))].map(c => h('option', {}, c))), list = h('div', { className: 'album' });
-  const paint = () => { const w = q.value.trim().toLowerCase(), hit = all.filter(m => (!kind.value || m.c === kind.value) && (!w || [m.t, m.p, m.r, m.x].join(' ').toLowerCase().includes(w))); let y = '';
+  const q = h('input', { type: 'search', placeholder: '제목, 가게 찾기', 'aria-label': '기록 찾기', oninput: () => paint() }), kind = h('select', { 'aria-label': '종류', onchange: () => paint() }, h('option', { value: '' }, '전체'), [...new Set(all.map(m => m.c).filter(Boolean))].map(c => h('option', {}, c))), year = h('select', { 'aria-label': '연도', onchange: () => paint() }, h('option', { value: '' }, '모든 해'), [...new Set(all.map(m => m.d.slice(0, 4)))].map(y => h('option', { value: y }, y + '년'))), list = h('div', { className: 'album' });
+  [year.value, q.value, kind.value] = memPick;   // 글을 보고 돌아와도 고른 것이 남아 있게
+  const paint = () => { memPick = [year.value, q.value, kind.value]; const w = q.value.trim().toLowerCase(), hit = all.filter(m => m.d.startsWith(year.value) && (!kind.value || m.c === kind.value) && (!w || [m.t, m.p, m.r, m.x].join(' ').toLowerCase().includes(w))); let y = '';
     list.replaceChildren(...hit.flatMap(m => y === (y = m.d.slice(0, 4)) ? [snapCard(m)] : [h('h2', {}, y + '년'), snapCard(m)]), ...(hit.length ? [] : [h('p', {}, all.length ? '찾는 기록이 없어요' : memNote())])); };
-  paint(); return h('section', { className: 'sheet mems' }, h('div', { className: 'memHead' }, h('h1', {}, '우리, 함께한 시간들'), h('div', { className: 'memFind' }, q, kind)), list);
+  paint(); return h('section', { className: 'sheet mems' }, h('div', { className: 'memHead' }, h('h1', {}, '우리, 함께한 시간들'), h('div', { className: 'memFind' }, year, q, kind)), list);
 }
 // DATE, D-DAY, COMMENT: 두 다이어리의 메인이 같이 쓴다
 function heads(d) {
