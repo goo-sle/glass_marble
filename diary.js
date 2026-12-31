@@ -655,7 +655,7 @@ function showPics(m, at) {
   document.body.append(box); box.showModal(); row.scrollLeft = at * row.clientWidth; count();
 }
 const snapCard = m => {
-  const e = h('button', { className: 'snap', onclick: () => { memTop = view === 'mem' ? scrollY : 0; view = 'mem'; memOn = m; draw(); scrollTo(0, 0); } }, shotPic(m.g?.[0]), h('b', {}, m.t), h('small', {}, `${+m.d.slice(5, 7)}월 ${+m.d.slice(8)}일`, m.g?.length ? h('span', {}, `사진 ${m.g.length}장`) : null));
+  const e = h('button', { className: 'snap', onclick: () => { memTop = view === 'mem' ? scrollY : 0; view = 'mem'; memOn = m; draw(); scrollTo(0, 0); } }, shotPic(m.v || m.g?.[0]), h('b', {}, m.t), h('small', {}, `${+m.d.slice(5, 7)}월 ${+m.d.slice(8)}일`, m.g?.length ? h('span', {}, `사진 ${m.g.length}장`) : null));
   if (Date.now() - (m.full || 0) > 3e6) { e.mem = m; seeMem.observe(e); } return e;
 };
 // 공용 메인: 최근 추억을 골라 바로 연다. PC는 넷, 휴대폰은 여덟을 옆으로 넘긴다
