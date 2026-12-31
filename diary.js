@@ -202,8 +202,9 @@ function drop(d, i) {
   $('note').append(h('button', { onclick: () => { tellAll(''); const l = edit(d).tasks; if (l.some(x => x?.t === t.t)) return; if (l.filter(x => x?.t).length >= ROWS) return tellAll(`하루에 ${ROWS}개까지 적을 수 있어요`, 2500); l.splice(i, 0, t); commit(); draw(); } }, '되돌리기'));
 }
 const dropKey = (d, i, name) => h('button', { className: 'drop', title: '지우기', 'aria-label': name + ' 지우기', onclick: () => drop(d, i) }, svg('<path d="M6 6l12 12M18 6L6 18"/>'));
-// 공용의 할 일은 분류 없이 했는지만 표시하고, 형광펜은 한 색으로 칠한다
+// 공용의 할 일은 분류 없이 했는지 표시를 앞에 두고, 형광펜은 한 색으로 칠한다
 const PINK = 5;
+function setMark(d, i, m) { const y = edit(d).tasks[i], was = y.m; if (was === 3) carry(d, y, false); y.m = m; if (m === 3) carry(d, y, true); commit(); return was; }
 function taskRow(page, d, i, grow) {
     const t = get(d).tasks[i], mark = h('button', { className: 'mark' }), input = h('input', { value: t?.t || '', 'aria-label': `할 일 ${i + 1}`, maxLength: 60 });
     const cur = () => get(d).tasks[i]; let want = null;   // 글을 적기 전에 고른 분류
@@ -211,8 +212,8 @@ function taskRow(page, d, i, grow) {
     input.oninput = () => { const q = edit(d); q.tasks[i] = { c: US ? PINK : want ?? pen, m: 0, ...(q.tasks[i]?.t ? q.tasks[i] : {}), t: input.value }; if (!input.value) q.tasks[i] = { t: '', c: null, m: 0 }; save(); paint(); paintCats(page, d); };
     input.onchange = commit;
     input.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) { grow(i); page.querySelectorAll('.task input')[i + 1]?.focus(); } };
-    mark.onclick = () => { const q = edit(d), x = q.tasks[i]; if (!x?.t) { input.focus(); return tellAll('할 일을 먼저 적어 주세요', 2500); } if (US) { x.m = x.m === 1 ? 0 : 1; commit(); return paint(); } pickMark(mark, x.m || 0, m => { const y = edit(d).tasks[i], was = y.m; if (was === 3) carry(d, y, false); y.m = m; if (m === 3) carry(d, y, true); commit(); paint(); const next = book.querySelector(`[data-d="${move(d, 1)}"]`); if (next && (m === 3 || was === 3)) { next.replaceWith(planPage(move(d, 1))); paintAll(); } }); };
-    const line = h('div', { className: 'task' }, US ? null : h('button', { className: 'cat', title: '분류 고르기', 'aria-haspopup': 'dialog', onclick: e => { const q = edit(d), b = e.currentTarget; if (!q.tasks[i]?.t) return pickCat(b, want ?? -1, c => { want = c; b.textContent = S.pens[c]; input.focus(); }); pickCat(b, q.tasks[i].c, c => { edit(d).tasks[i].c = c; commit(); paint(); paintCats(page, d); }); } }), input, mark, dropKey(d, i, `할 일 ${i + 1}`));
+    mark.onclick = () => { const q = edit(d), x = q.tasks[i]; if (!x?.t) { input.focus(); return tellAll('할 일을 먼저 적어 주세요', 2500); } pickMark(mark, x.m || 0, m => { const was = setMark(d, i, m); paint(); const next = book.querySelector(`[data-d="${move(d, 1)}"]`); if (next && (m === 3 || was === 3)) { next.replaceWith(planPage(move(d, 1))); paintAll(); } }); };
+    const line = h('div', { className: 'task' }, US ? mark : h('button', { className: 'cat', title: '분류 고르기', 'aria-haspopup': 'dialog', onclick: e => { const q = edit(d), b = e.currentTarget; if (!q.tasks[i]?.t) return pickCat(b, want ?? -1, c => { want = c; b.textContent = S.pens[c]; input.focus(); }); pickCat(b, q.tasks[i].c, c => { edit(d).tasks[i].c = c; commit(); paint(); paintCats(page, d); }); } }), input, US ? null : mark, dropKey(d, i, `할 일 ${i + 1}`));
     paint();
     return line;
 }
@@ -697,7 +698,7 @@ function homePages() {
   if (!US) return [minePage()];
   const d = today(), p = get(d), c = `--c: ${dayColor(d)}`;
   const list = h('div', { className: 'todo' });
-  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t || t.m === 3 ? [] : [h('div', { className: 'todoRow' }, h('button', { 'aria-pressed': t.m === 1, onclick: () => { const x = edit(d).tasks[i]; x.m = x.m === 1 ? 0 : 1; commit(); paint(); } }, h('i', {}, t.m ? svg(MARK[t.m]) : null), h('span', { style: t.m === 1 ? `background: ${COLORS[PINK]}` : '' }, t.t)), dropKey(d, i, t.t))]));
+  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t ? [] : [h('div', { className: 'todoRow' }, h('button', { 'aria-label': `${t.t}: ${SAID[t.m || 0]}`, 'aria-haspopup': 'dialog', onclick: e => pickMark(e.currentTarget, t.m || 0, m => { setMark(d, i, m); paint(); }) }, h('i', {}, t.m ? svg(MARK[t.m]) : null), h('span', { style: t.m === 1 ? `background: ${COLORS[PINK]}` : '' }, t.t)), dropKey(d, i, t.t))]));
   paint();
   const add = plusKey(() => draftRow(list, d, paint));
   const sheet = (name, ...k) => h('article', { className: 'page home', style: c, 'aria-label': name }, ...k);

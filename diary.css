@@ -774,6 +774,7 @@ body:has(#boot) #tools { visibility: hidden; }
 /* 창이 떠 있으면 뒤 화면은 멈춘다 */
 html:has(dialog[open]), html:has([popover]:popover-open) { overflow: hidden; }
 dialog, [popover] { overscroll-behavior: contain; }
+.us .task .mark { width: 34px; place-items: center start; }
 /* 창 맨 아래 닫기/저장 */
 /* 창의 아래 여백까지 덮어, 붙어 있는 동안 버튼 밑으로 글이 비치지 않게 한다 */
 .foot { --p: 14px; position: sticky; z-index: 1; bottom: calc(-1 * var(--p)); display: flex; gap: 8px; margin: 4px 0 calc(-1 * var(--p)); padding: 8px 0 var(--p); background: var(--paper); }
