@@ -1,7 +1,7 @@
 // 부부 다이어리: 내 다이어리(나만 봄)와 공용 다이어리(두 사람). 로그인은 가계부와 함께 쓴다
 import { onAuthStateChanged } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from './lib/firebase-firestore-lite.js';
-import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace } from './base.js?v=2';
+import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace, changePw, logOut } from './base.js?v=3';
 import { holidays, nextDay, only, setCats, feastColor } from './calc.js?v=62';
 import makeIsle from './isle.js?v=1';
 import wedArt from './wed.js?v=1';
@@ -116,7 +116,7 @@ async function pull(left = []) {
 let stale = false;
 // 커서만 두고 20초 넘게 쓰지 않으면 적는 중이 아니다(적는 대로 저장되는 칸만)
 let typed = 0; for (const e of ['focusin', 'input']) addEventListener(e, () => { typed = Date.now(); }, true);
-const typing = () => { const e = document.activeElement; return e?.matches('input, textarea, select') && (Date.now() - typed < 2e4 || !e.matches('.line, .comment input, .notes textarea, .task input')); };
+const typing = () => { const e = document.activeElement; return e?.matches('input, textarea, select') && (Date.now() - typed < 2e4 || !e.matches('.line input, .comment input, .notes textarea, .task input')); };
 const busy = () => held || document.hidden || typing() || document.querySelector('dialog[open], [popover]:popover-open, .turn');
 let pulling = false;
 async function catchUp() {
@@ -278,15 +278,15 @@ function weekSheet() {
     const d = move(first, i), p = get(d), w = !US && S.weather[d], m = minutes(p), list = p.tasks.filter(t => t?.t);
     return h('button', { className: 'wday' + (d === today() ? ' today' : ''), style: `--c: ${dayColor(d)}`, onclick: () => open(d) }, h('span', { className: 'd' }, String(+d.slice(8)), h('small', {}, KDOW[i])),
       h('span', { className: 'mini' }, w ? [svg(sky(w.code)[1]), h('span', {}, `${w.min}° / ${w.max}°`)] : null),
-      h('span', { className: 'lines' }, marksOf(d.slice(0, 7))[d] ? h('div', {}, marksOf(d.slice(0, 7))[d].map(markTag)) : null, h('div', {}, p.off ? 'DAY OFF' : p.comment), h('div', { className: 'note', style: 'margin: 0; font-size: 16px' }, list.map(t => t.t).join(', '))),
+      h('span', { className: 'lines' }, marksOf(d.slice(0, 7))[d] ? h('div', {}, marksOf(d.slice(0, 7))[d].map(markTag)) : null, holiday(d) || OFF(d) ? h('div', {}, holiday(d) ? h('span', { className: 'mark1' }, holiday(d) + ' ') : null, OFF(d) ? h('span', { className: 'offTag' }, OFF(d)) : null) : null, h('div', {}, p.off ? 'DAY OFF' : p.comment), h('div', { className: 'note', style: 'margin: 0; font-size: 16px' }, list.map(t => h('span', { className: 'did' }, h('i', { role: 'img', 'aria-label': SAID[t.m || 0] }, t.m ? svg(MARK[t.m]) : null), t.t)))),
       h('span', { className: 'sum' }, m ? (span(m)) : ''));
   }));
 }
 function monthSheet() {
   const first = at.slice(0, 8) + '01', many = new Date(Date.UTC(+at.slice(0, 4), +at.slice(5, 7), 0)).getUTCDate(), marks = marksOf(at.slice(0, 7));
   return h('section', { className: 'sheet' }, h('div', { className: 'monthHead' }, h('h1', {}, `${at.slice(0, 4)}년 ${+at.slice(5, 7)}월`), offKey(at.slice(0, 7))), h('div', { className: 'month' }, ([...KDOW]).map(x => h('span', {}, x)), Array.from({ length: dow(first) }, () => h('i', {})), Array.from({ length: many }, (_, i) => {
-    const d = move(first, i), p = get(d), w = !US && S.weather[d], m = minutes(p), list = p.tasks.filter(t => t?.t);
-    return h('button', { className: (d === today() ? 'today ' : '') + offCls(d), style: `--c: ${dow(d) % 6 && !holiday(d) ? 'var(--ink)' : dayColor(d)}`, 'aria-label': d, onclick: () => open(d) }, h('span', { className: 'n' }, h('b', {}, String(i + 1)), !US && p.mood ? (x => (x.classList.add('face'), x))(moodPic(p.mood)) : w ? svg(sky(w.code)[1]) : null), OFF(d) ? h('span', { className: 'offTag' }, OFF(d)) : null, (marks[d] || []).map(markTag), h('span', { className: 't' }, p.off ? 'DAY OFF' : p.comment || holiday(d)), list.length ? h('span', {}, `할 일 ${list.filter(t => t.m === 1).length}/${list.length}`) : null, m ? h('span', {}, (span(m))) : null);
+    const d = move(first, i), p = get(d), w = !US && S.weather[d], m = minutes(p), list = p.tasks.filter(t => t?.t && t.m !== 3);
+    return h('button', { className: (d === today() ? 'today ' : '') + offCls(d), style: `--c: ${dow(d) % 6 && !holiday(d) ? 'var(--ink)' : dayColor(d)}`, 'aria-label': d, onclick: () => open(d) }, h('span', { className: 'n' }, h('b', {}, String(i + 1)), !US && p.mood ? (x => (x.classList.add('face'), x))(moodPic(p.mood)) : w ? svg(sky(w.code)[1]) : null), OFF(d) ? h('span', { className: 'offTag' }, OFF(d)) : null, (marks[d] || []).map(markTag), holiday(d) ? h('span', { className: 't mark1' }, holiday(d)) : null, h('span', { className: 't' }, p.off ? 'DAY OFF' : p.comment), list.length ? h('span', {}, `할 일 ${list.filter(t => t.m === 1).length}/${list.length}`) : null, m ? h('span', {}, (span(m))) : null);
   })));
 }
 
@@ -312,8 +312,23 @@ function profile() {
   const pic = h('span', { className: 'myface' }, faceImg()), say = h('small', { role: 'status' });
   const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async () => {
     try { await saveFace(pick.files[0]); pic.replaceChildren(faceImg()); drawNav(); say.textContent = ''; } catch (err) { say.textContent = err.say || `저장하지 못했어요. (${why(err)})`; } pick.value = ''; } });
-  return h('div', { className: 'profile' }, pic, h('div', {}, h('strong', {}, MYNAME), say), h('div', { className: 'acts' }, [['M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6', '사진 변경', () => pick.click()], ['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', '비밀번호', () => { location.href = LEDGER + '#password'; }], ['M14 4H5v16h9M10 12h10M16 8l4 4-4 4', '로그아웃', () => { location.href = LEDGER + '#logout'; }]].map(([p, n, f]) => h('button', { onclick: f }, svg(`<path d="${p}"/>`), n))), pick);
+  return h('div', { className: 'profile' }, pic, h('div', {}, h('strong', {}, MYNAME), say), h('div', { className: 'acts' }, [['M4 8h4l2-3h4l2 3h4v11H4zM12 10a3 3 0 1 0 0 6 3 3 0 0 0 0-6', '사진 변경', () => pick.click()], ['M6 11h12v9H6zM8.500 11V8a3.500 3.500 0 0 1 7 0v3', '비밀번호', () => askPw(() => { say.textContent = '비밀번호를 바꿨어요'; })], ['M14 4H5v16h9M10 12h10M16 8l4 4-4 4', '로그아웃', askOut]].map(([p, n, f]) => h('button', { onclick: f }, svg(`<path d="${p}"/>`), n))), pick);
 }
+// 설정 위에 뜨는 작은 창. job이 실패하면 창 안에 이유를 보여 준다
+function ask(name, kids, label, job) {
+  const say = h('p', { className: 'note', role: 'alert' }), ok = h('button', { className: 'ok' }, label);
+  const box = h('dialog', { 'aria-label': name, onclose: () => box.remove() }, h('form', { onsubmit: async e => { e.preventDefault(); say.textContent = ''; ok.disabled = true; try { await job(); box.close(); } catch (err) { say.textContent = err.say || why(err); } ok.disabled = false; } }, h('h2', {}, name), ...kids, say, foot(() => box.close(), ok)));
+  document.body.append(box); box.showModal();
+}
+function askPw(done) {
+  const field = (name, auto) => h('input', { type: 'password', placeholder: name, 'aria-label': name, autocomplete: auto, required: true }), old = field('지금 비밀번호', 'current-password'), next = field('새 비밀번호', 'new-password'); next.minLength = 6;
+  ask('비밀번호 변경', [h('input', { value: NAMES[ME], autocomplete: 'username', hidden: true }), old, next, h('p', { className: 'note' }, '6자리 이상, 다른 곳에서 쓰지 않는 비밀번호로 정해 주세요.')], '저장', async () => { await changePw(old.value, next.value); done(); });
+}
+// 로그아웃하면 이 기기에 남은 글을 지우므로, 저장하지 못한 것이 있으면 하지 않는다. first를 켜 두면 그 뒤로는 저장도 남기기도 하지 않는다
+const askOut = () => ask('로그아웃할까요?', [h('p', {}, '이 휴대폰의 캐시북 알림도 꺼집니다. 다시 쓰려면 비밀번호가 필요합니다.')], '로그아웃', async () => {
+  await flush(); if (unsaved().length) throw { say: '아직 저장하지 못한 글이 있어 로그아웃하지 않았어요. 인터넷 연결을 확인하고 다시 눌러 주세요.' };
+  first = true; try { await logOut(); } catch { location.reload(); }
+});
 function openMe() {
   const box = $('me'), b = $('face').getBoundingClientRect();
   const row = (icon, name, onclick) => h('button', { onclick }, svg(icon), name);
@@ -381,8 +396,8 @@ function planPage(d) {
   page.append(
     h('header', { className: 'top' }, h('h2', {}, WHEN(title(d) + ' ', h('b', {}, KDOW[dow(d)] + '요일')), holiday(d) ? h('small', {}, holiday(d)) : null, OFF(d) ? h('small', { className: 'offTag' }, (p => isYuri(p) ? '유리 ' : '')(seen(d.slice(0, 7))) + OFF(d)) : null), moodRow(d)),
     weatherRow(d),
-    near.length ? h('div', { className: 'chips' }, near.map(x => h('button', { onclick: e => openDays(e.currentTarget) }, h('b', {}, x.date === d ? '오늘' : 'D-' + (num(x.date) - num(d))), ' ' + x.name))) : '',
-    h('input', { className: 'line', value: p.comment, placeholder: '오늘 한 줄', 'aria-label': '오늘 한 줄', maxLength: 60, oninput: e => { edit(d).comment = e.target.value; save(); }, onchange: commit }),
+    near.length ? h('div', { className: 'chips' }, near.map(x => h('button', { onclick: e => openDays(e.currentTarget, d) }, h('b', {}, x.date === d ? '오늘' : 'D-' + (num(x.date) - num(d))), ' ' + x.name))) : '',
+    h('div', { className: 'line' }, commentBox(d), h('button', { className: 'dayoff', 'aria-pressed': p.off, onclick: () => flipOff(d) }, '쉬는 날')),
     carryBox(d) || '',
     h('section', { className: 'colL' }, h('h3', {}, '할 일'), tasks, more, habitHead(), planHabits(d), h('h3', {}, '기록'), h('div', { className: 'keep' }, photoBox(d), h('div', { className: 'notes' }, memoAt.map(i => h('textarea', { value: p.memo[i] || '', placeholder: '자유롭게 적어 보세요', 'aria-label': `메모 ${i + 1}`, maxLength: 400, oninput: e => { const q = edit(d); q.memo = [...q.memo]; q.memo[i] = e.target.value; save(); }, onchange: commit })))),
       d > today() ? null : purse(d, d === today() ? '오늘 쓴 돈' : '이날 쓴 돈')),
@@ -394,9 +409,9 @@ function planPage(d) {
 function review(first) {
   const ds = Array.from({ length: 7 }, (_, i) => move(first, i)), by = COLORS.map(() => 0); let all = 0, done = 0;
   for (const d of ds) { const p = get(d); if (!p.off) for (const v of Object.values(p.time)) if (v !== MEAL) by[v] += 10; for (const t of p.tasks) if (t?.t && t.m !== 3) { all++; if (t.m === 1) done++; } }
-  const sum = by.reduce((a, b) => a + b, 0), spent = ds.reduce((a, d) => a + spentOn(d), 0);
+  const sum = by.reduce((a, b) => a + b, 0), spent = ds.reduce((a, d) => a + spentOn(d), 0), paidAll = [ds[0], ds[6]].map(d => paid(d, spent)).find(x => x !== won(spent)) || won(spent);   // 두 달에 걸친 주는 한쪽이라도 못 읽었으면 그렇게 알린다
   return h('div', { className: 'review' },
-    h('div', { className: 'nums' }, [['할 일', all ? `${done} / ${all}` : '없음'], ...(US ? [] : S.habits).map((n, i) => [n, `${ds.filter(d => get(d).habit[i]).length}일`]).filter(([n]) => n), ['쓴 돈', won(spent)]].map(([a, b]) => h('div', {}, h('small', {}, a), h('b', {}, b)))),
+    h('div', { className: 'nums' }, [['할 일', all ? `${done} / ${all}` : '없음'], ...(US ? [] : S.habits).map((n, i) => [n, `${ds.filter(d => get(d).habit[i]).length}일`]).filter(([n]) => n), ['쓴 돈', paidAll]].map(([a, b]) => h('div', {}, h('small', {}, a), h('b', {}, b)))),
     sum ? h('div', { className: 'mixbar' }, by.map((v, i) => v ? h('i', { style: `flex-grow: ${v}; background: ${COLORS[i]}` }) : null)) : null, sum ? h('div', { className: 'mixkey' }, by.map((v, i) => v ? h('span', { style: `--p: ${COLORS[i]}` }, `${S.pens[i]} ${span(v)}`) : null)) : null,
     US ? null : h('div', { className: 'moodline', 'aria-label': '이 주의 기분' }, ds.map((d, i) => h('span', {}, get(d).mood ? moodPic(get(d).mood) : h('i', {}), KDOW[i]))));
 }
@@ -495,7 +510,7 @@ const paid = (d, n) => { const g = US && (spent(d.slice(0, 7)), got[d.slice(0, 7
 // 그날과 그달 쓴 돈을 나란히. 내 다이어리에서는 여기를 눌러 적는다
 const purse = (d, name) => h('button', { className: 'purse', 'aria-haspopup': 'dialog', onclick: e => openSpend(e.currentTarget, d) }, [[name, spentOn(d)], [d.slice(0, 7) === today().slice(0, 7) ? '이번 달 쓴 돈' : `${+d.slice(5, 7)}월 쓴 돈`, spentMonth(d.slice(0, 7))]].map(([n, v]) => h('span', {}, h('small', {}, n), h('b', {}, paid(d, v)))), US ? null : svg('<path d="M12 5v14M5 12h14"/>'));
 function openSpend(b, d) {
-  if (US) return slip(b, '쓴 돈', h('h3', {}, `${title(d)} 쓴 돈`), ...(spendOf(d).length ? spendOf(d).map(x => h('div', { className: 'habitRow' }, h('span', {}, x.t || '쓴 돈'), h('b', {}, won(x.n)))) : [h('p', {}, '캐시북에 적은 지출이 없어요')]), h('a', { className: 'toLedger', href: `${LEDGER}#calendar=${d.slice(0, 7)}` }, '캐시북에서 보기'));
+  if (US) return slip(b, '쓴 돈', h('h3', {}, `${title(d)} 쓴 돈`), ...(spendOf(d).length ? spendOf(d).map(x => h('div', { className: 'habitRow' }, h('span', {}, x.t || '쓴 돈'), h('b', {}, won(x.n)))) : [h('p', {}, '캐시북에 적은 지출이 없어요')]));
   const list = h('div'), what = h('input', { placeholder: '어디에', maxLength: 20, 'aria-label': '쓴 곳' }), much = h('input', { placeholder: '금액', inputMode: 'numeric', maxLength: 11, 'aria-label': '금액' });
   const set = f => { const q = edit(d); q.spend = f([...(q.spend || [])]); commit(); draw(); paint(); };
   const paint = () => list.replaceChildren(...(get(d).spend || []).map((x, i) => h('div', { className: 'habitRow' }, h('span', {}, x.t || '쓴 돈'), h('b', {}, won(x.n)), h('button', { 'aria-label': `${x.t || '쓴 돈'} 지우기`, onclick: () => set(l => l.filter((_, k) => k !== i)) }, svg('<path d="M6 6l12 12M18 6L6 18"/>')))));
@@ -551,7 +566,7 @@ function calendar(pick = open, sel = '') {
   const box = h('section', { className: 'cal' }, h('div', { className: 'calTop' }, h('h3', {}, `${mon.slice(0, 4)}년 ${+mon.slice(5)}월`), h('button', { 'aria-label': '이전 달', onclick: shift(-1) }, svg(I.left)), h('button', { 'aria-label': '다음 달', onclick: shift(1) }, svg(I.right))),
     h('div', { className: 'grid' }, [...KDOW].map(k => h('span', {}, k)), Array.from({ length: dow(first) }, () => h('i')), Array.from({ length: n }, (_, i) => {
       const d = move(first, i), p = get(d), red = holiday(d), mark = [...(marks[d] || []).map(x => x.name), red].filter(Boolean).join(', '), left = p.tasks.filter(t => t?.t && (!t.m || t.m === 2)).length, some = left && d >= today();
-      return h('button', { className: (d === today() ? 'today ' : '') + (red || !dow(d) ? 'red ' : dow(d) === 6 ? 'sat ' : '') + offCls(d), 'aria-label': [title(d), mark, OFF(d), !US && p.mood && `기분 ${MOODS[p.mood - 1]}`, some && `할 일 ${left}개`].filter(Boolean).join(', '), 'aria-current': d === sel ? 'date' : 'false', onclick: () => pick(d) }, h('b', {}, String(i + 1)), !US && p.mood ? moodPic(p.mood) : null, some ? h('em', {}) : null, mark ? h('small', { className: 'marks' }, (marks[d] || []).map(markTag), red ? h('span', { className: 'mark1' }, red) : null) : h('small', {}, p.comment));
+      return h('button', { className: (d === today() ? 'today ' : '') + (red || !dow(d) ? 'red ' : dow(d) === 6 ? 'sat ' : '') + offCls(d), 'aria-label': [title(d), mark, OFF(d), !US && p.mood && `기분 ${MOODS[p.mood - 1]}`, some && `할 일 ${left}개`].filter(Boolean).join(', '), 'aria-current': d === sel ? 'date' : 'false', onclick: () => pick(d) }, h('b', {}, String(i + 1)), !US && p.mood ? moodPic(p.mood) : null, some ? h('em', {}) : null, mark ? h('small', { className: 'marks' }, (marks[d] || []).map(markTag), red ? h('span', { className: 'mark1' }, red) : null) : h('small', {}, p.off ? 'DAY OFF' : p.comment));
     })), offKey(mon));
   return box;
 }
@@ -569,7 +584,7 @@ function openWhen(b) {
 const hide = () => $('when').hidePopover();
 const foot = (close, save) => h('div', { className: 'foot' }, h('button', { type: 'button', onclick: close }, '닫기'), typeof save === 'function' ? h('button', { type: 'button', className: 'ok', onclick: save }, '저장') : save);
 // 창이 떠 있는 동안 뒤 화면이 손가락을 따라 움직이지 않게 한다(아이폰은 CSS만으로는 끝에서 튕긴다)
-document.addEventListener('touchmove', e => { const p = document.querySelector('[popover]:popover-open, dialog[open]:not(.bigPics)'); if (p && !(p.contains(e.target) && p.scrollHeight > p.clientHeight)) e.preventDefault(); }, { passive: false });
+document.addEventListener('touchmove', e => { const p = [...document.querySelectorAll('[popover]:popover-open, dialog[open]:not(.bigPics)')].at(-1); if (p && !(p.contains(e.target) && p.scrollHeight > p.clientHeight)) e.preventDefault(); }, { passive: false });
 // 누른 버튼 바로 아래에 뜨는 작은 종이
 function slip(b, label, ...kids) {
   const box = $('when'), spot = b.getBoundingClientRect(); box.setAttribute('aria-label', label); box.replaceChildren(...kids, kids.at(-1)?.className === 'foot' ? '' : foot(hide)); // 내용이 늘어나도 화면 밖으로 나가지 않게 자리를 다시 잡는다
@@ -580,10 +595,11 @@ function slip(b, label, ...kids) {
 // 습관 고치기. 기록은 순서로 저장되므로 지운 자리는 비워 두고 새 습관은 맨 뒤에 붙인다
 // 다가오는 기념일을 크게 보여 준다. 공용은 캐시북의 기념일(days)을 읽기만 하고, 고치는 것은 캐시북 설정에서 한다. 내 다이어리의 디데이는 여기 설정에서 고친다
 const REPEAT = { year: '매년', month: '매달', 100: '100일마다', once: '' };
-function openDays(b) {
-  const now = today(), list = (US ? days.map(a => ({ name: a.name, date: nextDay(a, now)?.date, how: REPEAT[a.repeat] })) : S.ddays).filter(x => x.name && x.date >= now).sort((x, y) => (x.date < y.date ? -1 : 1));
-  slip(b, '다가오는 기념일', h('h3', {}, '다가오는 기념일'), h('div', {}, list.length ? list.map(x => h('div', { className: 'dayRow' }, h('span', {}, x.name, h('small', {}, [`${x.date.slice(0, 4)}년 ${title(x.date)} ${KDOW[dow(x.date)]}요일`, x.how].filter(Boolean).join(' · '))), h('b', {}, x.date === now ? '오늘' : 'D-' + (num(x.date) - num(now))))) : h('p', {}, '다가오는 기념일이 없어요')),
-    US ? h('a', { className: 'toLedger', href: LEDGER }, '캐시북에서 고치기') : h('button', { className: 'toNow', onclick: () => { hide(); openSet(); } }, '고치기'));
+// now: 보고 있는 날. 거기에 적힌 D-며칠과 같은 숫자가 나와야 한다
+function openDays(b, now = today()) {
+  const list = (US ? days.map(a => ({ name: a.name, date: nextDay(a, now)?.date, how: REPEAT[a.repeat] })) : S.ddays).filter(x => x.name && x.date >= now).sort((x, y) => (x.date < y.date ? -1 : 1));
+  slip(b, '다가오는 기념일', h('h3', {}, '다가오는 기념일', now === today() ? null : h('small', {}, ` ${title(now)} 기준`)), h('div', {}, list.length ? list.map(x => h('div', { className: 'dayRow' }, h('span', {}, x.name, h('small', {}, [`${x.date.slice(0, 4)}년 ${title(x.date)} ${KDOW[dow(x.date)]}요일`, x.how].filter(Boolean).join(' · '))), h('b', {}, x.date === now ? '오늘' : 'D-' + (num(x.date) - num(now))))) : h('p', {}, '다가오는 기념일이 없어요')),
+    US ? '' : h('button', { className: 'toNow', onclick: () => { hide(); openSet(); } }, '고치기'));
 }
 // 할 일 앞의 분류와 뒤의 했음 표시는 누르면 목록에서 바로 고른다
 const pickOne = (b, label, list, now, set) => slip(b, label, h('div', { className: 'catList' }, list.map(([pic, n], i) => h('button', { 'aria-pressed': i === now, onclick: () => { $('when').hidePopover(); if (i !== now) set(i); } }, pic, n))));
@@ -649,6 +665,12 @@ const memNote = () => (!mems ? '노션에서 불러오는 중...' : mems.bad ? '
 const linkKey = u => { const map = /map|place/.test(u), name = map ? '지도에서 보기' : '링크 열기'; return h('a', { className: 'linkKey', href: u, target: '_blank', rel: 'noopener noreferrer', title: name, 'aria-label': name }, svg(map ? '<path d="M12 21.500c4.500-4.800 7-8.300 7-11.700a7 7 0 0 0-14 0c0 3.400 2.500 6.900 7 11.700z"/><circle cx="12" cy="9.800" r="2.500"/>' : '<path d="M10 14a4 4 0 0 0 6 .4l3-3a4 4 0 0 0-5.700-5.700l-1.300 1.300M14 10a4 4 0 0 0-6-.4l-3 3a4 4 0 0 0 5.700 5.700l1.300-1.300"/>')); };
 // 할 일 더하기: 누르면 빈 줄이 생기고 바로 적는다. 엔터를 치면 다음 줄이 이어진다
 const plusKey = onclick => h('button', { className: 'plusKey', onclick }, svg('<path d="M12 5v14M5 12h14"/>'), '할 일 추가');
+// 메인에서 적힌 할 일의 글 고치기. 비우면 그대로 둔다(지우기는 X)
+function reword(b, d, i, paint) {
+  let over = false; const was = get(d).tasks[i].t, input = h('input', { value: was, 'aria-label': '할 일 고치기', maxLength: 60, enterKeyHint: 'done', onblur: () => done(), onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) done(); if (e.key === 'Escape') { input.value = was; done(); } } });
+  const done = () => { if (over) return; over = true; const t = input.value.trim(); if (t && t !== was) { edit(d).tasks[i].t = t; commit(); } if (held) addEventListener('pointerup', () => setTimeout(paint), { once: true }); else paint(); };
+  b.replaceWith(input); input.focus();
+}
 function draftRow(list, d, paint) {
   const old = list.querySelector('.draft input'); if (old) return old.focus();
   let over = false; const input = h('input', { 'aria-label': '새 할 일', maxLength: 60, enterKeyHint: 'next', onblur: () => done(false), onkeydown: e => { if (e.key === 'Enter' && !e.isComposing) done(true); if (e.key === 'Escape') { input.value = ''; done(false); } } });
@@ -678,11 +700,13 @@ function memSheet() {
   paint(); return h('section', { className: 'sheet mems' }, h('div', { className: 'memHead' }, h('h1', {}, '우리, 함께한 시간들'), h('div', { className: 'memFind' }, year, q, kind)), list);
 }
 // DATE, D-DAY, COMMENT: 두 다이어리의 메인이 같이 쓴다
+const flipOff = d => { const q = edit(d); q.off = !q.off; commit(); draw(); };
+const commentBox = d => { const p = get(d); return p.off ? h('div', { className: 'off' }, 'DAY OFF') : h('input', { value: p.comment, placeholder: '오늘 한 줄', 'aria-label': '오늘 한 줄', maxLength: 60, oninput: e => { edit(d).comment = e.target.value; save(); }, onchange: commit }); };
 function heads(d) {
   const p = get(d), near = ddays(d).slice(0, 2);
   return [h('div', { className: 'heads' }, h('section', {}, h('div', { className: 'head' }, 'DATE'), h('div', { className: 'date', style: `--c: ${dayColor(d)}` }, WHEN(h('span', {}, d.replaceAll('-', '') + ' ', h('b', {}, DOW[dow(d)]))))),
       h('section', {}, h('div', { className: 'head' }, 'D-DAY'), h('button', { className: 'dday', onclick: e => US || near.length ? openDays(e.currentTarget) : openSet(), 'aria-label': '다가오는 기념일 보기' }, near.length ? near.map(x => h('span', {}, h('span', {}, x.name), ' ', h('b', {}, x.date === d ? 'D-DAY' : 'D-' + (num(x.date) - num(d))))) : h('span', { className: 'empty' }, US ? '기념일 없음' : '+ D-day')))),
-    h('div', { className: 'head' }, h('button', { 'aria-pressed': p.off, title: '쉬는 날로 바꾸기', onclick: () => { edit(d).off = !p.off; commit(); draw(); } }, 'COMMENT ▾')), h('div', { className: 'comment' }, p.off ? h('div', { className: 'off' }, 'DAY OFF') : h('input', { value: p.comment, placeholder: '오늘 한 줄', 'aria-label': '오늘 한 줄', maxLength: 60, oninput: e => { edit(d).comment = e.target.value; save(); }, onchange: commit }))];
+    h('div', { className: 'head' }, h('button', { 'aria-pressed': p.off, title: '쉬는 날로 바꾸기', onclick: () => flipOff(d) }, 'COMMENT ▾')), h('div', { className: 'comment' }, commentBox(d))];
 }
 // 내 다이어리 메인: 인사, 섬, 오늘 한 줄과 기분. 자세한 것은 일간에서 본다
 function minePage() {
@@ -698,7 +722,7 @@ function homePages() {
   if (!US) return [minePage()];
   const d = today(), p = get(d), c = `--c: ${dayColor(d)}`;
   const list = h('div', { className: 'todo' });
-  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t ? [] : [h('div', { className: 'todoRow' }, h('button', { 'aria-label': `${t.t}: ${SAID[t.m || 0]}`, 'aria-haspopup': 'dialog', onclick: e => pickMark(e.currentTarget, t.m || 0, m => { setMark(d, i, m); paint(); }) }, h('i', {}, t.m ? svg(MARK[t.m]) : null), h('span', { style: t.m === 1 ? `background: ${COLORS[PINK]}` : '' }, t.t)), dropKey(d, i, t.t))]));
+  const paint = () => list.replaceChildren(...get(d).tasks.flatMap((t, i) => !t?.t ? [] : [h('div', { className: 'todoRow' }, h('button', { 'aria-label': `${t.t}: ${SAID[t.m || 0]}`, 'aria-haspopup': 'dialog', onclick: e => pickMark(e.currentTarget, t.m || 0, m => { setMark(d, i, m); paint(); }) }, h('i', {}, t.m ? svg(MARK[t.m]) : null)), h('button', { className: 'say', title: '고치기', onclick: e => reword(e.currentTarget, d, i, paint) }, h('span', { style: t.m === 1 ? `background: ${COLORS[PINK]}` : '' }, t.t)), dropKey(d, i, t.t))]));
   paint();
   const add = plusKey(() => draftRow(list, d, paint));
   const sheet = (name, ...k) => h('article', { className: 'page home', style: c, 'aria-label': name }, ...k);

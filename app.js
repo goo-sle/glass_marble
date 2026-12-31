@@ -1,6 +1,6 @@
-import { indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
+import { indexedDBLocalPersistence, browserSessionPersistence, setPersistence, onAuthStateChanged, signInWithEmailAndPassword, signOut } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, getCount, orderBy, limit as first, writeBatch, serverTimestamp } from './lib/firebase-firestore-lite.js';
-import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, forget } from './base.js?v=2';
+import { auth, db, NAMES, NICK, BOT, full, why, limit, signal, face, readFace, saveFace, canPush, pushSub, pushRef, pushOff, changePw, logOut } from './base.js?v=3';
 import { UNSORTED, yy, pace, shopStats, sum, only, kindOf, CATS_IN, CATS_SAVE, addMonth, daysIn, dueDate, nextDay, toLunar, toSolar, VALUED, worth, keepValue, assetLine, payout, added, setCats, labelOf, holidays, budgetSpent, earned, saved, taken, isTaken, moved, byCat, csv, splitVol, joinVol, GIFT_OUT, GIFT_IN, isGift, SIDES, sideOf, person, gifts, span, report, isBirth, feastColor } from './calc.js?v=62';
 
 // 가계부 두 개: us 공동(두 사람), me 개인(firestore.rules의 personal/<uid> 아래라 본인만 읽는다). 자료가 섞이지 않게 바꿀 때는 앱을 새로 연다.
@@ -1466,18 +1466,10 @@ $('export').onclick = async () => {
 };
 
 $('openPw').onclick = () => { $('pwUser').value = NAMES[ME]; $('pwOld').value = $('pwNew').value = ''; sheet('pwSheet'); };
-$('pwForm').onsubmit = e => submit(e, async () => {
-  const user = auth.currentUser;
-  try {
-    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, $('pwOld').value));
-    await updatePassword(user, $('pwNew').value);
-  } catch (err) { throw Object.assign(err, { say: /credential|wrong-password/.test(err.code) ? '지금 비밀번호가 맞지 않아요.' : `바꾸지 못했어요. (${err.code})` }); }
-}, '비밀번호를 바꿨습니다.');
-// 로그아웃한 휴대폰에 금액이 든 알림이 계속 가지 않게 알림도 끈다
+$('pwForm').onsubmit = e => submit(e, () => changePw($('pwOld').value, $('pwNew').value), '비밀번호를 바꿨습니다.');
 $('logout').onclick = async () => {
   if (!await ask('로그아웃할까요?', '이 휴대폰의 알림도 꺼집니다. 다시 쓰려면 비밀번호가 필요합니다.', '로그아웃')) return;
-  try { await pushOff(await pushSub()); } catch { /* 알림을 못 꺼도 로그아웃은 한다 */ }
-  forget(); signOut(auth);
+  logOut();
 };
 
 // ---------- 토스 결제 연결 ----------
@@ -1497,15 +1489,6 @@ $('payKey').onclick = () => copy(payKey, '비밀 값을');
 // ---------- 알림 ----------
 // 보내는 쪽은 봇(bot/main.py). 짝이 되는 비밀 키는 Cloud Run 환경변수 VAPID_PRIVATE_KEY에만 있다
 const PUSH_KEY = 'BIoKc7nvfBZeiPVE2MaiW6hHZXRT_dCpZbfJXFHrYU-9eYxcndeVTipJ5yQBGe8HCkpZhCle7yHGMjt-_CgHCFc';
-const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
-const pushSub = async () => (canPush ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null);
-const pushRef = async s => doc(db, 'push', [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.endpoint)))].map(b => b.toString(16).padStart(2, '0')).join(''));
-async function pushOff(s) {
-  if (!s) return;
-  const ref = await pushRef(s);
-  await s.unsubscribe();
-  await limit(() => writeBatch(db).delete(ref).commit());
-}
 // 받을 알림. 저장소의 push 문서는 앱이 못 읽으므로 고른 값을 이 휴대폰에도 적어 둔다
 const PUSH_KINDS = [['bill', '매달 1일 정산'], ['budget', '예산 알림'], ['pay', '카드 결제 자동 기록'], ['1', '기념일 1일 전'], ['7', '기념일 7일 전']];
 const ALL_KINDS = PUSH_KINDS.map(([k]) => k), pushKinds = () => (localStorage.pushPicks ?? ALL_KINDS.join()).split(',').filter(Boolean);
@@ -1546,12 +1529,8 @@ $('pushRow').onchange = async () => {
 };
 // 알림을 누르면 여는 화면: '#stats=2026-12', '#calendar=2027-01'
 async function openLink(link) {
-  // 다이어리에서 로그인·비밀번호·로그아웃을 하러 온 것
-  if (['#diary', '#password', '#logout'].includes(link) && auth.currentUser) {
-    history.replaceState(history.state, '', './');
-    if (link === '#diary') return toDiary();
-    await go('settings'); return $(link === '#logout' ? 'logout' : 'openPw').click();
-  }
+  // 다이어리에서 로그인하러 온 것
+  if (link === '#diary' && auth.currentUser) { history.replaceState(history.state, '', './'); return toDiary(); }
   const [, id, m] = /^#(home|stats|calendar)=(20\d\d-(?:0[1-9]|1[0-2]))$/.exec(link) || [];
   if (!id || !auth.currentUser || !await leave()) return;
   if (mine) { localStorage.book = 'us'; history.replaceState(history.state, '', link); return location.reload(); }   // 알림은 공동 가계부의 것

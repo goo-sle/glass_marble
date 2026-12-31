@@ -1,7 +1,7 @@
 // 가계부(app.js)와 다이어리(diary.js)가 함께 쓰는 것: 로그인, 저장소, 실시간 신호, 사진
 import { initializeApp } from './lib/firebase-app.js';
-import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence } from './lib/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
+import { initializeAuth, indexedDBLocalPersistence, browserSessionPersistence, signOut, EmailAuthProvider, reauthenticateWithCredential, updatePassword } from './lib/firebase-auth.js';
+import { getFirestore, doc, getDoc, setDoc, deleteDoc } from './lib/firebase-firestore-lite.js';   // 실시간 연결 없이 일반 요청만 쓰는 판: 휴대폰에서 연결이 멈춰 저장이 안 되는 일을 막는다
 
 if (top !== self) { document.body.replaceChildren(); throw new Error('다른 사이트 안에서는 열 수 없음'); }
 
@@ -94,4 +94,27 @@ export async function readFace() { const src = (await limit(() => getDoc(faceRef
 export async function saveFace(file) { const src = await photo(file, 160, true); await limit(() => setDoc(faceRef(), { src })); localStorage[faceKey()] = src; }
 
 // 로그아웃할 때 이 기기에서 지울 것: 프로필 사진, 근무표에서 읽은 이름 칸, 아직 저장하지 못한 다이어리
-export function forget() { for (const k of Object.keys(localStorage)) if (/^(face:|shift$|diaryLeft:)/.test(k)) localStorage.removeItem(k); }
+function forget() { for (const k of Object.keys(localStorage)) if (/^(face:|shift$|diaryLeft:)/.test(k)) localStorage.removeItem(k); }
+
+// ---------- 비밀번호·로그아웃 ----------
+export const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+export const pushSub = async () => (canPush ? (await navigator.serviceWorker.getRegistration())?.pushManager.getSubscription() : null);
+export const pushRef = async s => doc(db, 'push', [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s.endpoint)))].map(b => b.toString(16).padStart(2, '0')).join(''));
+export async function pushOff(s) {
+  if (!s) return;
+  const ref = await pushRef(s);
+  await s.unsubscribe();
+  await limit(() => deleteDoc(ref));
+}
+export async function changePw(old, next) {
+  const user = auth.currentUser;
+  try {
+    await reauthenticateWithCredential(user, EmailAuthProvider.credential(user.email, old));
+    await updatePassword(user, next);
+  } catch (err) { throw Object.assign(err, { say: /credential|wrong-password/.test(err.code) ? '지금 비밀번호가 맞지 않아요.' : `바꾸지 못했어요. (${err.code})` }); }
+}
+// 로그아웃한 휴대폰에 금액이 든 알림이 계속 가지 않게 알림도 끈다
+export async function logOut() {
+  try { await pushOff(await pushSub()); } catch { /* 알림을 못 꺼도 로그아웃은 한다 */ }
+  forget(); await signOut(auth);
+}
