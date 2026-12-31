@@ -456,8 +456,10 @@ body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-ar
 .turn > * { z-index: 1; }
 .turn.over > .leaf { z-index: 5; }
 @media (max-width: 999.98px) {
-body { padding-top: 0; }
-#main { padding-top: calc(60px + env(safe-area-inset-top)); }
+/* 탭 줄은 화면에 고정하지 않고 종이와 한 흐름에 둔다. 고정하면 맨 위에서 당길 때 종이만 내려가 틈이 벌어진다 */
+body { display: flex; flex-direction: column; padding-top: 0; }
+#tools { display: contents; }
+#tools #nav { position: sticky; order: -1; flex: none; }
 }
 @media (prefers-reduced-motion: reduce) {
 .snow i { animation: none; }
@@ -712,7 +714,6 @@ dialog:not(.bigPics) { background: var(--paper); }
 .toNotion:hover { color: #b04a68; }
 .habitRow small { margin-left: 8px; color: var(--sub); font: 400 16px var(--hand); }
 .spendForm.ours { grid-template-columns: minmax(0, 1fr) 128px 52px; }
-.spendForm.feast { grid-template-columns: minmax(0, 1fr) 138px; }
 .ours select { min-width: 0; height: 44px; border: 0; border-bottom: 1px solid var(--rule); background: none; color: var(--ink); font: 400 18px var(--hand); }
 .ours input[type=date] { font: 600 14px var(--ui); }
 #penName.mayEdit { pointer-events: auto; cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
@@ -770,3 +771,25 @@ body:has(#boot) #tools { visibility: hidden; }
 .opening :is(button, a) { display: inline-block; margin: 0 8px; padding: 12px 18px; background: var(--paper); color: var(--ink); font-size: 20px; text-decoration: none; }
 #note { position: fixed; z-index: 9; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); translate: -50% 0; width: max-content; max-width: calc(100vw - 32px); border-radius: 8px; padding: 10px 16px; background: var(--ink); color: #fff; font-size: 14px; }
 #note button { margin: -10px -10px -10px 6px; padding: 10px; color: #fff; font: inherit; text-decoration: underline; }
+/* 창이 떠 있으면 뒤 화면은 멈춘다 */
+html:has(dialog[open]), html:has([popover]:popover-open) { overflow: hidden; }
+dialog, [popover] { overscroll-behavior: contain; }
+/* 창 맨 아래 닫기/저장 */
+/* 창의 아래 여백까지 덮어, 붙어 있는 동안 버튼 밑으로 글이 비치지 않게 한다 */
+.foot { --p: 14px; position: sticky; z-index: 1; bottom: calc(-1 * var(--p)); display: flex; gap: 8px; margin: 4px 0 calc(-1 * var(--p)); padding: 8px 0 var(--p); background: var(--paper); }
+dialog .foot { --p: 22px; }
+#when .foot button, dialog .foot button { flex: 1; width: auto; min-height: 44px; margin: 0; border-radius: 8px; background: #f1eee3; font: 400 20px var(--hand); }
+#when .foot .ok, dialog .foot .ok { background: var(--ink); color: #fff; }
+#when:has(.dayRow) { width: 430px; }
+.dayRow { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--thin); padding: 10px 0; font: 400 24px/1.2 var(--hand); }
+.dayRow span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.dayRow small { display: block; margin-top: 3px; color: var(--sub); font: 400 17px var(--hand); }
+.dayRow b { flex: none; color: #cc3f4b; font-weight: 400; }
+/* 휴대폰: D-DAY는 날짜 아래 한 줄을 다 쓰고, 이름이 길면 줄을 바꾼다 */
+@media (max-width: 999.98px) {
+.heads { grid-template-columns: minmax(0, 1fr); }
+.dday { height: auto; min-height: 44px; padding: 6px 4px; font-size: 20px; }
+.dday > span:not(.empty) { display: flex; justify-content: space-between; gap: 12px; width: 100%; padding: 3px 0; text-align: left; }
+.dday > span > span { min-width: 0; overflow-wrap: anywhere; }
+.dday b { flex: none; }
+}
