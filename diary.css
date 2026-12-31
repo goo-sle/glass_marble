@@ -248,6 +248,7 @@ body { display: grid; grid-template-columns: 1fr 84px; }
 @media (max-width: 999.98px) {
 .isday:not(.timeSeen) :is(#pens, #penName) { display: none; }
 body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-area-inset-bottom)); }
+.isday { padding-bottom: calc(158px + env(safe-area-inset-bottom)); }   /* 펜 이름표가 맨 아래 버튼을 가리지 않게 */
 #nav { position: fixed; z-index: 4; top: calc(6px + env(safe-area-inset-top)); left: 8px; right: 8px; justify-content: space-between; border-radius: 26px; padding: 4px 6px; }
 #pens { position: fixed; z-index: 4; bottom: calc(8px + env(safe-area-inset-bottom)); left: 8px; right: 8px; display: grid; grid-template-columns: repeat(7, 1fr); border-radius: 22px; padding: 4px 6px; }
 .bar button { min-width: 38px; }
@@ -347,6 +348,7 @@ body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-ar
 .grid { flex: 1; grid-template-rows: 22px; grid-auto-rows: minmax(64px, 1fr); }
 .grid button { height: auto; grid-template-rows: 26px 1fr; }
 .grid small { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding-top: 4px; white-space: normal; word-break: keep-all; }
+.grid .marks { display: block; }
 }
 @media (max-width: 999.98px) {
 .home:first-of-type { padding: 16px 16px 6px 18px; }
@@ -360,11 +362,11 @@ body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-ar
 .home h3 { margin-top: 14px; }
 .home .moods { width: 100%; justify-content: space-between; }
 .home .moods button { width: 48px; }
-.grid button { height: 62px; padding: 6px 2px 3px; grid-template: auto 1fr / 1fr; justify-items: center; }
+.grid button { height: auto; min-height: 62px; padding: 6px 2px 3px; grid-template: auto 1fr / 1fr; justify-items: center; }
 .grid b { font-size: 20px; }
 .grid svg { justify-self: center; width: 24px; height: 24px; }
 .grid small { display: none; }
-.grid button:not(:has(svg)) .mark1 { display: block; grid-row: 2; width: 100%; font-size: 13px; text-align: center; }
+.grid button:not(:has(svg)) .marks { display: block; grid-row: 2; width: 100%; font-size: 13px; letter-spacing: -.5px; text-align: center; }
 .grid em { right: 5px; top: 7px; }
 }
 .home .habits { height: auto; min-height: 44px; flex-wrap: wrap; gap: 4px 22px; }
@@ -442,7 +444,7 @@ body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-ar
 #when .cal { margin: 0; }
 #when h3 { margin: 0; font: 400 24px var(--hand); }
 #when .grid { grid-template-rows: none; grid-auto-rows: auto; }
-#when .grid button { height: 46px; grid-template: auto 1fr / 1fr; justify-items: center; padding: 5px 0 2px; }
+#when .grid button { height: 46px; min-height: 0; grid-template: auto 1fr / 1fr; justify-items: center; padding: 5px 0 2px; }
 #when .grid svg { justify-self: center; width: 16px; height: 16px; }
 #when .grid small { display: none; }
 #when [aria-current=date] { border-radius: 8px; background: #f2dc7e; }
@@ -479,8 +481,10 @@ body { padding-top: 0; }
 .halfday > b, .halfday .n b { background-size: 50% 62%; }
 .month .n b { font-weight: 400; }
 .markTag { margin-right: 5px; padding: 0 5px; background: color-mix(in srgb, var(--c) 26%, #fff); color: var(--ink); }
-.month .markTag { width: 100%; margin: 0; padding: 0 3px; overflow: hidden; font: 400 16px/1.25 var(--hand); white-space: nowrap; }
-@media (max-width: 999.98px) { .month .markTag { padding: 0 2px; font-size: 13px; } }
+:is(.month, .grid) .markTag { display: block; width: 100%; margin: 0; padding: 0 3px; overflow: hidden; font: 400 16px/1.25 var(--hand); white-space: nowrap; }
+@media (max-width: 999.98px) { :is(.month, .grid) .markTag { padding: 0 2px; font-size: 13px; } }
+.grid .markTag { margin-bottom: 2px; }
+.grid .mark1 { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .offTag { padding: 0 5px; background: #f8cdda; color: var(--ink) !important; font: 400 15px/1.3 var(--hand); white-space: nowrap; }
 .offKey { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; }
 .offKey button { display: flex; align-items: center; gap: 6px; min-height: 44px; font: 400 17px var(--hand); }
