@@ -19,8 +19,8 @@
 <link rel="preload" as="image" href="img/boot-road.webp">
 <link rel="preload" as="image" href="img/boot-lawn.webp">
 <link rel="preload" as="image" href="img/boot-hedge.webp">
-<script src="boot.js?v=104"></script>
-<link rel="stylesheet" href="style.css?v=104">
+<script src="boot.js?v=105"></script>
+<link rel="stylesheet" href="style.css?v=105">
 </head>
 <body data-page="boot">
 <header id="appbar" hidden>
@@ -332,6 +332,16 @@
   </form>
 </dialog>
 
+<dialog id="paidSheet" aria-labelledby="paidTitle">
+  <form id="paidForm">
+    <h2 id="paidTitle"></h2>
+    <p class="amount"><b id="paidSum" class="won"></b></p>
+    <p id="paidNames" class="note"></p>
+    <p class="error sheetError" role="alert"></p>
+    <div class="two"><button type="button" class="ghost closeSheet">아니요</button><button class="primary">예</button></div>
+  </form>
+</dialog>
+
 <dialog id="budgetSheet" aria-labelledby="budgetTitle">
   <form id="budgetForm">
     <h2 id="budgetTitle">한 달 예산</h2>
@@ -452,8 +462,8 @@
   <button type="button" class="ghost closeSheet">닫기</button>
 </dialog>
 
-<script src="parse.js?v=104"></script>
-<script src="scan.js?v=104"></script>
-<script type="module" src="app.js?v=104"></script>
+<script src="parse.js?v=105"></script>
+<script src="scan.js?v=105"></script>
+<script type="module" src="app.js?v=105"></script>
 </body>
 </html>

@@ -33,7 +33,7 @@ const KINDS = { out: '지출', in: '수입', save: '저축' };
 const catsOf = (k, keep) => [...CATS[k], ...added[k]].filter(c => c === keep || !added.hide.includes(c));
 // 고르는 화면의 지출 분류는 두 묶음. 추가한 분류는 생활에 들어간다
 const MONTHLY = ['월세', '집대출', '공과금', '통신/구독', '보험비', '계모임'], LIVING = ['식료품', '배달외식', '생활비', '교통비', '꾸밈비', '의료비', '여행/자기계발', '경조사비'];
-const BILLS = ['공과금', '집대출', '월세'], RENT = '월세';   // 월세는 절반씩 자동이체라 합계에만 넣고 절반에서는 뺀다(봇 정산도 같음)
+const BILLS = ['공과금', '집대출', '월세'], RENT = '월세';   // 월세는 절반씩 자동이체라 합계에만 넣고 절반에서는 뺀다(봇 정산에는 월세가 아예 없음)
 
 let ME, month = today().slice(0, 7);
 let assets = [], linked = null, flows = [];   // 자산, 자산 id → 연결된 기록 합계(아직 못 불러왔으면 null), 연결된 기록
@@ -334,7 +334,7 @@ async function loadMonth() {
   try {
     const [list] = await limit(() => Promise.all([fetchMonths(addMonth(m, -1), addMonth(m, 1)), loadShared()]));   // 앞뒤 달은 넘길 때 바로 보여 주려고 함께 받는다
     if (stale()) return;
-    expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw(); askSalary(list);
+    expenses = list.filter(e => e.date.startsWith(m)); say('homeError', ''); say('calError', ''); draw(); askSalary(list); askPaid(list);
     // 통계·리포트를 처음 열 때 빈칸부터 보이지 않게 미리 받아 둔다. 실패하면 그 화면에서 다시 받는다
     if (m === today().slice(0, 7) && !have(addMonth(m, -6), m)) fetchMonths(addMonth(m, -6), addMonth(m, -2)).catch(() => {});
   } catch (err) {
@@ -662,6 +662,34 @@ $('salaryForm').onsubmit = e => submit(e, async () => {
   });
   fresh = { id: salaryNow }; changed();
 }, '급여를 저장했습니다.');
+
+// ---------- 정산 입금 확인 ----------
+// 1일 아침 9시의 정산 알림 뒤부터 그달 안에, 입금하는 유리에게만 '예'를 누를 때까지 묻는다. 답은 계정에 저장해 휴대폰·PC에서 한 번만 답하면 된다
+const paidRef = () => doc(db, 'personal', ME, 'shared', 'paid');
+let paidMonth = '', paidAsked = false;   // 입금했다고 답한 정산 달, 이번에 물었는지(앱을 나갔다 들어오면 다시 묻는다)
+async function askPaid(list) {
+  const now = today(), prev = addMonth(now.slice(0, 7), -1);
+  const skip = () => mine || NAMES[ME] !== 'yuri' || paidAsked || paidMonth === prev || month !== now.slice(0, 7) || cur !== 'home' || document.hidden || picks || document.querySelector('dialog[open]');
+  if (skip() || now.endsWith('-01') && new Date().getHours() < 9) return;
+  // 항목 이름과 순서는 봇 정산 문구와 같다
+  const parts = { 도시가스: 0, 전기요금: 0, 수도요금: 0 };
+  let loan = 0;
+  for (const e of list) if (e.date.startsWith(prev)) for (const i of e.items) {
+    if (i.cat === '공과금') { const name = e.store || i.name || '기타'; parts[name] = (parts[name] || 0) + i.amount; } else if (i.cat === '집대출') loan += i.amount;
+  }
+  const used = Object.entries({ ...parts, 대출이자: loan }).filter(([, n]) => n), bills = used.reduce((s, [, n]) => s + n, 0);
+  if (bills <= 0) return;
+  try { paidMonth = (await limit(() => getDoc(paidRef()))).data()?.month || ''; } catch { return; }   // 못 읽으면 다음에 열 때 묻는다
+  if (skip()) return;
+  paidAsked = true; $('paidForm').dataset.month = prev;
+  say('paidTitle', `${+prev.slice(5)}월 정산 금액 입금했나요?`); say('paidSum', fmt(Math.round(bills / 2))); say('paidNames', used.map(([name]) => name).join('·'));
+  sheet('paidSheet');
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) paidAsked = false; });
+$('paidForm').onsubmit = e => submit(e, async () => {
+  const done = $('paidForm').dataset.month;
+  await put(paidRef(), { month: done }); paidMonth = done;
+}, '입금한 것으로 저장했습니다.');
 
 // ---------- 확인할 내역 ----------
 // 봇이 분류를 몰라 미분류로 적은 것과 취소된 것 같은 결제. 두 사람 중 누구나 홈에서 정한다
