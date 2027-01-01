@@ -93,8 +93,8 @@ export const face = () => { const src = localStorage[faceKey()]; return isPhoto(
 export async function readFace() { const src = (await limit(() => getDoc(faceRef()))).data()?.src || '', news = src !== face(); localStorage[faceKey()] = src; return news; }
 export async function saveFace(file) { const src = await photo(file, 160, true); await limit(() => setDoc(faceRef(), { src })); localStorage[faceKey()] = src; }
 
-// 로그아웃할 때 이 기기에서 지울 것: 프로필 사진, 근무표에서 읽은 이름 칸, 아직 저장하지 못한 다이어리
-function forget() { for (const k of Object.keys(localStorage)) if (/^(face:|shift$|diaryLeft:)/.test(k)) localStorage.removeItem(k); }
+// 로그아웃할 때 이 기기에서 지울 것: 프로필 사진, 근무표에서 읽은 이름 칸, 아직 저장하지 못한 다이어리, 추억 글과 작은 사진(diary.js shelf)
+async function forget() { for (const k of Object.keys(localStorage)) if (/^(face:|shift$|diaryLeft:)/.test(k)) localStorage.removeItem(k); try { await caches.delete('mems'); } catch { /* 저장 공간을 못 쓰는 브라우저 */ } }
 
 // ---------- 비밀번호·로그아웃 ----------
 export const canPush = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
@@ -116,5 +116,5 @@ export async function changePw(old, next) {
 // 로그아웃한 휴대폰에 금액이 든 알림이 계속 가지 않게 알림도 끈다
 export async function logOut() {
   try { await pushOff(await pushSub()); } catch { /* 알림을 못 꺼도 로그아웃은 한다 */ }
-  forget(); await signOut(auth);
+  await forget(); await signOut(auth);
 }

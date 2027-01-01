@@ -1,7 +1,7 @@
 // 부부 다이어리: 내 다이어리(나만 봄)와 공용 다이어리(두 사람). 로그인은 가계부와 함께 쓴다
 import { onAuthStateChanged } from './lib/firebase-auth.js';
 import { collection, doc, query, where, getDoc, getDocs, setDoc, deleteDoc, runTransaction } from './lib/firebase-firestore-lite.js';
-import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace, changePw, logOut } from './base.js?v=3';
+import { auth, db, NAMES, NICK, BOT, limit, why, signal, photo, isPhoto, face, readFace, saveFace, changePw, logOut } from './base.js?v=4';
 import { holidays, nextDay, only, setCats, feastColor } from './calc.js?v=62';
 import makeIsle from './isle.js?v=1';
 import wedArt from './wed.js?v=1';
@@ -629,24 +629,46 @@ for (const e of ['pointerup', 'pointercancel']) addEventListener(e, () => { held
 /* 메인: 오늘 한 장. PC는 펼친 두 쪽 */
 const toBook = v => { localStorage.diaryBook = v; leave(() => location.reload()); };
 const bookPick = () => h('div', { className: 'books', role: 'group', 'aria-label': '다이어리 고르기' }, [['', '내 다이어리'], ['us', '공용 다이어리']].map(([v, n]) => h('button', { 'aria-pressed': US === !!v, onclick: () => { if (US !== !!v) toBook(v); } }, n)));
-// 노션 "우리, 함께한 시간들". 공용 다이어리에만 나온다. 노션 키는 봇에만 있고, 봇이 로그인한 두 사람에게만 읽어 준다(저장하지 않는다)
+// 노션 "우리, 함께한 시간들". 공용 다이어리에만 나온다. 노션 키는 봇에만 있고, 봇이 로그인한 두 사람에게만 읽어 준다
 let memOn = null, memTop = 0, memPick = ['', '', ''], mems = null, memWait = false;
-const askMems = async id => { const r = await fetch(`${BOT}/memories`, { method: 'POST', body: await auth.currentUser.getIdToken() + (id ? '\n' + id : ''), signal: AbortSignal.timeout(40000) }); if (!r.ok) throw Error(r.status); return r.json(); };
+const askMems = async (id, small) => { const r = await fetch(`${BOT}/memories`, { method: 'POST', body: await auth.currentUser.getIdToken() + (id ? '\n' + id + (small ? '\n1' : '') : ''), signal: AbortSignal.timeout(40000) }); if (!r.ok) throw Error(r.status); return r.json(); };
 // 목록은 제목·날짜만 받고, 글과 사진은 화면에 보이는 것부터 하나씩 받는다. 한꺼번에 세 개까지(노션이 1초에 3번쯤만 받아 준다)
 const line = []; let going = 0;
-const nextMem = () => { while (going < 3 && line.length) { const [m, ok, no] = line.shift(); going++; askMems(m.id).then(x => { Object.assign(m, x, { full: Date.now() }); ok(m); }, no).finally(() => { going--; nextMem(); }); } };
+const nextMem = () => { while (going < 3 && line.length) { const [m, ok, no] = line.shift(); going++; askMems(m.id, !m.s).then(x => { Object.assign(m, x, { full: Date.now() }); ok(m); }, no).finally(() => { going--; nextMem(); }); } };
 // 노션 사진 주소는 1시간만 유효하다 → 50분이 지난 것은 다시 받는다
 const fillMem = m => (Date.now() - (m.full || 0) < 3e6 ? Promise.resolve(m) : m.ask ??= new Promise((ok, no) => { line.push([m, ok, no]); nextMem(); }).finally(() => { m.ask = null; }));
-const seeMem = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seeMem.unobserve(x.target); fillMem(x.target.mem).then(m => { if (x.target.isConnected) x.target.replaceWith(snapCard(m)); }).catch(() => {}); } }, { rootMargin: '200px' });
+// 목록·글·작은 사진은 이 기기에 남겨 다음에 바로 보여 준다. 노션에서 고친 시각(e)이 그대로면 다시 받지 않는다. 큰 사진은 주소가 1시간짜리라 남기지 않고 장수(n)만 둔다
+const shelf = async f => { try { return await f(await caches.open('mems')); } catch { return null; } };   // 못 쓰면 늘 노션에서 받는다
+const taken = key => shelf(async c => (await c.match('/mems/' + key))?.json());
+const keep = (key, x) => { const s = JSON.stringify(x); return first ? null : shelf(c => c.put('/mems/' + key, new Response(s))); };   // first: 로그아웃하는 중에는 남기지 않는다
+async function cardMem(m) {
+  const old = await taken(m.id);
+  if (old && old.e === m.e) return Object.assign(m, old, { done: true });
+  await fillMem(m);
+  // 고친 시각은 분 단위라, 방금 고친 글은 더 고쳐도 시각이 같을 수 있다 → 10분이 지난 것만 남긴다. 작은 사진을 못 만든 글도 다음에 다시 받는다
+  if (m.e && Date.now() - Date.parse(m.e) > 6e5 && (m.s || !m.v && !m.g.length)) { m.done = true; keep(m.id, { e: m.e, x: m.x, s: m.s, n: m.g.length }); }
+  return m;
+}
+const seeMem = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seeMem.unobserve(x.target); cardMem(x.target.mem).then(m => { if (x.target.isConnected) x.target.replaceWith(snapCard(m)); }).catch(() => {}); } }, { rootMargin: '200px' });
 async function loadMems(again) {
   if (!US || memWait || mems && !again) return;
   memWait = true;
-  try { mems = (await askMems()).list; } catch { mems ??= []; mems.bad = !mems.length; }
+  if (!mems && (mems = await taken('list'))) showMems();
+  const sum = l => JSON.stringify(l?.map(m => [m.id, m.e, m.d, m.t, m.c, m.p, m.r])), was = sum(mems);
+  try {
+    const had = new Map(mems?.map(m => [m.id, m])), { list } = await askMems();
+    keep('list', list);
+    mems = list.map(m => had.get(m.id)?.e === m.e ? Object.assign(had.get(m.id), m) : m);   // 안 바뀐 글은 받아 둔 것을 이어 쓴다
+    shelf(async c => { const ids = new Set(['list', ...list.map(m => m.id)]); for (const k of await c.keys()) if (!ids.has(k.url.split('/').pop())) c.delete(k); });   // 노션에서 지운 글
+  } catch { mems ??= []; mems.bad = !mems.length; }
   memWait = false;
+  if (again || sum(mems) !== was || !mems.length) showMems();
+}
+function showMems() {
   if (view === 'mem' && !memOn && !document.activeElement?.matches('input, select')) draw(); else if (view === 'home') { const old = book.querySelector('.snaps'); old?.replaceWith(snaps()); fit(); }
 }
 // 노션 사진 주소는 1시간만 유효하다. 못 불러오면 사진 자리 그림을 둔다
-const shotPic = (u, alt = '') => { const none = () => h('span', { className: 'noPic', title: '사진' }, svg('<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="9" r="1.500"/>')); return /^https:\/\//.test(u || '') ? h('img', { src: u, alt, loading: 'lazy', referrerPolicy: 'no-referrer', onerror: e => e.currentTarget.replaceWith(none()) }) : none(); };
+const shotPic = (u, alt = '') => { const none = () => h('span', { className: 'noPic', title: '사진' }, svg('<path d="M4 5h16v14H4zM4 16l5-5 4 4 2-2 5 4"/><circle cx="15.500" cy="9" r="1.500"/>')); return /^https:\/\//.test(u || '') || isPhoto(u) ? h('img', { src: u, alt, loading: 'lazy', referrerPolicy: 'no-referrer', onerror: e => e.currentTarget.replaceWith(none()) }) : none(); };
 // 사진 크게 보기: 옆으로 넘긴다
 function showPics(m, at) {
   const row = h('div', { className: 'bigRow' }, m.g.map((u, i) => h('figure', {}, shotPic(u, `${m.t} 사진 ${i + 1}`)))), num1 = h('span', {}), side = n => () => row.scrollBy({ left: n * row.clientWidth, behavior: 'smooth' });
@@ -654,9 +676,10 @@ function showPics(m, at) {
   const count = () => { num1.textContent = `${Math.round(row.scrollLeft / row.clientWidth) + 1} / ${m.g.length}`; }; row.onscroll = count;
   document.body.append(box); box.showModal(); row.scrollLeft = at * row.clientWidth; count();
 }
+// 작은 사진이 오기 전에는 빈 자리만 둔다(큰 커버를 먼저 받으면 느리다)
 const snapCard = m => {
-  const e = h('button', { className: 'snap', onclick: () => { memTop = view === 'mem' ? scrollY : 0; view = 'mem'; memOn = m; draw(); scrollTo(0, 0); } }, shotPic(m.v || m.g?.[0]), h('b', {}, m.t), h('small', {}, `${+m.d.slice(5, 7)}월 ${+m.d.slice(8)}일`, m.g?.length ? h('span', {}, `사진 ${m.g.length}장`) : null));
-  if (Date.now() - (m.full || 0) > 3e6) { e.mem = m; seeMem.observe(e); } return e;
+  const e = h('button', { className: 'snap', onclick: () => { memTop = view === 'mem' ? scrollY : 0; view = 'mem'; memOn = m; draw(); scrollTo(0, 0); } }, shotPic(m.s || m.full && (m.v || m.g?.[0])), h('b', {}, m.t), h('small', {}, `${+m.d.slice(5, 7)}월 ${+m.d.slice(8)}일`, m.g?.length || m.n ? h('span', {}, `사진 ${m.g?.length || m.n}장`) : null));
+  if (!m.done && Date.now() - (m.full || 0) > 3e6) { e.mem = m; seeMem.observe(e); } return e;
 };
 // 공용 메인: 최근 추억을 골라 바로 연다. PC는 넷, 휴대폰은 여덟을 옆으로 넘긴다
 const snaps = () => { loadMems(); return h('section', { className: 'snaps', 'aria-label': '우리, 함께한 시간들' }, h('div', { className: 'snapHead' }, h('h3', {}, '우리, 함께한 시간들'), h('button', { onclick: () => { view = 'mem'; memOn = null; draw(); scrollTo(0, 0); } }, '모두 보기')), mems?.length ? h('div', { className: 'snapRow' }, mems.slice(0, 8).map(snapCard)) : h('p', { className: 'note' }, memNote())); };
