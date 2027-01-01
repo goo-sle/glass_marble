@@ -649,7 +649,8 @@ async function cardMem(m) {
   if (m.e && Date.now() - Date.parse(m.e) > 6e5 && (m.s || !m.v && !m.g.length)) { m.done = true; keep(m.id, { e: m.e, x: m.x, s: m.s, n: m.g.length }); }
   return m;
 }
-const seeMem = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seeMem.unobserve(x.target); cardMem(x.target.mem).then(m => { if (x.target.isConnected) x.target.replaceWith(snapCard(m)); }).catch(() => {}); } }, { rootMargin: '200px' });
+// 못 받은 카드는 8초 뒤에도 화면에 있으면 다시 받는다
+const seeMem = new IntersectionObserver(l => { for (const x of l) if (x.isIntersecting) { seeMem.unobserve(x.target); cardMem(x.target.mem).then(m => { if (x.target.isConnected) x.target.replaceWith(snapCard(m)); }).catch(() => setTimeout(() => { if (x.target.isConnected) seeMem.observe(x.target); }, 8000)); } }, { rootMargin: '200px' });
 async function loadMems(again) {
   if (!US || memWait || mems && !again) return;
   memWait = true;

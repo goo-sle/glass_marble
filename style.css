@@ -553,7 +553,7 @@ summary .toggle { margin: 0 14px 0 auto; }
   #nav button .ico { flex: none; }
   #nav .name { transition: opacity .2s .16s; }
   #nav #start, .tabs, body[data-page=form] #nav #plus { display: none !important; }
-  #openSettings { order: 1; }
+  #goDiary, #openSettings { order: 1; }
   #lens, #trail { position: absolute; left: 12px; right: 12px; top: var(--y); height: 46px; border-radius: 14px; pointer-events: none; }
   #lens { background: #fff; box-shadow: 0 1px 2px rgb(20 30 80 / .1), 0 4px 14px rgb(20 30 80 / .12); }   /* 고른 메뉴는 떠 있는 흰 판, 파랑은 아이콘과 글자에만 */
   :root[data-theme=dark] #lens { background: #333c52; box-shadow: 0 4px 14px rgb(0 0 0 / .35); }
