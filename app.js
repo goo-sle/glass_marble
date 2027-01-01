@@ -478,10 +478,13 @@ const nameOf = e => giver(e) || e.store || e.memo || (e.items[0].name && e.items
 
 // 수입은 +, 저축은 보라색(꺼낸 돈은 -)
 const money = (n, cat) => el('span', { className: `won ${kindOf(cat)}`, textContent: (kindOf(cat) === 'in' ? '+' : '') + fmt(n) });
+// 취소로 남긴 내역: 금액은 모두 0으로 저장해 합계·예산·자산과 봇의 정산에서 저절로 빠지고, 원래 금액은 was([합계, ...품목마다])에 둔다
+const paidFor = (e, i) => (e.was ? e.was[e.items.indexOf(i) + 1] : i.amount);
+const wonOf = (e, n) => el(e.was ? 's' : 'span', { className: 'won', textContent: fmt(n) });
 function entry(e) {
   const cats = byCat([e]), more = cats.length - 1;
   const b = pickable(e, icon(cats[0][0]),
-    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [`${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, ...giftNote(e), isTaken(e) && '저축에서 꺼냄', e.store && e.memo].filter(Boolean).join(' · ') })), money(e.total, cats[0][0]));
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [e.was && '취소됨', `${labelOf(cats[0][0])}${more ? ` 외 ${more}` : ''}`, ...giftNote(e), isTaken(e) && '저축에서 꺼냄', e.store && e.memo].filter(Boolean).join(' · ') })), e.was ? wonOf(e, e.was[0]) : money(e.total, cats[0][0]));
   if (e.id === fresh?.id) { b.classList.add('fresh'); b.style.setProperty('--t', ago(fresh.at ||= performance.now())); }
   return b;
 }
@@ -674,8 +677,8 @@ function drawTodo() {
   $('todo').replaceChildren(...list.slice(0, 3).map(e => {
     const box = el('div', { className: 'ask' }), act = (textContent, job, className = '') => el('button', { textContent, className, onclick: () => job(e, box) });
     box.append(el('p', {}, el('strong', { textContent: nameOf(e) }), ' ', el('span', { className: 'won', textContent: fmt(e.total) })),
-      el('small', { textContent: `${dayName(e.date)} · ${e.cancel ? '결제가 취소된 것 같아요. 기록을 지울까요?' : '어떤 분류인가요?'}` }),
-      el('div', { className: 'acts' }, ...(e.cancel ? [act('기록 지우기', dropCancelled, 'primary'), act('그대로 두기', keepCancelled)] : [...quick.map(c => act(labelOf(c), (e, box) => sortOut(e, box, c))), act('다른 분류', openEntry)])));
+      el('small', { textContent: `${dayName(e.date)} · ${e.cancel ? '결제가 취소된 것 같아요. 어떻게 할까요?' : '어떤 분류인가요?'}` }),
+      el('div', { className: 'acts' }, ...(e.cancel ? [act('기록 지우기', dropCancelled, 'primary'), act('취소로 남기기', keepCancelled)] : [...quick.map(c => act(labelOf(c), (e, box) => sortOut(e, box, c))), act('다른 분류', openEntry)])));
     return box;
   }));
 }
@@ -702,7 +705,15 @@ function settled(id, now) {
   if (cur === 'home') loadMonth();
 }
 const sortOut = (e, box, cat) => settle(e, box, d => (d.items.some(i => i.cat === UNSORTED) ? { ...d, items: d.items.map(i => (i.cat === UNSORTED ? { ...i, cat } : i)) } : null), d => `${nameOf(d)} · ${labelOf(d.items[0].cat)}`);
-const keepCancelled = (e, box) => settle(e, box, ({ cancel, ...d }) => (cancel ? d : null), () => '기록을 그대로 두었습니다.');
+const keepCancelled = (e, box) => settle(e, box, ({ cancel, ...d }) => (cancel ? { ...d, total: 0, items: d.items.map(i => ({ ...i, amount: 0 })), was: [d.total, ...d.items.map(i => i.amount)] } : null), () => '취소된 내역으로 남겼습니다.');
+// 취소로 남긴 내역을 누르면 고치는 대신 지우거나 지출로 되돌린다(잘못 표시했을 때)
+async function openCancelled(e) {
+  const what = await ask('취소로 남긴 내역이에요', `${nameOf(e)} ${fmt(e.was[0])}. 합계에는 들어가지 않아요.`, '지우기', true, '되돌리기');
+  if (!what) return;
+  if (what === 'alt') await settle(e, {}, ({ was, ...d }) => (was ? { ...d, total: was[0], items: d.items.map((i, n) => ({ ...i, amount: was[n + 1] })) } : null), () => '다시 지출로 되돌렸습니다.');
+  else await dropCancelled(e, {});
+  if (cur !== 'home') LOAD[cur]?.();
+}
 async function dropCancelled(e, box) {
   box.inert = true;
   try { const target = ref('expenses', e.id), kept = await wipe(target); settled(e.id, null); toastWiped(target, kept); } catch (err) { box.inert = false; toast(`삭제하지 못했어요. (${why(err)})`); }
@@ -760,7 +771,7 @@ function drawCalendar(failed) {
   $('cal').replaceChildren(...'일월화수목금토'.split('').map(d => el('span', { className: 'dow', textContent: d })), ...Array.from({ length: first }, () => el('span')),
     ...Array.from({ length: daysIn(month) }, (_, i) => {
       const d = dueDate(month, i + 1), marks = special(d), list = recent(expenses.filter(e => e.date === d)), out = sum(only(list, 'out'));
-      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name, '', dayIcon(a)[1]]), ...list.map(e => [kindOfEntry(e), nameOf(e), fmt(e.total), colorOf(byCat([e])[0][0])])];
+      const rows = [...days.filter(a => isOn(a, d)).map(a => ['day', a.name, '', dayIcon(a)[1]]), ...list.map(e => [kindOfEntry(e), nameOf(e), e.was ? '취소됨' : fmt(e.total), colorOf(byCat([e])[0][0])])];
       return el('button', { className: `${d === today() ? 'today' : ''} ${marks.some(x => x.off) ? 'off' : ''}`, ariaPressed: String(d === picked), ariaLabel: `${i + 1}일 ${marks.map(x => x.name + ' ').join('')}${rows.map(([k, name, n]) => [KINDS[k], name, n].filter(Boolean).join(' ')).join(', ') || '내역 없음'}`, onclick: () => {
         const from = $('cal').querySelector('[aria-pressed=true]')?.getBoundingClientRect();
         picked = d; drawCalendar(); glide($('cal').querySelector('[aria-pressed=true]'), from);
@@ -831,7 +842,7 @@ function drawStats() {
     d.dataset.cat = cat; tint(d, colorOf(cat));
     for (const e of recent(list)) {
       const part = e.items.filter(i => i.cat === cat);
-      if (part.length) d.append(el('button', { className: 'sub', onclick: () => openEntry(e) }, el('small', { textContent: `${+e.date.slice(8)}일` }), el('span', { textContent: nameOf(e) }), el('span', { className: 'won', textContent: fmt(part.reduce((s, i) => s + i.amount, 0)) })));
+      if (part.length) d.append(el('button', { className: 'sub', onclick: () => openEntry(e) }, el('small', { textContent: `${+e.date.slice(8)}일` }), el('span', { textContent: nameOf(e) }), wonOf(e, part.reduce((s, i) => s + paidFor(e, i), 0))));
     }
     return d;
   }) : [el('p', { className: 'note', textContent: '이 달에 적은 지출이 없습니다.' })]));
@@ -853,7 +864,7 @@ function openBills() {
   const part = e => e.items.filter(i => BILLS.includes(i.cat)), list = recent(half.list.filter(e => e.date.startsWith(month) && part(e).length));
   say('billSheetTitle', `${+month.slice(5)}월 ${BILLS.map(labelOf).join('·')}`);
   $('billList').replaceChildren(...(list.length ? list.map(e => el('button', { className: 'entry', onclick: () => { $('billSheet').close(); openEntry(e); } }, icon(part(e)[0].cat),
-    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: `${dayName(e.date)} · ${labelOf(part(e)[0].cat)}` })), el('span', { className: 'won', textContent: fmt(part(e).reduce((s, i) => s + i.amount, 0)) }))) : [el('p', { className: 'note', textContent: '이 달에 적은 내역이 없습니다.' })]));
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: `${dayName(e.date)} · ${labelOf(part(e)[0].cat)}` })), wonOf(e, part(e).reduce((s, i) => s + paidFor(e, i), 0)))) : [el('p', { className: 'note', textContent: '이 달에 적은 내역이 없습니다.' })]));
   say('billListSum', $('billSum').textContent); say('billListRest', $('billRest').textContent); say('billListHalf', $('billHalf').textContent);
   sheet('billSheet');
 }
@@ -870,7 +881,7 @@ function drawSearch() {
   const part = e => (hit(e) ? e.total : items(e).reduce((t, i) => t + i.amount, 0)), sums = Object.keys(KINDS).map(k => [KINDS[k], only(list, k).filter(e => k !== 'save' || e.total > 0)]).filter(([, l]) => l.length).map(([name, l]) => `${name} ${fmt(l.reduce((s, e) => s + part(e), 0))}`);
   // 여러 상품 중 하나만 보이는 줄은 고를 수 없다(고르면 안 보이는 상품의 분류까지 바뀐다)
   const line = e => i => (e.items.length > 1 ? (...kids) => el('button', { className: 'entry', onclick: () => { if (picks) toast('상품이 여러 개인 내역은 눌러서 열고 바꿔 주세요.'); else openEntry(e); } }, ...kids) : (...kids) => pickable(e, ...kids))(icon(i.cat),
-    el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [giver(e) || e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), money(i.amount, i.cat));
+    el('span', { className: 'what' }, el('strong', { textContent: i.name || nameOf(e) }), el('small', { textContent: [e.was && '취소됨', giver(e) || e.store, i.qty > 1 && `${i.qty}개`, labelOf(i.cat)].filter(Boolean).join(' · ') })), e.was ? wonOf(e, paidFor(e, i)) : money(i.amount, i.cat));
   $('found').replaceChildren(...whole(list.length ? `${[`${list.length}건`, ...sums].join(' · ')}${list.length > 100 ? ' · 최근 100건만 표시' : ''}` : '찾은 내역이 없습니다.'));
   $('results').replaceChildren(...groups(list.slice(0, 100), true, e => (hit(e) ? [entry(e)] : items(e).map(line(e))), part));
 }
@@ -1044,6 +1055,7 @@ $('manual').onclick = async () => {
   openForm({ date: onDay() || today(), store: '', memo: '', total: 0, items: [] }, '내역 적기');
 };
 function openEntry(e) {
+  if (e.was) return openCancelled(e);
   from = cur; Scan.reset(); editing = e;
   openForm(e, '내역 고치기'); showShop(e);
 }
@@ -1213,7 +1225,7 @@ function openFlows(a) {
   const list = recent(flows.filter(e => e.asset === a.id));
   say('flowTitle', a.name); say('flowNow', fmt(worth(a, linked[a.id])));
   $('flowList').replaceChildren(...(list.length ? list.map(e => el('button', { className: 'entry', onclick: () => { $('flowSheet').close(); openEntry(e); } }, icon(e.items[0].cat),
-    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [dayName(e.date, true), e.store && e.memo].filter(Boolean).join(' · ') })), el('span', { className: 'won', textContent: fmt(moved([e])) }))) : [el('p', { className: 'note', textContent: '이 자산에 연결한 내역이 없습니다. 저축을 적을 때 계좌를 고르면 여기에 모입니다.' })]));
+    el('span', { className: 'what' }, el('strong', { textContent: nameOf(e) }), el('small', { textContent: [dayName(e.date, true), e.store && e.memo].filter(Boolean).join(' · ') })), wonOf(e, e.was ? e.was[0] : moved([e])))) : [el('p', { className: 'note', textContent: '이 자산에 연결한 내역이 없습니다. 저축을 적을 때 계좌를 고르면 여기에 모입니다.' })]));
   $('flowEdit').onclick = () => { $('flowSheet').close(); openAsset(a); };
   sheet('flowSheet');
 }
@@ -1302,7 +1314,7 @@ function drawGift() {
     const d = el('details', { open: open.has(p.name) }, el('summary', {}, icon(p.list[0].cat),
       el('span', { className: 'what' }, el('strong', { textContent: named(p) }), !giftSide && p.list[0].side !== '없음' ? el('small', { textContent: `· ${p.list[0].side}` }) : ''),
       el('span', { className: 'gave' }, ...[['보냄', p.given, ''], ['받음', p.got, 'in']].filter(([, n]) => n).map(([k, n, c]) => el('span', { className: `won ${c}` }, el('small', { textContent: k + ' ' }), fmt(n))))),
-    ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [dot(x.e.date), x.event, ...new Set(x.e.items.filter(i => i.cat === x.cat).map(i => i.name)), x.e.memo].filter(Boolean).join(' · ') }), el('span', { className: 'won', textContent: fmt(x.amount) }))));
+    ...p.list.map(x => el('button', { className: 'sub', onclick: () => openEntry(x.e) }, el('small', { textContent: x.key === 'got' ? '받음' : '보냄' }), el('span', { textContent: [dot(x.e.date), x.event, ...new Set(x.e.items.filter(i => i.cat === x.cat).map(i => i.name)), x.e.memo].filter(Boolean).join(' · ') }), wonOf(x.e, x.e.was ? x.e.was[0] : x.amount))));
     d.dataset.name = p.name;
     return d;
   }) : [everyone.length ? el('p', { className: 'note', textContent: '해당하는 기록이 없습니다.' }) : empty('경조사 기록이 없습니다', '제목에 이름을 적으면 사람마다 모입니다.')]));

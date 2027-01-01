@@ -500,7 +500,7 @@ let older = {}, got = {};   // 다시 읽는 동안에는 앞서 읽은 값(olde
 function spent(M) {
   if (got[M]) return got[M].days;
   const g = got[M] = { days: {}, ...older[M] }, done = k => { if (g[k]) return; g[k] = true; stale = true; catchUp(); };
-  limit(() => getDocs(query(collection(db, 'expenses'), where('date', '>=', M + '-01'), where('date', '<=', M + '-31')))).then(s => { const old = g.days; g.days = {}; for (const e of only(s.docs.map(d => d.data()), 'out')) (g.days[e.date] ??= []).push({ t: e.store, n: e.total }); if (!same(old, g.days)) g.ok = false; done('ok'); }).catch(() => done('bad'));
+  limit(() => getDocs(query(collection(db, 'expenses'), where('date', '>=', M + '-01'), where('date', '<=', M + '-31')))).then(s => { const old = g.days; g.days = {}; for (const e of only(s.docs.map(d => d.data()).filter(e => !e.was), 'out')) (g.days[e.date] ??= []).push({ t: e.store, n: e.total }); if (!same(old, g.days)) g.ok = false; done('ok'); }).catch(() => done('bad'));
   return g.days;
 }
 const spendOf = d => (US ? spent(d.slice(0, 7))[d] : get(d).spend) || [];

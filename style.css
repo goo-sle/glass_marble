@@ -27,6 +27,7 @@ p { margin: 8px 0; }
 p:empty { display: none; }
 .error { color: var(--warn); font-size: 15px; font-weight: 600; }
 .won { font-variant-numeric: tabular-nums; text-align: right; white-space: nowrap; }
+s.won { color: var(--sub); }
 
 .page { max-width: 600px; margin: auto; padding: 0 var(--gut) calc(var(--nav) + 40px); }   /* 화면을 바꿀 때 나타나는 효과를 넣지 말 것: 파란 머리까지 비쳐 깜빡인다 */
 .card { padding: 22px 0 8px; }
