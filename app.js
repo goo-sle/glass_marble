@@ -282,7 +282,7 @@ onAuthStateChanged(auth, user => {
   if (ME && ME !== user?.uid) return location.reload();   // 앞 사람의 자료가 화면이나 변수에 남지 않게 앱을 새로 연다
   if (!user || !IDS.includes(user.uid)) { if (user) signOut(auth); return show('login'); }
   ME = user.uid;
-  drawBook(); drawFace(); show('home'); loadMonth(); live.listen(); openLink(location.hash); readFace().then(x => x && drawFace()).catch(() => {});
+  drawBook(); drawFace(); show('home'); loadMonth(); live.listen(); openLink(location.hash); readFace().then(x => x && drawFace()).catch(() => {}); pushSync().catch(() => {});
 });
 
 // 아이디만 기억한다. 비밀번호는 앱이 저장하지 않고 휴대폰의 암호 저장 기능에 맡긴다
@@ -1496,8 +1496,16 @@ const ALL_KINDS = PUSH_KINDS.map(([k]) => k), pushKinds = () => (localStorage.pu
 const LEVELS = [50, 60, 70, 80, 90, 100], pushLevels = () => (localStorage.pushLevels || '80,100').split(',').map(Number);
 async function pushSave(s, kinds, levels = pushLevels()) {
   const { endpoint, keys } = s.toJSON();
-  await put(await pushRef(s), { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds, levels });
-  localStorage.pushPicks = kinds.join(); localStorage.pushLevels = levels.join();
+  // 이 휴대폰의 등록이 새로 바뀌었으면 기억해 둔 이전 등록(pushId)만 함께 지운다. 남겨 두면 안 쓰는 등록으로도 계속 보낸다
+  const to = await pushRef(s), old = localStorage.pushId;
+  await limit(() => { const b = writeBatch(db).set(to, { endpoint, p256dh: keys.p256dh, auth: keys.auth, kinds, levels }); if (old && old !== to.id) b.delete(doc(db, 'push', old)); return commit(b); });
+  localStorage.pushId = to.id; localStorage.pushPicks = kinds.join(); localStorage.pushLevels = levels.join();
+}
+// 앱을 열 때: 휴대폰이 등록을 바꿨으면 새것으로 고치고, 등록이 없어졌으면 이전 것을 지운다
+async function pushSync() {
+  const s = await pushSub(), old = localStorage.pushId;
+  if (s) { if ((await pushRef(s)).id !== old) await pushSave(s, pushKinds()); }
+  else if (old) { await limit(() => commit(writeBatch(db).delete(doc(db, 'push', old)))); delete localStorage.pushId; }
 }
 async function pushOn() {
   if (!canPush) throw { say: '이 화면에서는 알림을 켤 수 없어요. 아이폰은 사파리의 공유 버튼에서 "홈 화면에 추가"를 하고, 홈 화면의 캐시북에서 켜 주세요.' };

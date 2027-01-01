@@ -342,7 +342,7 @@ body { padding: calc(60px + env(safe-area-inset-top)) 0 calc(118px + env(safe-ar
 .ahead button { display: grid; justify-items: center; gap: 2px; min-height: 66px; font: 400 17px/1.15 var(--hand); white-space: nowrap; }
 .ahead svg { width: 25px; height: 25px; color: var(--ink); stroke-width: 1.5; }
 .calTop { display: flex; align-items: center; margin-top: 10px; }
-.calTop h3 { flex: 1; margin: 0; font: 400 24px var(--hand); }
+.calTop h3 { flex: 1; margin: 0; font: 400 24px var(--hand); white-space: nowrap; }
 .calTop button { display: grid; place-items: center; min-width: 44px; height: 44px; }
 .calTop svg { width: 22px; height: 22px; }
 .grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
@@ -510,6 +510,7 @@ body { display: flex; flex-direction: column; padding-top: 0; }
 .offKey button > svg { width: 16px; height: 16px; color: var(--sub); }
 .offKey .up { color: var(--sub); text-decoration: underline; text-underline-offset: 3px; }
 .monthHead { flex-wrap: wrap; }
+.calTop .nameTag img { max-width: 30px; object-fit: contain; }
 #when .offKey { display: none; }
 .monthHead { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .pickName p { margin: 10px 0 6px; font: 400 19px/1.25 var(--hand); }

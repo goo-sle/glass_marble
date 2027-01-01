@@ -430,11 +430,11 @@ function seen(M) { const P = SH.months[M]; if (!P || SH.see === 'none') return n
 const offAt = d => seen(d.slice(0, 7))?.cells[+d.slice(8) - 1] || 0, OFF = d => ({ 1: '휴무', .5: '반차' })[offAt(d)] || '', offCls = d => ({ 1: ' offday', .5: ' offday halfday' })[offAt(d)] || '';
 const isYuri = p => !p.look || !!SH.yuri && samePerson([p], SH.yuri) === 0;
 const nameTag = p => h('span', { className: 'nameTag' }, p.img ? h('img', { src: p.img, alt: '' }) : null, isYuri(p) ? '유리' : null);
-// 캘린더 아래: 지금 누구의 휴무를 보는지. 누르면 다른 사람을 고른다
-function offKey(M) {
+// 지금 누구의 휴무를 보는지(누르면 다른 사람을 고른다)와 일정표 올리기. 메인 캘린더는 머리가 좁아 'see'만 머리에, 'up'은 아래에 둔다
+function offKey(M, part) {
   const P = SH.months[M], p = seen(M), mine = MYNAME === NICK.yuri; if (!P && !mine) return '';   // 일정표는 유리만 올린다
-  return h('div', { className: 'offKey' }, P ? h('button', { 'aria-haspopup': 'dialog', 'aria-label': '휴무 볼 사람 고르기', onclick: e => openSee(e.currentTarget, M) }, p ? [nameTag(p), h('span', { className: 'offTag' }, `휴무 ${p.cells.filter(x => x === 1).length}일`)] : '휴무 볼 사람 고르기', svg('<path d="M6 9.500l6 6 6-6"/>')) : null,
-    mine ? h('button', { className: 'up', onclick: openOff }, P ? '일정표 다시 올리기' : `${+M.slice(5)}월 일정표 올리기`) : null);
+  return h('div', { className: 'offKey' }, P && part !== 'up' ? h('button', { 'aria-haspopup': 'dialog', 'aria-label': '휴무 볼 사람 고르기', onclick: e => openSee(e.currentTarget, M) }, p ? [nameTag(p), h('span', { className: 'offTag' }, `휴무 ${p.cells.filter(x => x === 1).length}일`)] : '휴무 볼 사람 고르기', svg('<path d="M6 9.500l6 6 6-6"/>')) : null,
+    mine && part !== 'see' ? h('button', { className: 'up', onclick: openOff }, P ? '일정표 다시 올리기' : `${+M.slice(5)}월 일정표 올리기`) : null);
 }
 function openSee(b, M) {
   const P = SH.months[M], now = seen(M), set = v => () => { SH.see = v; keepShift(); $('when').hidePopover(); draw(); };
@@ -563,11 +563,11 @@ const mins = () => { const n = new Date(); return n.getHours() * 60 + n.getMinut
 function calendar(pick = open, sel = '') {
   mon ||= today().slice(0, 7); const first = mon + '-01', n = new Date(Date.UTC(+mon.slice(0, 4), +mon.slice(5), 0)).getUTCDate(), shift = k => () => { mon = local(new Date(+mon.slice(0, 4), mon.slice(5) - 1 + k, 1)).slice(0, 7); box.replaceWith(calendar(pick, sel)); };
   const marks = marksOf(mon);
-  const box = h('section', { className: 'cal' }, h('div', { className: 'calTop' }, h('h3', {}, `${mon.slice(0, 4)}년 ${+mon.slice(5)}월`), h('button', { 'aria-label': '이전 달', onclick: shift(-1) }, svg(I.left)), h('button', { 'aria-label': '다음 달', onclick: shift(1) }, svg(I.right))),
+  const box = h('section', { className: 'cal' }, h('div', { className: 'calTop' }, h('h3', {}, `${mon.slice(0, 4)}년 ${+mon.slice(5)}월`), offKey(mon, 'see'), h('button', { 'aria-label': '이전 달', onclick: shift(-1) }, svg(I.left)), h('button', { 'aria-label': '다음 달', onclick: shift(1) }, svg(I.right))),
     h('div', { className: 'grid' }, [...KDOW].map(k => h('span', {}, k)), Array.from({ length: dow(first) }, () => h('i')), Array.from({ length: n }, (_, i) => {
       const d = move(first, i), p = get(d), red = holiday(d), mark = [...(marks[d] || []).map(x => x.name), red].filter(Boolean).join(', '), left = p.tasks.filter(t => t?.t && (!t.m || t.m === 2)).length, some = left && d >= today();
       return h('button', { className: (d === today() ? 'today ' : '') + (red || !dow(d) ? 'red ' : dow(d) === 6 ? 'sat ' : '') + offCls(d), 'aria-label': [title(d), mark, OFF(d), !US && p.mood && `기분 ${MOODS[p.mood - 1]}`, some && `할 일 ${left}개`].filter(Boolean).join(', '), 'aria-current': d === sel ? 'date' : 'false', onclick: () => pick(d) }, h('b', {}, String(i + 1)), !US && p.mood ? moodPic(p.mood) : null, some ? h('em', {}) : null, mark ? h('small', { className: 'marks' }, (marks[d] || []).map(markTag), red ? h('span', { className: 'mark1' }, red) : null) : h('small', {}, p.off ? 'DAY OFF' : p.comment));
-    })), offKey(mon));
+    })), offKey(mon, 'up'));
   return box;
 }
 // 날짜를 누르면 열리는 작은 달력
