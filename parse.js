@@ -8,8 +8,8 @@
   const lastMoney = l => { const m = l.match(new RegExp(`(${MONEY})\\s*원?\\s*$`)); return m ? num(m[1]) : 0; };
   // '액'은 '맥·악'으로 자주 읽힌다
   const FINAL = /(?:결제대상|결제|받을|청구|합계|카드|승인|총)금[액맥악]|[간카][편면드]결제|공급대가|총액|합계|판매계|계수량금/;
-  const TAX = /[과면]세|부가세|공급가|거래금|포인트|쿠폰/;   // 세금 줄('과세 합계')·쿠폰 안내는 결제금액이 아니다
-  const FOOTER = /면세물품|과세물품|과세금액|공급[가대]|부가세|결제대상|[결걸]제금|받을금액|카드금|[간카][편면드]결제|합계|총액|소계|판매계|계수량금/;
+  const TAX = /[과면]세|부가(?:가치)?세|공급가|거래금|포인트|쿠폰/;   // 세금 줄('과세 합계')·쿠폰 안내는 결제금액이 아니다
+  const FOOTER = /면세물품|과세물품|과세금액|공급[가대]|부가(?:가치)?세|결제대상|[결걸]제금|받을금액|카드금|[간카][편면드]결제|합계|총액|소계|판매계|계수량금/;
   const HEADER = /상품명|품명|메뉴명|단가|수량금액/;
   const PRIVATE = /카드|일시불|할부|승인|포인트|고객|회원|바코드/;
   const FULL = new RegExp(`^(.*?)(?:^|\\s)(${MONEY})\\s+(\\d{1,3})\\s+(${MONEY})$`);
@@ -22,7 +22,8 @@
   const PERCENT = /(?:할|인|민|쿠|폰|[\]】]).{0,4}?(\d{1,2})\s?%/;
   const WEIGHED = new RegExp(`^(.*?)(?:^|\\s)(${MONEY})\\s+(\\d{1,3}[.,]\\d{1,3})\\s?(?:kg|g|l)?\\s+(${MONEY})$`, 'i');   // 단가 × 무게·리터
   const SIMPLE = /^(.*[가-힣A-Za-z]{2}.*?)\s(\d{1,3}(?:[.,]\d{3})+)$/;   // 이름과 금액만
-  const NOTITEM = /금액|합계|총액|소계|부담금|거스름|잔돈|잔액|승인|카드|현금|포인트|사업자|전화|매출|할인|쿠폰|에누리/;
+  const NOTITEM = /금액|합계|총액|소계|부담금|거스름|잔돈|잔액|승인|카드|현금|포인트|사업자|전화|매출|할인|쿠폰|에누리|교환권|기프티콘/;
+  const VOUCHER = /교환권|기프티콘|모바일쿠폰/;   // 결제 수단처럼 찍히지만 실제로 낸 돈이 아니다
   const STORES = [[/emar|이마트/i, '이마트'], [/homeplus|홈플러스/i, '홈플러스'], [/lotte\s*mart|롯데마트/i, '롯데마트'],
     [/costco|코스트코/i, '코스트코'], [/gs\s?25|재미있는 일상/i, 'GS25'], [/seven|세븐일레븐/i, '세븐일레븐'], [/starbucks|스타벅스/i, '스타벅스'],
     [/daiso|다이소/i, '다이소'], [/olive\s?young|올리브영/i, '올리브영'], [/\bCU\b|씨유/, 'CU']];
@@ -196,7 +197,7 @@
       if (tail) vote(tails, [[tail.slice(1, 4).join('-'), 1]]);
       store ||= (STORES.find(([re]) => re.test(lines.slice(0, 8).map(l => l.t).join(' '))) || [, ''])[1];
 
-      store ||= (lines.slice(0, 12).map(l => l.t.match(/(?:(?:상\s?|^|^\S\s)호|가\s?맹\s?점\s?명)\s?[:;：]\s?([가-힣].*)$/)).find(Boolean) || [, ''])[1];
+      store ||= (lines.map(l => l.t.match(/(?:(?:상\s?|^|^\S\s)호|가\s?맹\s?점\s?명)\s?[:;：]\s?([가-힣].*?)(?:\s*대표자.*)?$/)).find(Boolean) || [, ''])[1];
 
       // 결제금액 후보: 합계류 줄 + 카드 결제 줄
       for (const { t } of lines) {
@@ -205,6 +206,12 @@
         // 상품에 붙지 않고 전체에서 빼는 할인(단수할인·쿠폰). 상품 합계는 결제금액보다 이만큼 많다
         const off = lastMoney(t), end = /단수|절사/.test(h);
         if (off && (end ? off < 1000 : /할인|쿠폰|에누리|포인트사용/.test(h) && MINUS.test(t)) && !cuts.some(c => c.off === off)) cuts.push({ off, name: end ? '단수할인' : h, cost: end ? 0 : 1.5 });
+      }
+      // 교환권 금액 + 카드(현금) 금액 = 합계로 찍힌 영수증: 실제로 낸 돈은 카드 금액이고 교환권은 할인이다
+      const paid = lines.filter(l => /카드|현금/.test(hangul(l.t))).map(l => lastMoney(l.t)).filter(v => v >= 100);
+      for (const { t } of lines) {
+        const off = VOUCHER.test(hangul(t)) ? lastMoney(t) : 0, pay = off && paid.find(v => totals.some(x => x[0] === v + off));
+        if (pay) { vote(totals, [[pay, 9]]); if (!cuts.some(c => c.off === off)) cuts.push({ off, name: hangul(t), cost: -1 }); }
       }
       const s = scan(lines);
       // 공급가 + 부가세(공급가의 10%) = 함께 찍힌 금액이면, 이름을 못 읽었어도 그것이 결제금액

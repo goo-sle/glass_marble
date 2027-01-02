@@ -954,17 +954,43 @@ $('kind').onchange = () => {
   setKind(k);
 };
 
+// 할인 줄(빼는 금액)은 휴대폰 숫자판에 '-'가 없어 숫자만 적어도 음수가 된다. 줄마다 +/− 버튼으로 바꾼다.
+// 직접 할인으로 바꾼 줄(follow)은, 결제금액이 할인 전 합계이거나 품목 합계와 맞던 중이면 결제금액도 함께 줄인다
 function addRow(x) {
+  let off = x.amount < 0, last = x.amount || 0, follow = false;
+  const others = () => formItems().reduce((s, i) => s + i.amount, 0) - won(price.value);
+  const settleTotal = typing => {
+    const now = won(price.value), total = $('total'), rest = others(), next = rest + (off ? now : 0);
+    if (follow && total.value && [rest, rest + last].includes(won(total.value)) && (typing || next >= 0)) total.value = next.toLocaleString();
+    last = now; check();
+  };
+  const sign = () => { price.value = /\d/.test(price.value) ? (off ? '-' : '') + price.value.replace(/-/g, '') : ''; };
+  const draw = () => { flip.ariaPressed = `${off}`; price.ariaLabel = off ? '할인 금액' : '금액'; if (off) li.dataset.off = 1; else delete li.dataset.off; };   // 금액을 안 적은 할인 줄은 저장하지 않는다
+  const flip = el('button', { textContent: '+/−', className: 'flip', ariaLabel: '할인', title: '할인으로 바꾸기', onclick: () => {
+    off = !off;
+    const total = won($('total').value);
+    if (off) {
+      follow = true;
+      // 금액만 적은 내역은 그 금액을 품목으로 옮기고 거기서 뺀다
+      if (rows().length === 1 && total > 0 && won(price.value) !== total) { addRow({ name: '', amount: total, cat: li.dataset.cat }); $('items').prepend($('items').lastChild); }
+      if (!won(price.value) && total > 0 && total < others()) price.value = (others() - total).toLocaleString();   // 이미 모자란 만큼 채워 준다
+      name.value ||= '할인';
+    } else if (name.value === '할인') name.value = '';
+    sign(); draw(); settleTotal();
+    if (!off) follow = false;
+    price.focus();
+  } });
   const v = splitVol(x.name, x.qty || 1);
   const name = el('input', { value: v.name, placeholder: '상품명', maxLength: 100, ariaLabel: '상품명' });
-  const price = el('input', { value: x.amount ? x.amount.toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', ariaLabel: '금액', oninput: check });
+  const price = el('input', { value: x.amount ? x.amount.toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', oninput: () => { if (off) sign(); settleTotal(true); } });
   const qty = el('input', { value: v.qty, className: 'qty', maxLength: 12, ariaLabel: '수량 또는 용량' });
-  const li = el('li', { className: x.look ? 'look' : '' }, name, qty, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: async () => {
+  const li = el('li', { className: x.look ? 'look' : '' }, name, qty, flip, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: async () => {
     const what = [name.value.trim(), price.value && `${price.value}원`].filter(Boolean).join(' · ');
     if (what && !await ask('이 품목을 삭제할까요?', what, '삭제', true)) return;   // 빈 줄은 바로 지운다
+    if (off) { price.value = ''; settleTotal(); }
     li.remove(); refreshCommon(); check();
   } }));
-  li.dataset.code = x.code || ''; li.dataset.cat = x.cat;
+  li.dataset.code = x.code || ''; li.dataset.cat = x.cat; draw();
   $('items').append(li);
   return name;
 }
@@ -1035,16 +1061,17 @@ $('catDel').onclick = async () => {
 };
 
 function check() {
-  const n = rows().length, parts = formItems().reduce((s, i) => s + i.amount, 0), total = won($('total').value), diff = total - parts, box = $('check');
+  const n = rows().length, parts = formItems().reduce((s, i) => s + i.amount, 0), total = won($('total').value), diff = total - parts, ok = total && (!n || !diff), box = $('check');
   say('count', n ? `${n}개` : '금액만 적어도 됩니다');
   $('kind').hidden = !!n || Scan.active;   // 품목이 있으면 영수증이므로 지출
   box.hidden = !n && !Scan.active;
-  box.className = total && !diff ? '' : 'bad';
+  box.className = ok ? '' : 'bad';
   box.textContent = !total ? (Scan.active ? '결제금액을 못 읽었어요. 영수증이 길면 아래쪽을 상품 2~3개가 겹치게 이어서 찍어 주세요.' : '금액을 비워 두면 품목 합계로 저장합니다.')
+    : !n ? `상품 없이 결제금액 ${fmt(total)}만 저장합니다`
     : !diff ? `품목 합계와 결제금액이 ${fmt(total)}으로 일치합니다`
     : `품목 합계 ${fmt(parts)} · 결제금액과 ${fmt(Math.abs(diff))} 차이. 그대로 저장하면 차이는 "${diff > 0 ? '기타' : '할인'}" 품목으로 들어갑니다.`;
   $('more').hidden = !Scan.active;
-  $('more').className = total && !diff ? '' : 'primary';
+  $('more').className = ok ? '' : 'primary';
 }
 $('total').oninput = check;
 
@@ -1157,9 +1184,10 @@ const saving = on => { $('save').disabled = $('remove').disabled = on; say('save
 
 $('save').onclick = async () => {
   const date = $('date').value, event = $('event').value.trim(), store = [$('store').value.trim(), event].filter(Boolean).join(' '), gift = giftOn(), memo = $('memo').value.trim(), e = editing;
-  const items = formItems().filter(i => i.name || i.amount), parts = items.reduce((s, i) => s + i.amount, 0), total = kind === 'save' && $('take').checked ? -Math.abs(won($('total').value)) : won($('total').value) || parts;
+  const items = formItems().filter((i, n) => i.amount || (i.name && !rows()[n].dataset.off)), parts = items.reduce((s, i) => s + i.amount, 0), total = kind === 'save' && $('take').checked ? -Math.abs(won($('total').value)) : won($('total').value) || parts;
   if (!/^20\d\d-\d\d-\d\d$/.test(date)) return say('formError', '날짜를 정해 주세요.');
   if (!total) return say('formError', '금액을 적어 주세요.');
+  if (kind === 'out' && items.length && total < 0) return say('formError', '할인이 품목 금액보다 많아요.');
   if (items.length ? items.some(i => !i.cat) : !catNow()) return say('formError', '분류를 골라 주세요.');
   // 품목 합계와 결제금액이 늘 같아야 분류별·사람별 합계가 맞는다
   if (total !== parts) items.push({ name: items.length ? (total > parts ? '기타' : '할인') : '', amount: total - parts, cat: catNow() || items[0].cat, who: 'both', qty: 1, code: '' });
