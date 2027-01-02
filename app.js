@@ -954,20 +954,20 @@ $('kind').onchange = () => {
   setKind(k);
 };
 
-// 할인 줄(빼는 금액)은 휴대폰 숫자판에 '-'가 없어 숫자만 적어도 음수가 된다. 줄마다 +/− 버튼으로 바꾼다.
+// 금액 칸 앞의 +를 누르면 −(할인)가 된다. 휴대폰 숫자판에 '-'가 없어 부호는 칸 밖(li.dataset.off)에 두고 칸에는 숫자만 적는다.
 // 직접 할인으로 바꾼 줄(follow)은, 결제금액이 할인 전 합계이거나 품목 합계와 맞던 중이면 결제금액도 함께 줄인다
+const amountOf = li => (li.dataset.off ? -1 : 1) * Math.abs(won(li.querySelector('.won').value)) || 0;
 function addRow(x) {
   let off = x.amount < 0, last = x.amount || 0, follow = false;
-  const others = () => formItems().reduce((s, i) => s + i.amount, 0) - won(price.value);
+  const others = () => formItems().reduce((s, i) => s + i.amount, 0) - amountOf(li);
   const settleTotal = typing => {
-    const now = won(price.value), total = $('total'), rest = others(), next = rest + (off ? now : 0);
+    const now = amountOf(li), total = $('total'), rest = others(), next = rest + (off ? now : 0);
     if (follow && total.value && [rest, rest + last].includes(won(total.value)) && (typing || next >= 0)) total.value = next.toLocaleString();
     last = now; check();
   };
-  const sign = () => { price.value = /\d/.test(price.value) ? (off ? '-' : '') + price.value.replace(/-/g, '') : ''; };
-  const draw = () => { flip.ariaPressed = `${off}`; price.ariaLabel = off ? '할인 금액' : '금액'; if (off) li.dataset.off = 1; else delete li.dataset.off; };   // 금액을 안 적은 할인 줄은 저장하지 않는다
-  const flip = el('button', { textContent: '+/−', className: 'flip', ariaLabel: '할인', title: '할인으로 바꾸기', onclick: () => {
-    off = !off;
+  const draw = () => { flip.textContent = off ? '−' : '+'; flip.ariaPressed = `${off}`; price.ariaLabel = off ? '할인 금액' : '금액'; if (off) li.dataset.off = 1; else delete li.dataset.off; };   // 금액을 안 적은 할인 줄은 저장하지 않는다
+  const flip = el('button', { className: 'flip', ariaLabel: '할인', title: '누르면 할인으로 바뀝니다', onclick: () => {
+    off = !off; draw();
     const total = won($('total').value);
     if (off) {
       follow = true;
@@ -976,16 +976,19 @@ function addRow(x) {
       if (!won(price.value) && total > 0 && total < others()) price.value = (others() - total).toLocaleString();   // 이미 모자란 만큼 채워 준다
       name.value ||= '할인';
     } else if (name.value === '할인') name.value = '';
-    sign(); draw(); settleTotal();
+    settleTotal();
     if (!off) follow = false;
-    price.focus();
+    if (!price.value) price.focus();
   } });
   const v = splitVol(x.name, x.qty || 1);
   const name = el('input', { value: v.name, placeholder: '상품명', maxLength: 100, ariaLabel: '상품명' });
-  const price = el('input', { value: x.amount ? x.amount.toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', oninput: () => { if (off) sign(); settleTotal(true); } });
+  const price = el('input', { value: x.amount ? Math.abs(x.amount).toLocaleString() : '', placeholder: '0', className: 'won money', inputMode: 'numeric', oninput: () => {
+    if (price.value.includes('-')) { price.value = price.value.replace(/-/g, ''); off = true; draw(); }   // PC 자판으로 -를 친 경우
+    settleTotal(true);
+  } });
   const qty = el('input', { value: v.qty, className: 'qty', maxLength: 12, ariaLabel: '수량 또는 용량' });
-  const li = el('li', { className: x.look ? 'look' : '' }, name, qty, flip, price, el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: async () => {
-    const what = [name.value.trim(), price.value && `${price.value}원`].filter(Boolean).join(' · ');
+  const li = el('li', { className: x.look ? 'look' : '' }, name, qty, el('span', { className: 'signed' }, flip, price), el('button', { textContent: '✕', ariaLabel: '품목 삭제', onclick: async () => {
+    const what = [name.value.trim(), price.value && fmt(amountOf(li))].filter(Boolean).join(' · ');
     if (what && !await ask('이 품목을 삭제할까요?', what, '삭제', true)) return;   // 빈 줄은 바로 지운다
     if (off) { price.value = ''; settleTotal(); }
     li.remove(); refreshCommon(); check();
@@ -997,7 +1000,7 @@ function addRow(x) {
 
 // who(누구 몫)와 paidBy(낸 사람)는 화면에 없고 모두 공동·적은 사람으로 저장된다. 개인 지출을 붙일 때 기존 기록을 고치지 않아도 되도록 함께 저장한다
 const formItems = () => rows().map(li => ({
-  ...joinVol(li.children[0].value.trim(), li.querySelector('.qty').value), amount: won(li.querySelector('.won').value), cat: li.dataset.cat,
+  ...joinVol(li.children[0].value.trim(), li.querySelector('.qty').value), amount: amountOf(li), cat: li.dataset.cat,
   who: 'both', code: li.dataset.code,
 }));
 
